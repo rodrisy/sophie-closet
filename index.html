@@ -1214,7 +1214,14 @@ async function viaProxy(url, as){
     try{
       const r = await fetch(purl, { headers, signal: AbortSignal.timeout(30000) });
       if(!r.ok) { last = new Error('HTTP '+r.status); continue; }
-      return as==='blob' ? await r.blob() : await r.text();
+      if(as === 'blob') return await r.blob();
+      const t = await r.text();
+      // bot walls (Akamai etc.) answer 200 with a tiny "Access Denied" page —
+      // that is a failure, not a result; fall through to the next proxy
+      if(t.length < 3000 && /access denied|forbidden|captcha|just a moment|attention required/i.test(t)){
+        last = new Error('blocked'); continue;
+      }
+      return t;
     }catch(err){ last = err; }
   }
   throw last || new Error('unreachable');
