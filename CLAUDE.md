@@ -2,7 +2,7 @@
 
 A browser dress-up toy. Sophie uploads photos of her clothes (or pastes a shop
 link), they get cut out of their background automatically, and she tries outfits
-on a stylised figure. Built for one person; not a product.
+on a stylised figure: a 3D one she can spin, or a flat one wearing the photos. Built for one person; not a product.
 
 ## Running it
 
@@ -21,6 +21,7 @@ python3 -m http.server 8000     # then open http://localhost:8000
 ```
 node test/cutout.test.mjs    # background removal + body wrap
 node test/link.test.mjs      # product-image extraction
+node test/shape.test.mjs     # photo -> generic 3D garment + colour
 ```
 
 These are plain node scripts, no framework. `cutout.test.mjs` stubs a software
@@ -40,7 +41,27 @@ still no bundler needed.
 
 ## How it works
 
-**Paper-doll, not 3D.** Real virtual try-on (draping a flat product photo onto a
+**3D view (the default).** three.js, pinned and pulled from a CDN on first use,
+so still one file. Nobody wears the photo: each item is matched to one of 19
+generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
+"a hoodie like that one", not a replica.
+- *Matching* (`matchShape`): words in the file name or product title first, then
+  the cut-out's outline (`classifySilhouette`), then a default for the category.
+  A guess by design: the review sheet has a shape menu and a colour picker.
+  Photos of a garment on a model confuse the outline; the words usually save it.
+- *Garments* (`G`) are generated, no model files. `panel()` is cloth around the
+  torso and `tube()` is cloth along a limb, both built from the body's own
+  measurements (`TORSO`, `POSE3`) plus `ease`, which is why they fit every pose.
+  To add one: an entry in `SHAPES`, a function in `G`.
+- One canvas moves between the main stage and the sheet. Meshes rebuild only
+  when the outfit or pose changes.
+- One item per category in 3D (`swapOthersOff`); a dress also swaps with bottoms.
+- If the CDN or WebGL fails it drops to the Photos view.
+- `face` items have no 3D shape, so they only show in Photos.
+
+**Photos view** is the original paper-doll, described below.
+
+**Paper-doll.** Real virtual try-on (draping a flat product photo onto a
 body) needs a diffusion model on a GPU server — out of scope. Instead garments
 are flat cut-outs placed on a stylised SVG figure, with a geometric "wrap" that
 squeezes each garment row toward the body silhouette at that height. It reads as
@@ -123,13 +144,14 @@ her phone and her laptop are separate closets until a backend exists.
   Firestore + anonymous auth so the passcode box stays as-is but the data isn't
   world-readable. Backup/restore covers the gap meanwhile.
 - **Her face** — cut-out PNGs pinned to the head anchor, cycling between a few.
+  (Photos view only so far; the 3D head would need its own way to show them.)
   The `face` category already exists and is wired; just needs the images.
 - **Deploy** — GitHub Pages. It's static, so it's push-and-done.
 
 ## Browser drive-through
 
 `test/drive.mjs` runs the whole app in headless Chromium: passcode, both
-imports, review → editor, looks, shuffle, export and backup downloads,
+imports, 3D shape change, Photos view, review → editor, looks, shuffle, export and backup downloads,
 restore-merge, keyboard, persistence across reload, plus a phone-viewport pass.
 It needs a server (`python3 -m http.server 8070`) and Playwright. It caught a
 shipped bug the unit tests couldn't: a stale closure in `ingest()` had broken

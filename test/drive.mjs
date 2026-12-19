@@ -30,12 +30,21 @@ await page.click('#askNo');
 await page.waitForTimeout(400);
 await page.screenshot({path:D+'/shots/04-editor.png'});
 
-// poke a slider then done
+// 3D is up, and picking another shape sticks
+if(!await page.locator('body.is3d').count()) errs.push('3D view did not load');
+await page.selectOption('#shape','jacket');
+await page.waitForTimeout(300);
+if(await page.inputValue('#shape')!=='jacket') errs.push('shape change did not stick');
+
+// poke a slider (Photos view only) then done
+await page.evaluate(()=>setView('flat'));
 await page.fill('#rScale','120');
 await page.dispatchEvent('#rScale','input');
 await page.waitForTimeout(300);
 await page.click('#finDone');
 await page.waitForTimeout(400);
+
+await page.click('#views [data-view="3d"]');
 
 // jeans -> accept straight away (Enter = looks good)
 await page.setInputFiles('#file', D+'/garments/jeans.png');

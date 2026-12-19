@@ -64,6 +64,26 @@
   .item.lit{outline:1.5px dashed var(--accent);outline-offset:4px}
   .item.dragging{cursor:grabbing}
 
+  /* ---------- 3D ---------- */
+  /* pan-y: a sideways swipe spins her, an up-down one still scrolls the page */
+  .gl{position:absolute;inset:0;touch-action:pan-y;cursor:grab;outline:none}
+  .gl:active{cursor:grabbing}
+  .gl:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);border-radius:var(--radius)}
+  body:not(.is3d) .gl{display:none !important}      /* three.js sets display inline */
+  .is3d .fig, .is3d .its, .wait3d .fig, .wait3d .its{display:none}
+  .is3d .flatOnly, body:not(.is3d) .only3d{display:none}
+  #views{position:absolute;left:26px;bottom:30px;z-index:5;display:flex;gap:4px;padding:4px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 10px 26px rgba(0,0,0,.45)}
+  #views .btn:not(.on){background:transparent;border-color:transparent;color:var(--muted)}
+  .shapeBar{border-top:1px solid var(--line);padding:12px 18px;display:flex;
+    align-items:center;gap:12px}
+  .shapeBar img{width:46px;height:46px;object-fit:contain;flex:none;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:3px}
+  .shapeBar select{flex:1;min-width:0}
+  .shapeBar input{width:38px;height:36px;flex:none;padding:2px;cursor:pointer;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:8px}
+
   /* ---------- PANEL ---------- */
   #panel{position:relative;background:var(--panel);border-left:1px solid var(--line);
          display:flex;flex-direction:column;overflow-y:auto;z-index:1}
@@ -207,7 +227,7 @@
     box-shadow:0 40px 90px rgba(0,0,0,.6);display:flex;flex-direction:column;
     max-height:calc(100vh - 40px);overflow:hidden;transition:.3s cubic-bezier(.3,.9,.3,1)}
   .sheetMain{display:flex;gap:0;overflow:hidden}
-  .sheetPrev{padding:20px;display:flex;align-items:center;justify-content:center}
+  .sheetPrev{flex:1;padding:20px;display:flex;align-items:center;justify-content:center}
   .stageBox{position:relative;overflow:hidden;border-radius:12px}
   .stageBox .stage{position:absolute;top:0;left:0;transform-origin:top left}
 
@@ -236,6 +256,7 @@
   @media(max-width:480px){
     .sheetFoot .q{display:none}
     .stageTools{bottom:16px;right:16px}
+    #views{bottom:19px;left:16px}
   }
 </style>
 </head>
@@ -252,6 +273,10 @@
       <div class="bd"></div>
       <svg class="fig" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="its"></div>
+    </div>
+    <div id="views" role="group" aria-label="How to show the outfit">
+      <button class="btn sm" data-view="3d">3D</button>
+      <button class="btn sm" data-view="flat">Photos</button>
     </div>
     <div class="stageTools">
       <button class="tool" id="shuffle" title="Shuffle an outfit" aria-label="Shuffle an outfit">
@@ -329,16 +354,16 @@
       </div>
 
       <div class="sheetSide">
-        <h4 class="sideH">Fit</h4>
-        <div class="ctrl">
+        <h4 class="sideH flatOnly">Fit</h4>
+        <div class="ctrl flatOnly">
           <label>Size <span id="vScale">100%</span></label>
           <input type="range" id="rScale" min="25" max="260" value="100">
         </div>
-        <div class="ctrl">
+        <div class="ctrl flatOnly">
           <label>Rotation <span id="vRot">0°</span></label>
           <input type="range" id="rRot" min="-45" max="45" value="0">
         </div>
-        <div class="ctrl">
+        <div class="ctrl flatOnly">
           <label><span>Wrap to body</span><input type="checkbox" id="wrapOn" class="chk" checked></label>
           <input type="range" id="rWrap" min="0" max="100" value="65">
         </div>
@@ -358,10 +383,16 @@
         </div>
 
         <div class="row">
-          <button class="btn sm" id="reset">Recentre</button>
+          <button class="btn sm flatOnly" id="reset">Recentre</button>
           <button class="btn sm danger" id="del">Delete</button>
         </div>
       </div>
+    </div>
+
+    <div class="shapeBar only3d">
+      <img id="shapeSrc" alt="Your photo">
+      <select id="shape" aria-label="Garment shape"></select>
+      <input type="color" id="shapeCol" aria-label="Garment colour">
     </div>
 
     <div class="sheetFoot">
@@ -386,7 +417,8 @@
 <script>
 /* ============================================================
    SOPHIE'S CLOSET
-   2.5D paper-doll. Local only, nothing wired to a backend yet.
+   A 3D figure in generic garments, or a 2.5D paper-doll wearing the
+   photos themselves. Local only, nothing wired to a backend yet.
    ============================================================ */
 
 const PASSCODE = 'waterlady';
@@ -506,7 +538,7 @@ const bdCSS = b =>
   `linear-gradient(170deg,${b.from} 0%,${b.to} 100%)`;
 
 /* ---------- STATE ---------- */
-let state = { pose:'stand', backdrop:0, items:[], looks:[] };
+let state = { pose:'stand', backdrop:0, view:'3d', items:[], looks:[] };
 
 const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -828,6 +860,7 @@ async function wrapToBody(it){
 /* ---------- APPLY A CUT ---------- */
 async function applyCut(it,out){
   it.src=out.src; it.natW=out.w; it.natH=out.h;
+  if(!it.colorSet){ it.color=null; await matchShape(it); }   // a better cut is a better colour
   const m = await measure(out.src);
   if(m) autoFit(it,m); else it.base = CATS[it.cat].w / out.w;
   await reflow(it);
@@ -841,6 +874,168 @@ let reflowTimer=null;
 function reflowSoon(it,ms=170){
   clearTimeout(reflowTimer);
   reflowTimer=setTimeout(async()=>{ await reflow(it); renderAll(); save(); },ms);
+}
+
+/* ============================================================
+   GENERIC SHAPES
+   In 3D nobody wears the photo itself. Each item is matched to the
+   nearest of these generic garments and dyed the photo's main colour,
+   so it reads as "a hoodie like that one". Two signals pick the shape:
+   words in the name or product title (good), then the outline of the
+   cut-out (a guess). She can always change it in the sheet.
+
+   Order matters for the words: first match wins, so "denim jacket"
+   has to meet jacket before it meets jeans.                      */
+const SHAPES = {
+  boots:    {cat:'shoes',     label:'Boots',         re:/\b(boots?|booties)\b/},
+  shoes:    {cat:'shoes',     label:'Shoes',         re:/\b(shoes?|sneakers?|trainers?|heels|pumps|sandals?|loafers?|flats|mules)\b/},
+  beanie:   {cat:'hat',       label:'Beanie',        re:/\b(beanie|beret|hats?|cap(?! sleeve))\b/},
+  bag:      {cat:'accessory', label:'Bag',           re:/\b(bag|handbag|tote|purse|backpack|clutch)\b/},
+  dress:    {cat:'top',       label:'Dress',         re:/\b(dress(?! (shirt|pants|trousers))|gown|jumpsuit)\b/},
+  coat:     {cat:'outerwear', label:'Long coat',     re:/\b(coat|overcoat|trench|parka)\b/},
+  jacket:   {cat:'outerwear', label:'Jacket',        re:/\b(jacket|blazer|cardigan|bomber|puffer|overshirt|shacket|gilet)\b/},
+  hoodie:   {cat:'top',       label:'Hoodie',        re:/\b(hoodie|hooded|hoody)\b/},
+  mini:     {cat:'bottom',    label:'Mini skirt',    re:/\b(mini skirt|miniskirt|skort)\b/},
+  midi:     {cat:'bottom',    label:'Long skirt',    re:/\bskirt\b/},
+  shorts:   {cat:'bottom',    label:'Shorts',        re:/\bshorts\b/},
+  wide:     {cat:'bottom',    label:'Wide trousers', re:/\b(wide|flared?|bootcut|baggy|palazzo)\b.*\b(jeans?|trousers?|pants?)\b|\bculottes\b/},
+  skinny:   {cat:'bottom',    label:'Skinny', re:/\b(leggings?|jeggings|(skinny|slim)\b.*\b(jeans?|trousers?|pants?))\b/},
+  straight: {cat:'bottom',    label:'Straight trousers', re:/\b(jeans?|trousers?|pants?|sweatpants|joggers?|chinos?|slacks)\b/},
+  tank:     {cat:'top',       label:'Tank',          re:/\b(tank|cami|camisole|sleeveless|vest|halter|bralette|corset)\b/},
+  crop:     {cat:'top',       label:'Crop top',      re:/\b(crop|cropped)\b/},
+  tee:      {cat:'top',       label:'T-shirt',       re:/\b(t ?shirt|tshirt|tee|polo|short sleeved?)\b/},
+  long:     {cat:'top',       label:'Long sleeve',   re:/\b(sweater|sweatshirt|jumper|pullover|knit|turtleneck|long sleeved?)\b/},
+  shirt:    {cat:'top',       label:'Shirt',         re:/\b(shirt|blouse|button (up|down))\b/}
+};
+const SHAPE_DEFAULT = {top:'tee', bottom:'straight', outerwear:'jacket',
+                       shoes:'shoes', accessory:'bag', hat:'beanie'};   // face has none
+
+const words = s => ' ' + (s||'').toLowerCase().replace(/[^a-z]+/g,' ') + ' ';
+
+function shapeFromName(name){
+  const n = words(name);
+  for(const [k,s] of Object.entries(SHAPES)) if(s.re.test(n)) return k;
+  return null;
+}
+
+/* Outline -> shape. p is RGBA with the background already cut away.
+   Only ever a first guess: it can't see an open front or a collar. */
+function classifySilhouette(p, w, h){
+  const rows = [];
+  let left=w, right=-1;
+  const join = Math.max(1,w*0.015), speck = Math.max(1,w*0.02);
+  for(let y=0;y<h;y++){
+    let runs=[], s=-1;
+    for(let x=0;x<=w;x++){
+      const on = x<w && p[(y*w+x)*4+3]>40;
+      if(on && s<0) s=x;
+      if(!on && s>=0){
+        const last = runs[runs.length-1];
+        if(last && s-last[1]<=join) last[1]=x; else runs.push([s,x]);
+        s=-1;
+      }
+    }
+    runs = runs.filter(r=>r[1]-r[0]>=speck);
+    if(!runs.length) continue;
+    const x0=runs[0][0], x1=runs[runs.length-1][1];
+    left=Math.min(left,x0); right=Math.max(right,x1);
+    rows.push({runs, w:x1-x0});
+  }
+  const H = rows.length;
+  if(H<8) return null;
+  const boxW = right-left, mid = (left+right)/2;
+  const part = (a,b) => rows.slice(Math.floor(H*a), Math.max(Math.floor(H*a)+1, Math.floor(H*b)));
+  const mean = (rs,f) => rs.reduce((s,r)=>s+f(r),0)/rs.length;
+
+  // two legs: exactly two runs with the gap in the middle
+  const isLegs = r => r.runs.length===2 &&
+    r.runs[0][1] < mid+boxW*.15 && r.runs[1][0] > mid-boxW*.15;
+  const low = part(.6,.97);
+  if(low.filter(isLegs).length/low.length > .5){
+    if(H/boxW < 1.25) return 'shorts';
+    const hem = part(.85,.97).filter(isLegs);
+    const leg = hem.length ? mean(hem, r=>(r.runs[0][1]-r.runs[0][0]+r.runs[1][1]-r.runs[1][0])/2) : 0;
+    const k = leg / mean(part(.12,.25), r=>r.w);
+    return k<.32 ? 'skinny' : k>.52 ? 'wide' : 'straight';
+  }
+
+  // body width near the hem, ignoring sleeves hanging beside it
+  const core = r => { const c=r.runs.find(q=>q[0]<=mid && q[1]>=mid); return c ? c[1]-c[0] : r.w; };
+  const body = mean(part(.86,.96), core);
+  const tall = H/body;
+
+  const widest = Math.max(...part(.05,.6).map(r=>r.w));
+  if(widest/body > 1.3){                       // sleeves
+    let reach=0;
+    rows.forEach((r,i)=>{ if(r.w > body*1.22) reach=i/H; });
+    if(reach>.6) return tall>2 ? 'coat' : 'long';
+    return tall>2 ? 'dress' : tall<.95 ? 'crop' : 'tee';
+  }
+
+  const straps = part(.01,.12).filter(r=>r.runs.length===2).length;
+  if(straps > H*.04) return tall>1.7 ? 'dress' : 'tank';
+  const grow = body / mean(part(.02,.1), r=>r.w);
+  if(grow>1.12) return H/boxW<1.05 ? 'mini' : 'midi';
+  if(H/boxW>1.9) return 'straight';            // legs laid touching
+  return null;
+}
+
+/* The most common colour, not the average: the average of a red
+   and white stripe is a pink nobody is wearing.                  */
+function dominantColor(p, w, h){
+  const hex = c => '#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+  const N = w*h, bins = new Uint32Array(4096);
+  // not cut out? then the corner colour is backdrop, so ignore it
+  const bg = p[3]>200 && p[(N-1)*4+3]>200 ? [p[0],p[1],p[2]] : null;
+  const near = (i,c,d) => Math.abs(p[i]-c[0])+Math.abs(p[i+1]-c[1])+Math.abs(p[i+2]-c[2]) < d;
+  const use = i => p[i+3]>200 && !(bg && near(i,bg,48));
+  let best=-1;
+  for(let j=0;j<N;j++){
+    const i=j*4; if(!use(i)) continue;
+    const b=(p[i]>>4)<<8 | (p[i+1]>>4)<<4 | p[i+2]>>4;
+    bins[b]++;
+    if(best<0 || bins[b]>bins[best]) best=b;
+  }
+  if(best<0) return bg ? hex(bg) : '#b9aa98';
+  const c=[(best>>8)*16+8, (best>>4&15)*16+8, (best&15)*16+8], sum=[0,0,0];
+  let n=0;
+  for(let j=0;j<N;j++){
+    const i=j*4; if(!use(i) || !near(i,c,60)) continue;
+    sum[0]+=p[i]; sum[1]+=p[i+1]; sum[2]+=p[i+2]; n++;
+  }
+  return hex(sum.map(v=>v/n));
+}
+
+async function pixelsOf(src){
+  const img = await loadImg(src), k = Math.min(1, 260/Math.max(img.width,img.height));
+  const w=Math.max(1,Math.round(img.width*k)), h=Math.max(1,Math.round(img.height*k));
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(img,0,0,w,h);
+  return {p:ctx.getImageData(0,0,w,h).data, w, h};
+}
+
+/* Fill in whatever an item is missing: new imports, and everything
+   saved or backed up before shapes existed. freeCat lets the outline
+   overrule the category, for photos whose name said nothing.      */
+async function matchShape(it, {src=it.src, outline=true, freeCat=false}={}){
+  const needShape = it.shape===undefined;
+  if(!needShape && it.color) return;
+  try{
+    const {p,w,h} = await pixelsOf(src);
+    if(!it.color) it.color = dominantColor(p,w,h);
+    if(needShape){
+      const ok = k => k && (freeCat || SHAPES[k].cat===it.cat);
+      const named = shapeFromName(it.name);
+      const seen  = outline ? classifySilhouette(p,w,h) : null;
+      it.shape = ok(named) ? named : ok(seen) ? seen : SHAPE_DEFAULT[it.cat] || null;
+      if(it.shape) it.cat = SHAPES[it.shape].cat;
+    }
+  }catch(err){
+    console.warn(err);
+    it.color = it.color || '#b9aa98';
+    if(needShape) it.shape = SHAPE_DEFAULT[it.cat] || null;
+  }
 }
 
 /* ============================================================
@@ -920,6 +1115,7 @@ function renderAll(){
     ms.querySelector('.bd').style.background = bdCSS(BACKDROPS[state.backdrop]);
     renderItemsInto(ms.querySelector('.its'), editing.id);
   }
+  render3D();
   renderCloset();
   $('#hint').style.display = state.items.length ? 'none' : 'block';
 }
@@ -936,14 +1132,14 @@ function renderCloset(){
     d.className = 'thumb' + (it.worn ? ' worn':'');
     d.innerHTML = `<img src="${it.src}">
                    <button class="edit" title="Edit fit">✎</button>
-                   <div class="tag">${CATS[it.cat].label}</div>`;
+                   <div class="tag">${(is3D() && SHAPES[it.shape] || CATS[it.cat]).label}</div>`;
     d.onclick = () => {
       it.worn = !it.worn;
+      swapOthersOff(it);
       renderAll(); save();
     };
     d.querySelector('.edit').onclick = e => {
       e.stopPropagation();
-      if(!it.worn){ it.worn = true; }
       openSheet(it,'wide');
     };
     c.appendChild(d);
@@ -965,7 +1161,7 @@ function sizeSheet(wide){
   const vh = window.innerHeight, vw = window.innerWidth;
   const stacked = vw <= 900;
   const sideW  = (wide && !stacked) ? 360 : 0;
-  const sideH  = (wide && stacked)  ? 330 : 0;
+  const sideH  = ((wide && stacked) ? 330 : 0) + (is3D() ? 72 : 0);
   const k = Math.max(0.42, Math.min(
     (vh - 150 - sideH) / 600,          // minus footer and padding
     (vw - sideW - 110) / 400,
@@ -982,6 +1178,7 @@ window.addEventListener('resize', ()=>{
 
 function openSheet(it, mode){
   editing = it;
+  it.worn = true; swapOthersOff(it);     // what you're looking at is what she has on
   const m = $('#modal');
   m.classList.toggle('wide', mode==='wide');
   sizeSheet(mode==='wide');
@@ -1022,6 +1219,9 @@ function syncSheet(){
   $('#wrapOn').checked = it.wrap !== false;
   $('#rWrap').value = Math.round((it.wrapAmt ?? 0.65)*100);
   $('#rWrap').disabled = !CATS[it.cat].wrap || it.wrap === false;
+  $('#shapeSrc').src = it.src;
+  $('#shape').value = it.shape || '';
+  $('#shapeCol').value = it.color || '#b9aa98';
   $('#rTol').disabled = it.src === it.orig && it.cutMode === 'ai';
 }
 
@@ -1059,13 +1259,18 @@ $('#rWrap').oninput = e => {
   reflowSoon(it,130);
 };
 
-$('#cat').onchange = async e => {
-  const it=editing; if(!it) return;
-  it.cat = e.target.value;
+async function setCat(it, cat){
+  it.cat = cat;
   const m = await measure(it.src);
   if(m) autoFit(it,m); else it.base = CATS[it.cat].w / it.natW;
   it.dx=0; it.dy=0;
   await reflow(it);
+}
+$('#cat').onchange = async e => {
+  const it=editing; if(!it) return;
+  await setCat(it, e.target.value);
+  if(SHAPES[it.shape]?.cat !== it.cat) it.shape = SHAPE_DEFAULT[it.cat] || null;
+  swapOthersOff(it);
   renderAll(); syncSheet(); save();
 };
 
@@ -1151,7 +1356,8 @@ function ingest(dataURL, name){
         cv.getContext('2d').drawImage(img,0,0,w,h);
         const orig = cv.toDataURL('image/webp',0.88);
 
-        const cat = guessCat(name);
+        const named = shapeFromName(name);
+        const cat = named ? SHAPES[named].cat : guessCat(name);
         const it = {
           id: Date.now()+'-'+Math.random().toString(36).slice(2,7),
           name, cat,
@@ -1166,7 +1372,11 @@ function ingest(dataURL, name){
 
         try{
           const out = await quickCut(orig,32);
-          if(out && out.ratio > 0.04 && out.ratio < 0.93){
+          const good = out && out.ratio > 0.04 && out.ratio < 0.93;
+          await matchShape(it, {src:good ? out.src : orig, outline:good,
+                                freeCat:!named && cat==='top'});   // 'top' is guessCat's shrug
+          swapOthersOff(it);
+          if(good){
             await applyCut(it,out);
             it.cutMode='quick';
           }else{
@@ -1289,11 +1499,25 @@ async function grabLink(raw){
   const cands = findImages(html, url);
   if(!cands.length) return toast('no product photos found on that page',3800);
   toast('');
-  openPicker(cands);
+  openPicker(cands, pageTitle(html, url));
+}
+
+/* The product's name: image files on shop CDNs are just numbers, and the
+   name is what says "wide leg jeans". Cut at the first separator, which
+   drops the "| Women's dresses | Shop" tail.                          */
+function pageTitle(html, url){
+  const og = (html.match(/<meta[^>]+property=["']og:title["'][^>]*>/i)||[''])[0];
+  const tries = [
+    (og.match(/content=(["'])(.*?)\1/i)||[])[2],
+    (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)||[])[1]?.replace(/<[^>]+>/g,' '),
+    (html.match(/<title[^>]*>([^<]*)/i)||[])[1],
+    new URL(url).pathname
+  ].filter(Boolean).map(t=>t.split('|')[0].trim());
+  return tries.find(shapeFromName) || '';
 }
 
 /* ---------- PICKER ---------- */
-function openPicker(urls){
+function openPicker(urls, title){
   const g = $('#pickGrid');
   g.innerHTML = '';
   urls.forEach(u=>{
@@ -1302,7 +1526,7 @@ function openPicker(urls){
     b.innerHTML = `<img src="${u}" loading="lazy">`;
     // a thumbnail that won't even load is one we can't use
     b.querySelector('img').onerror = () => b.remove();
-    b.onclick = () => { closePicker(); useCandidate(u); };
+    b.onclick = () => { closePicker(); useCandidate(u, title); };
     g.appendChild(b);
   });
   $('#pick').classList.add('on');
@@ -1313,7 +1537,7 @@ $('#pick').addEventListener('pointerdown', e=>{ if(e.target.id==='pick') closePi
 
 /* Fetch the chosen photo through the proxy so the canvas stays clean —
    a cross-origin image would taint it and block every cutout.    */
-async function useCandidate(imgUrl){
+async function useCandidate(imgUrl, title){
   try{
     const blob = await viaProxy(imgUrl,'blob');
     if(!blob.type.startsWith('image/')) throw new Error('not an image');
@@ -1324,7 +1548,7 @@ async function useCandidate(imgUrl){
       fr.readAsDataURL(blob);
     });
     toast('');
-    await ingest(dataURL, imgUrl.split('?')[0]);
+    await ingest(dataURL, title || new URL(imgUrl).pathname);
     $('#url').value = '';
   }catch(err){
     console.warn(err);
@@ -1342,7 +1566,7 @@ function guessCat(name){
   if(/shoe|boot|heel|sneaker|trainer|sandal|loafer/.test(n)) return 'shoes';
   if(/jean|trouser|pant|skirt|short|legging/.test(n))        return 'bottom';
   if(/coat|jacket|blazer|cardigan|trench|parka/.test(n))     return 'outerwear';
-  if(/hat|cap|beanie|beret/.test(n))                         return 'hat';
+  if(/\b(hat|cap|beanie|beret)\b/.test(words(name)))                         return 'hat';
   if(/bag|belt|scarf|glasses|necklace|earring/.test(n))      return 'accessory';
   return 'top';
 }
@@ -1418,6 +1642,11 @@ function buildUI(){
       o.value=k; o.textContent=c.label;
       sel.appendChild(o);
     });
+    Object.entries(CATS).forEach(([k,c])=>{
+      const g=document.createElement('optgroup'); g.label=c.label;
+      Object.entries(SHAPES).filter(([,s])=>s.cat===k).forEach(([sk,s])=>g.append(new Option(s.label,sk)));
+      if(g.children.length) $('#shape').append(g);
+    });
   }
 }
 
@@ -1459,6 +1688,14 @@ async function exportStage(k=2){
       ctx.fillStyle=ctx.createPattern(t,'repeat');
       ctx.fillRect(0,0,W,H);
     }catch(_){}
+  }
+
+  if(is3D()){
+    const {renderer}=v3, pr=renderer.getPixelRatio();
+    renderer.setPixelRatio(k); draw3D();
+    ctx.drawImage(renderer.domElement,0,0,W,H);      // same tick, so the buffer is still there
+    renderer.setPixelRatio(pr); draw3D();
+    return cv;
   }
 
   const svgStr =
@@ -1510,6 +1747,7 @@ $('#shuffle').onclick = async () => {
   if(by.outerwear && Math.random()<0.5) wear.push(pick(by.outerwear));
   if(by.hat       && Math.random()<0.35) wear.push(pick(by.hat));
   if(by.accessory && Math.random()<0.5) wear.push(pick(by.accessory));
+  if(wear.some(i=>i.shape==='dress') && is3D()) wear.splice(0, wear.length, ...wear.filter(i=>i.cat!=='bottom'));
   state.items.forEach(i=>i.worn=wear.includes(i));
   state.backdrop=Math.floor(Math.random()*BACKDROPS.length);
   for(const it of wear) if(!it.render) await reflow(it);
@@ -1577,7 +1815,8 @@ async function commitLook(){
     thumb: cv.toDataURL('image/webp',0.75),
     items: state.items.filter(i=>i.worn).map(i=>({
       id:i.id, cat:i.cat, dx:i.dx, dy:i.dy,
-      scale:i.scale, rot:i.rot, wrap:i.wrap, wrapAmt:i.wrapAmt
+      scale:i.scale, rot:i.rot, wrap:i.wrap, wrapAmt:i.wrapAmt,
+      shape:i.shape, color:i.color
     }))
   });
   renderLooks(); save();
@@ -1600,6 +1839,9 @@ async function applyLook(lk){
     if(!it){ missing++; continue; }
     Object.assign(it,{ cat:sv.cat, dx:sv.dx, dy:sv.dy, scale:sv.scale,
                        rot:sv.rot, wrap:sv.wrap, wrapAmt:sv.wrapAmt, worn:true });
+    if(sv.color) it.color=sv.color;
+    if(sv.shape) it.shape=sv.shape;
+    else if(SHAPES[it.shape]?.cat !== it.cat) it.shape=SHAPE_DEFAULT[it.cat] || null;
     await reflow(it);
   }
   buildUI(); renderAll(); save();
@@ -1638,6 +1880,7 @@ $('#restoreFile').onchange = e => {
       for(const it of d.state.items||[]){
         if(have.has(it.id)) continue;
         it.render=null;
+        await matchShape(it);
         state.items.push(it); added++;
       }
       const haveL=new Set(state.looks.map(l=>l.id));
@@ -1654,6 +1897,453 @@ $('#restoreFile').onchange = e => {
   fr.readAsText(f);
 };
 
+/* ============================================================
+   THE 3D VIEW
+   three.js, fetched from a CDN on first use (like the AI cutter). No
+   model files: body and clothes are generated here. Clothes are
+   built from the same measurements as the body plus some ease, so
+   they fit in every pose by construction.
+
+   Units are roughly metres, y up, she faces +z. Angles around the
+   body start at the front: 0 front, PI/2 her left, PI back.
+   ============================================================ */
+
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js';
+let T = null;                  // the three.js module, once loaded
+let v3 = null;                 // renderer, scene, camera and the current angle
+const is3D = () => !!v3 && state.view !== 'flat';
+
+/* Joints per pose. arm: shoulder, elbow, wrist. leg: hip, knee, ankle.
+   foot: how far the right and left foot are pitched.               */
+const POSE3 = {
+  stand:{ armR:[[-.165,1.392,0],[-.245,1.14,-.015],[-.292,.91,.035]],
+          armL:[[ .165,1.392,0],[ .245,1.14,-.015],[ .292,.91,.035]],
+          legR:[[-.086,.86,0],[-.094,.48,.008],[-.1,.095,-.015]],
+          legL:[[ .086,.86,0],[ .094,.48,.008],[ .1,.095,-.015]],
+          foot:[0,0] },
+  hip:  { armR:[[-.165,1.392,0],[-.375,1.19,-.07],[-.212,1.035,.03]],
+          armL:[[ .165,1.392,0],[ .25,1.14,-.01],[ .3,.91,.045]],
+          legR:[[-.086,.86,0],[-.092,.48,0],[-.09,.095,-.02]],
+          legL:[[ .086,.86,0],[ .135,.485,.04],[ .165,.095,.03]],
+          foot:[0,0] },
+  walk: { armR:[[-.165,1.392,0],[-.235,1.15,.05],[-.262,.95,.17]],
+          armL:[[ .165,1.392,0],[ .235,1.15,-.075],[ .27,.92,-.11]],
+          legR:[[-.086,.86,0],[-.09,.485,-.04],[-.088,.145,-.22]],
+          legL:[[ .086,.86,0],[ .09,.485,.105],[ .088,.098,.16]],
+          foot:[.55,-.08] }
+};
+
+/* Torso rings: [y, half width, half depth, centre z] */
+const TORSO = [
+  [.79,.100,.070,-.004],[.85,.150,.094,-.008],[.92,.180,.116,-.012],[1.00,.160,.102,-.006],
+  [1.09,.128,.084,0],[1.18,.137,.090,.005],[1.27,.154,.106,.012],[1.34,.163,.096,.005],
+  [1.395,.166,.078,-.002],[1.43,.140,.064,-.006],[1.455,.094,.055,-.008],[1.48,.058,.050,-.008],
+  [1.56,.046,.047,0]
+];
+function torsoAt(y){
+  const R=TORSO, n=R.length;
+  if(y<=R[0][0]) return R[0].slice(1);
+  if(y>=R[n-1][0]) return R[n-1].slice(1);
+  let i=0; while(y>R[i+1][0]) i++;
+  const a=R[i], b=R[i+1], h=b[0]-a[0], t=(y-a[0])/h, t2=t*t, t3=t2*t;
+  const slope=(j,c)=>{ const p=R[Math.max(0,j-1)], q=R[Math.min(n-1,j+1)]; return (q[c]-p[c])/(q[0]-p[0]); };
+  return [1,2,3].map(c=>                        // cubic hermite, so no visible bands
+    (2*t3-3*t2+1)*a[c] + (t3-2*t2+t)*h*slope(i,c) + (3*t2-2*t3)*b[c] + (t3-t2)*h*slope(i+1,c));
+}
+
+const lerp = (a,b,t) => a+(b-a)*t;
+const ramp = (t,stops) => {
+  if(t<=stops[0][0]) return stops[0][1];
+  for(let i=1;i<stops.length;i++) if(t<=stops[i][0])
+    return lerp(stops[i-1][1], stops[i][1], (t-stops[i-1][0])/(stops[i][0]-stops[i-1][0]));
+  return stops[stops.length-1][1];
+};
+const armR = t => ramp(t,[[0,.047],[.25,.041],[.5,.035],[.65,.034],[1,.023]]);
+const legR = t => ramp(t,[[0,.092],[.25,.077],[.5,.053],[.68,.054],[1,.033]]);
+
+const shadowed = m => { m.castShadow=m.receiveShadow=true; return m; };
+
+/* A grid of points as a mesh. closed joins the last column to the first. */
+function sheet(nu, nv, closed, at, mat){
+  const pos=[], idx=[], cols = closed ? nu : nu+1;
+  for(let j=0;j<=nv;j++) for(let i=0;i<cols;i++) pos.push(...at(i/nu, j/nv, j));
+  for(let j=0;j<nv;j++) for(let i=0;i<nu;i++){
+    const a=j*cols+i, b=j*cols+(i+1)%cols;
+    idx.push(a,a+cols,b, b,a+cols,b+cols);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return shadowed(new T.Mesh(g,mat));
+}
+
+/* Cloth around the torso, from top down to hem (numbers, or functions of
+   the angle, which is how necklines happen).
+     ease   distance off the skin          loose  0 clings, 1 hangs from the bust
+     flare  widening per metre below hip   fold   depth of the folds at the hem
+     open   half-angle left open in front  close  seal the bottom (trousers)
+     from,to  only this slice of angles                                      */
+function panel(mat, {top, hem, ease=.012, loose=0, flare=0, fold=0, folds=9, open=0,
+                     from=0, to=0, close=false, nv=44}){
+  const f = v => typeof v==='function' ? v : () => v;
+  const topF=f(top), hemF=f(hem), openF=f(open), part = to!==from;
+  const closed = !part && !open;
+  return sheet(closed?72:part?14:68, nv, closed, (u,v,j)=>{
+    // first and last rows tuck inward, which gives the edge a thickness
+    const rim = (j===0||j===nv) ? .007 : 0;
+    const t = Math.min(1,Math.max(0,(j-1)/(nv-2)));
+    let a = part ? lerp(from,to,u) : u*Math.PI*2;
+    const y = lerp(topF(a), hemF(a), t);
+    if(!part && open){ const o=openF(y); a = o + u*(Math.PI*2-2*o); }
+    let [rx,rz,cz] = torsoAt(flare||loose ? Math.max(y,.92) : y);
+    if(loose && y<1.27){
+      rx=lerp(rx,Math.max(rx,.158),loose); rz=lerp(rz,Math.max(rz,.108),loose);
+      cz=lerp(cz,ramp(y,[[.92,-.008],[1.27,.012]]),loose);
+    }
+    let r = ease + flare*Math.max(0,.98-y) - rim;
+    if(fold) r += fold*Math.sin(a*folds + Math.sin(a*2)*.9)*Math.min(1,Math.max(0,(topF(a)-y)/.4));
+    if(close && j===nv){ rx=rz=.01; r=0; }
+    return [(rx+r)*Math.sin(a), y, cz+(rz+r)*Math.cos(a)];
+  }, mat);
+}
+
+/* A tube along a limb from t0 to t1 with radius r(t). dome rounds off the
+   start, cap rounds off the end; otherwise the end gets a hem.          */
+function tube(mat, pts, r, {t0=0, t1=1, dome=false, cap=false, nv=34, nu=24}={}){
+  const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)),false,'centripetal');
+  const frames=[]; let u=new T.Vector3(1,0,0);
+  for(let j=0;j<=nv;j++){
+    const t=lerp(t0,t1,j/nv), c=curve.getPointAt(t), d=curve.getTangentAt(t);
+    u=u.clone().addScaledVector(d,-u.dot(d)).normalize();   // carried along, so no twisting
+    frames.push({c, d, u, w:new T.Vector3().crossVectors(d,u), r:r(t)});
+  }
+  const ring=(f,scale,along)=>({...f, c:f.c.clone().addScaledVector(f.d,along), r:f.r*scale});
+  const first=frames[0], end=frames[nv];
+  if(dome) frames.unshift(...[1.5,1.2,.9,.6,.3].map(q=>ring(first,Math.cos(q),-first.r*Math.sin(q))));
+  if(cap)  frames.push(...[.4,.8,1.2,1.5].map(q=>ring(end,Math.cos(q),end.r*Math.sin(q))));
+  else     frames.push(ring(end, Math.max(.2,1-.007/end.r), 0));
+  return sheet(nu, frames.length-1, true, (s,_,j)=>{
+    const f=frames[j], a=-s*Math.PI*2, x=Math.cos(a)*f.r, z=Math.sin(a)*f.r;   // minus: faces outward
+    return [f.c.x+f.u.x*x+f.w.x*z, f.c.y+f.u.y*x+f.w.y*z, f.c.z+f.u.z*x+f.w.z*z];
+  }, mat);
+}
+
+function ball(mat, [x,y,z], [sx,sy,sz], slice=Math.PI){
+  const m=new T.Mesh(new T.SphereGeometry(1,32,24,0,Math.PI*2,0,slice),mat);
+  m.position.set(x,y,z); m.scale.set(sx,sy,sz);
+  return shadowed(m);
+}
+
+function cloth(color, shade=1){
+  const c=new T.Color(color);
+  // trims are a shade darker, except on near-black where darker is invisible
+  if(shade<1){
+    if(c.getHSL({}).l<.03) c.offsetHSL(0,0,.025); else c.multiplyScalar(shade);
+  }
+  return new T.MeshStandardMaterial({color:c, roughness:.88, side:T.DoubleSide});
+}
+
+/* Anything on a foot lives in the foot's own frame: ankle at the origin. */
+function onFoot(P, side, parts){
+  const g=new T.Group();
+  g.position.set(...P['leg'+side][2]);
+  g.rotation.set(P.foot[side==='R'?0:1], side==='R'?-.14:.14, 0);
+  g.add(...parts);
+  return g;
+}
+
+function buildBody(P){
+  const skin=new T.MeshStandardMaterial({color:'#caa283', roughness:.75, side:T.DoubleSide});
+  const out=[
+    sheet(64,64,true,(u,v)=>{
+      const y=lerp(1.56,.79,v), [rx,rz,cz]=torsoAt(y), a=u*Math.PI*2;
+      return [rx*Math.sin(a), y, cz+rz*Math.cos(a)];
+    },skin),
+    ball(skin,[0,1.652,.012],[.083,.112,.096])
+  ];
+  for(const s of ['L','R']){
+    const arm=P['arm'+s], e=arm[1], w=arm[2];
+    const along=k=>w.map((v,i)=>v+(v-e[i])*k);      // the hand carries on from the forearm
+    out.push(
+      tube(skin,arm,armR,{dome:true,cap:true}),
+      tube(skin,[w,along(.2),along(.52)],t=>ramp(t,[[0,.022],[.4,.031],[1,.013]]),{cap:true,nv:12}),
+      tube(skin,P['leg'+s],legR,{dome:true,cap:true}),
+      onFoot(P,s,[ball(skin,[0,-.058,.045],[.037,.034,.108])]));
+  }
+  return out;
+}
+
+/* ---------- THE GARMENTS ----------
+   Each takes c = {P pose, m cloth, d darker trim, up extra ease when
+   layered over another piece of the same kind} and returns meshes. */
+
+// necklines: a base height, dropped at the front
+const neck = (base,front) => a => base - front*Math.pow(Math.max(0,Math.cos(a)),2);
+
+const sleeves = (c,t1,ease,hem=ease) => ['L','R'].map(s =>
+  tube(c.m, c.P['arm'+s], t=>armR(t)+c.up+lerp(ease,hem,t/t1), {t1,dome:true}));
+const cuffs = (c,t0,t1,ease) => ['L','R'].map(s =>
+  tube(c.d, c.P['arm'+s], t=>armR(t)+c.up+ease, {t0,t1,nv:6}));
+const waistband = c => panel(c.d,{top:1.047,hem:1.012,ease:.018+c.up,nv:6});
+
+const legs = (c,t1,r) => [
+  panel(c.m,{top:1.045,hem:.79,ease:.014+c.up,close:true}),
+  waistband(c),
+  ...['L','R'].map(s => tube(c.m, c.P['leg'+s], t=>Math.max(legR(t)+.008,r(t))+c.up, {t1,dome:true,nv:44}))
+];
+
+const G = {
+  tank: c => [
+    panel(c.m,{top:a=>1.325+.035*Math.cos(a*2)-.02*Math.max(0,Math.cos(a)), hem:.955, ease:.011+c.up, loose:.15}),
+    ...[-1,1].map(s=>tube(c.m,[[s*.082,1.325,.098],[s*.098,1.405,.076],[s*.1,1.452,-.004],[s*.094,1.4,-.078],[s*.08,1.325,-.094]],
+      ()=>.017+c.up/2,{nv:30,nu:12}))
+  ],
+  crop: c => [
+    panel(c.m,{top:neck(1.462,.05), hem:1.135, ease:.014+c.up, loose:.5}),
+    ...sleeves(c,.24,.014,.024)
+  ],
+  tee: c => [
+    panel(c.m,{top:neck(1.466,.045), hem:.9, ease:.022+c.up, loose:.75, fold:.004}),
+    panel(c.d,{top:neck(1.472,.045), hem:neck(1.456,.05), ease:.0235+c.up, nv:5}),
+    ...sleeves(c,.36,.02,.034)
+  ],
+  long: c => [
+    panel(c.m,{top:neck(1.47,.035), hem:.91, ease:.024+c.up, loose:.75, fold:.004}),
+    panel(c.d,{top:neck(1.478,.035), hem:neck(1.456,.04), ease:.0265+c.up, nv:6}),
+    panel(c.d,{top:.925, hem:.875, ease:.021+c.up, loose:.75, nv:6}),
+    ...sleeves(c,.95,.02,.02), ...cuffs(c,.9,.985,.014)
+  ],
+  shirt: c => [
+    panel(c.m,{top:neck(1.468,.05), hem:a=>.875-.045*Math.cos(a*2), ease:.024+c.up, loose:.85, fold:.005}),
+    panel(c.d,{top:1.425, hem:.845, ease:.029+c.up, loose:.85, from:-.075, to:.075}),        // placket
+    panel(c.m,{top:a=>1.515-.03*Math.cos(a), hem:a=>1.462-.055*Math.max(0,Math.cos(a)),      // collar
+      ease:.02+c.up, open:y=>.22+(1.5-y)*1.2, nv:10}),
+    ...[1.37,1.27,1.17,1.07,.97].map(y=>{
+      const [,rz,cz]=torsoAt(y), z=y<1.27 ? ramp(y,[[.92,-.008],[1.27,.012]])+.108 : cz+rz;
+      return ball(cloth('#f3eee6'),[0,y,z+.03+c.up],[.0065,.0065,.004]);
+    }),
+    ...sleeves(c,.95,.022,.024), ...cuffs(c,.89,.985,.019)
+  ],
+  hoodie: c => [
+    panel(c.m,{top:neck(1.466,.035), hem:.89, ease:.034+c.up, loose:.95, fold:.006}),
+    panel(c.d,{top:.905, hem:.85, ease:.026+c.up, loose:.95, nv:6}),
+    panel(c.d,{top:1.085, hem:.93, ease:.043+c.up, loose:.95, from:-.72, to:.72, nv:10}),    // pocket
+    tube(c.m,[[.03,1.425,.115],[.095,1.462,.06],[.105,1.485,-.035],[0,1.475,-.115],          // hood, down
+              [-.105,1.485,-.035],[-.095,1.462,.06],[-.03,1.425,.115]],
+      t=>.02+.04*Math.sin(Math.PI*t)+c.up/2,{dome:true,cap:true,nv:48}),
+    ...[-1,1].map(s=>tube(cloth('#efe9df'),[[s*.032,1.415,.135],[s*.038,1.35,.143],[s*.036,1.265,.158]],
+      ()=>.004,{cap:true,nv:10,nu:8})),
+    ...sleeves(c,.95,.03,.032), ...cuffs(c,.89,.985,.018)
+  ],
+  dress: c => [
+    panel(c.m,{top:neck(1.462,.085), hem:.56, ease:.015+c.up, loose:.12, flare:.3, fold:.016, folds:10, nv:64}),
+    ...sleeves(c,.2,.015,.022)
+  ],
+
+  shorts:   c => legs(c,.36, t=>ramp(t,[[0,.104],[.36,.106]])),
+  skinny:   c => legs(c,.97, t=>legR(t)+.009),
+  straight: c => legs(c,.97, t=>ramp(t,[[0,.104],[.45,.08],[1,.072]])),
+  wide:     c => legs(c,.99, t=>ramp(t,[[0,.104],[.35,.101],[1,.124]])),
+  mini: c => [
+    panel(c.m,{top:1.045, hem:.67, ease:.016+c.up, flare:.32, fold:.011, folds:12}),
+    waistband(c)
+  ],
+  midi: c => [
+    panel(c.m,{top:1.045, hem:.33, ease:.016+c.up, flare:.24, fold:.02, folds:11, nv:64}),
+    waistband(c)
+  ],
+
+  jacket: c => [
+    panel(c.m,{top:1.468, hem:.93, ease:.047+c.up, loose:1, open:y=>.3+Math.max(0,y-1.3)*1.6, fold:.004}),
+    panel(c.d,{top:.95, hem:.895, ease:.044+c.up, loose:1, open:.3, nv:6}),
+    panel(c.d,{top:1.515, hem:1.438, ease:.044+c.up, open:y=>.5+(1.515-y)*1.5, nv:10}),      // collar
+    ...sleeves(c,.95,.04,.036), ...cuffs(c,.89,.985,.028)
+  ],
+  coat: c => [
+    panel(c.m,{top:1.468, hem:.5, ease:.054+c.up, loose:1, flare:.13,
+      open:y=>.26+Math.max(0,y-1.25)*1.7, fold:.008, folds:7, nv:64}),
+    panel(c.d,{top:1.525, hem:1.43, ease:.052+c.up, open:y=>.5+(1.525-y)*1.4, nv:10}),       // collar
+    ...[-1,1].map(s=>panel(c.d,{top:1.43, hem:a=>1.12+(Math.abs(a)-.36)*.5, ease:.062+c.up, loose:1,                 // lapels
+      from:s*.36, to:s*.78, nv:16})),
+    ...sleeves(c,.97,.046,.046)
+  ],
+
+  shoes: c => ['L','R'].map(s=>onFoot(c.P,s,[
+    ball(c.m,[0,-.056,.043],[.047,.047,.12]),
+    sole('#f1ece3'),
+    tube(c.m,[[0,-.03,-.012],[0,0,-.006],[0,.02,0]],()=>.045+c.up,{nv:6})
+  ])),
+  boots: c => ['L','R'].flatMap(s=>[
+    onFoot(c.P,s,[ball(c.m,[0,-.056,.043],[.049,.05,.124]), sole('#2a2320'),
+                  ball(c.m,[0,-.025,-.006],[.048,.055,.052])]),
+    tube(c.m,c.P['leg'+s],t=>legR(t)+.017+c.up,{t0:.64,nv:18})
+  ]),
+  beanie: c => [
+    ball(c.m,[0,1.678,.006],[.095,.118,.108],Math.PI/2),
+    sheet(48,8,true,(u,v)=>{                                                                 // turn-up
+      const a=u*Math.PI*2, b=v*Math.PI*2, k=.009*Math.cos(b);
+      return [(.094+k)*Math.sin(a), 1.692+.021*Math.sin(b), .006+(.107+k)*Math.cos(a)];
+    },c.d)
+  ],
+  bag: c => {
+    const w=c.P.armL[2], x=w[0]+.035, y=w[1]-.07, z=w[2];
+    const g=new T.BoxGeometry(.085,.2,.25), p=g.attributes.position;
+    for(let i=0;i<p.count;i++)                       // narrower at the opening
+      if(p.getY(i)>0) p.setXYZ(i,p.getX(i)*.6,p.getY(i),p.getZ(i)*.88);
+    g.computeVertexNormals();
+    const body=shadowed(new T.Mesh(g,c.m)); body.position.set(x,y-.2,z);
+    return [body, ...[-1,1].map(s=>tube(c.d,
+      [[x+s*.02,y-.11,z-.07],[x+s*.012,y+.005,z-.035],[x+s*.012,y+.005,z+.035],[x+s*.02,y-.11,z+.07]],
+      ()=>.006,{nv:24,nu:10}))];
+  }
+};
+function sole(color){
+  const m=new T.Mesh(new T.CylinderGeometry(1,1,1,36),cloth(color));
+  m.scale.set(.049,.02,.124); m.position.set(0,-.084,.043);
+  return shadowed(m);
+}
+
+/* ---------- SCENE ---------- */
+async function load3D(){
+  T = await import(THREE_URL);
+  const renderer=new T.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(3,(window.devicePixelRatio||1)*1.25));
+  renderer.setSize(400,600);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
+
+  const scene=new T.Scene(), root=new T.Group();
+  scene.add(root);
+  // balanced so cloth facing the camera comes out the colour it was dyed
+  scene.add(new T.HemisphereLight('#ffffff','#cbb9a6',1.9));
+  const key=new T.DirectionalLight('#fff6ea',1.75);
+  key.position.set(-1.6,3.2,3);
+  key.target.position.set(0,.85,0);
+  key.castShadow=true;
+  key.shadow.mapSize.set(1024,1024);
+  Object.assign(key.shadow.camera,{left:-1.1,right:1.1,top:1.2,bottom:-1.2,near:.5,far:8});
+  key.shadow.normalBias=.012;
+  scene.add(key,key.target);
+  const floor=new T.Mesh(new T.CircleGeometry(1.6,48),new T.ShadowMaterial({opacity:.14}));
+  floor.rotation.x=-Math.PI/2; floor.receiveShadow=true;
+  scene.add(floor);
+
+  const cv=renderer.domElement;
+  cv.className='gl'; cv.tabIndex=0;
+  cv.setAttribute('role','img');
+  cv.setAttribute('aria-label','The outfit on a figure. Drag, or use the left and right arrow keys, to turn it.');
+  v3={renderer, scene, root, camera:new T.PerspectiveCamera(26,400/600,.1,20),
+      sig:'', yaw:-.3, pitch:.05, vel:0};
+  wireSpin(cv);
+}
+
+/* Rebuild the meshes only when the outfit or the pose actually changed;
+   spinning just redraws.                                             */
+function dress3D(){
+  const worn=state.items.filter(i=>i.worn && G[i.shape]);
+  const sig=JSON.stringify([state.pose, worn.map(i=>[i.shape,i.color])]);
+  if(sig===v3.sig) return;
+  v3.sig=sig;
+  v3.root.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); o.material.dispose(); } });
+  v3.root.clear();
+  const P=POSE3[state.pose], layer={};
+  v3.root.add(...buildBody(P));
+  for(const it of worn){
+    const n=layer[it.cat]=(layer[it.cat] ?? -1)+1;    // a second top goes over the first
+    v3.root.add(...G[it.shape]({P, up:n*.012, m:cloth(it.color), d:cloth(it.color,.83)}));
+  }
+}
+
+function draw3D(){
+  const {renderer,scene,camera,root,pitch}=v3;
+  dress3D();
+  root.rotation.y=v3.yaw;
+  camera.position.set(0,.87+Math.sin(pitch)*4.25,Math.cos(pitch)*4.25);
+  camera.lookAt(0,.87,0);
+  renderer.render(scene,camera);
+}
+
+/* One canvas, moved to whichever stage is in front. */
+function render3D(){
+  const on=is3D();
+  document.body.classList.toggle('is3d',on);
+  $$('#views .btn').forEach(b=>b.classList.toggle('on',(b.dataset.view==='flat')===!on));
+  if(!on) return;
+  const host=editing ? $('#mstage') : stage, cv=v3.renderer.domElement;
+  if(cv.parentNode!==host) host.appendChild(cv);
+  draw3D();
+}
+
+function wireSpin(cv){
+  let last=null, raf=0;
+  const coast=()=>{
+    v3.vel*=.94; v3.yaw+=v3.vel; draw3D();
+    raf = Math.abs(v3.vel)>.0015 ? requestAnimationFrame(coast) : 0;
+  };
+  cv.addEventListener('pointerdown',e=>{
+    cancelAnimationFrame(raf); raf=0; v3.vel=0;
+    last={x:e.clientX,y:e.clientY,t:e.timeStamp};
+    try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!last) return;
+    const k=Math.PI*1.5/cv.getBoundingClientRect().width;     // edge to edge is 3/4 of a turn
+    v3.vel=(e.clientX-last.x)*k;
+    v3.yaw+=v3.vel;
+    v3.pitch=Math.max(-.12,Math.min(.6,v3.pitch+(e.clientY-last.y)*k*.4));
+    last={x:e.clientX,y:e.clientY,t:e.timeStamp};
+    draw3D();
+  });
+  const up=e=>{
+    if(!last) return;
+    const still=e.type!=='pointerup' || e.timeStamp-last.t>60 ||
+                matchMedia('(prefers-reduced-motion: reduce)').matches;
+    last=null;
+    if(still) return;
+    v3.vel=Math.max(-.2,Math.min(.2,v3.vel));
+    raf=requestAnimationFrame(coast);
+  };
+  cv.addEventListener('pointerup',up);
+  cv.addEventListener('pointercancel',up);
+}
+
+async function setView(view){
+  state.view=view;
+  if(view!=='flat' && !v3){
+    document.body.classList.add('wait3d');
+    try{ await load3D(); }
+    catch(err){
+      console.warn(err);
+      toast("3D couldn't load, so here are the photos instead",4200);
+    }
+    document.body.classList.remove('wait3d');
+  }
+  renderAll();
+}
+$$('#views .btn').forEach(b=>b.onclick=async()=>{ await setView(b.dataset.view); save(); });
+
+/* In 3D one skirt replaces the other instead of going on top of it. */
+function swapOthersOff(it){
+  if(!is3D() || !it.worn) return;
+  const clash = o => o.cat===it.cat ||
+    (it.shape==='dress' && o.cat==='bottom') || (it.cat==='bottom' && o.shape==='dress');
+  state.items.forEach(o=>{ if(o!==it && o.worn && clash(o)) o.worn=false; });
+}
+
+$('#shape').onchange = async e => {
+  const it=editing; if(!it) return;
+  it.shape=e.target.value;
+  if(SHAPES[it.shape].cat!==it.cat) await setCat(it, SHAPES[it.shape].cat);
+  swapOthersOff(it);
+  renderAll(); syncSheet(); save();
+};
+$('#shapeCol').oninput = e => {
+  const it=editing; if(!it) return;
+  it.color=e.target.value; it.colorSet=true;       // hers now: re-cutting won't change it
+  renderAll();
+};
+$('#shapeCol').onchange = save;
+
 /* ---------- KEYBOARD ---------- */
 window.addEventListener('keydown', e=>{
   if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -1663,7 +2353,12 @@ window.addEventListener('keydown', e=>{
   }
   if(editing && e.key==='Enter' && !$('#modal').classList.contains('wide'))
     return closeSheet();
-  if(editing && /^Arrow/.test(e.key)){
+  if(is3D() && /^Arrow(Left|Right)$/.test(e.key)){
+    e.preventDefault();
+    v3.yaw += e.key==='ArrowLeft' ? -.15 : .15;
+    return draw3D();
+  }
+  if(editing && !is3D() && /^Arrow/.test(e.key)){
     e.preventDefault();
     const st = e.shiftKey ? 6 : 1;
     if(e.key==='ArrowLeft')  editing.dx-=st;
@@ -1708,8 +2403,10 @@ async function enter(){
   if(saved) state = Object.assign(state, saved);
 
   state.looks = state.looks || [];
-  buildUI(); renderAll(); renderLooks();
+  for(const it of state.items) await matchShape(it);     // closets from before 3D
+  buildUI(); renderLooks();
   requestAnimationFrame(fit);
+  await setView(state.view);
 
   for(const it of state.items.filter(i=>i.worn)){
     if(it.wrap === undefined){ it.wrap=true; it.wrapAmt=0.65; }
