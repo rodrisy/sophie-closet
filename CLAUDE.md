@@ -58,6 +58,12 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 - One item per category in 3D (`swapOthersOff`); a dress also swaps with bottoms.
 - If the CDN or WebGL fails it drops to the Photos view.
 - `face` items have no 3D shape, so they only show in Photos.
+- *Her face in 3D*: if `assets/sophie/sophie-face-front.png` is served, it is
+  feathered onto a patch of the head (`facePatch`); if not, a plain head. The
+  photos are deliberately NOT in git (public repo): add them to the deploy only
+  if she says yes.
+- *Starter pieces* (`starterGarments`) are seeded once per closet
+  (`state.starterSeeded`), so deleting one sticks.
 
 **Photos view** is the original paper-doll, described below.
 

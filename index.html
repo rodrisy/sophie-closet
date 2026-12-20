@@ -19,6 +19,7 @@
     /* cheetah rosettes, tiled and seamless at 160px */
     --spots:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='%23000'%3E%3Cellipse cx='22' cy='26' rx='8' ry='6.5' transform='rotate(-18 22 26)'/%3E%3Cellipse cx='62' cy='12' rx='6.5' ry='5' transform='rotate(24 62 12)'/%3E%3Cellipse cx='104' cy='34' rx='9' ry='6.8' transform='rotate(-8 104 34)'/%3E%3Cellipse cx='142' cy='18' rx='7' ry='5.6' transform='rotate(32 142 18)'/%3E%3Cellipse cx='-18' cy='18' rx='7' ry='5.6' transform='rotate(32 -18 18)'/%3E%3Cellipse cx='40' cy='64' rx='7.5' ry='6' transform='rotate(12 40 64)'/%3E%3Cellipse cx='84' cy='58' rx='6' ry='8' transform='rotate(-26 84 58)'/%3E%3Cellipse cx='126' cy='78' rx='8.5' ry='6' transform='rotate(16 126 78)'/%3E%3Cellipse cx='16' cy='98' rx='6.4' ry='8.2' transform='rotate(-34 16 98)'/%3E%3Cellipse cx='58' cy='106' rx='9' ry='6.4' transform='rotate(8 58 106)'/%3E%3Cellipse cx='98' cy='120' rx='6.8' ry='5.4' transform='rotate(-14 98 120)'/%3E%3Cellipse cx='150' cy='112' rx='7.6' ry='6' transform='rotate(22 150 112)'/%3E%3Cellipse cx='-10' cy='112' rx='7.6' ry='6' transform='rotate(22 -10 112)'/%3E%3Cellipse cx='34' cy='140' rx='6.2' ry='8' transform='rotate(28 34 140)'/%3E%3Cellipse cx='78' cy='150' rx='8' ry='5.8' transform='rotate(-20 78 150)'/%3E%3Cellipse cx='78' cy='-10' rx='8' ry='5.8' transform='rotate(-20 78 -10)'/%3E%3Cellipse cx='118' cy='148' rx='6' ry='7' transform='rotate(10 118 148)'/%3E%3Cellipse cx='118' cy='-12' rx='6' ry='7' transform='rotate(10 118 -12)'/%3E%3C/g%3E%3C/svg%3E");
   }
+  :root{--bg:#100e0c;--panel:#191613;--panel-2:#24201b;--line:#39332c;--accent:#e8b75c;--muted:#b3a797;--radius:20px}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
   body{margin:0;color:var(--text);font-family:var(--font);
@@ -48,14 +49,14 @@
   #gate>*{position:relative;z-index:1}
 
   /* ---------- LAYOUT ---------- */
-  #app{display:none;height:100%;grid-template-columns:1fr 330px}
+  #app{display:none;height:100%;grid-template-columns:minmax(0,1fr) 360px}
   #app.on{display:grid}
   #stageWrap{position:relative;display:flex;align-items:center;justify-content:center;
-             padding:22px;overflow:hidden}
+             padding:34px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,rgba(226,188,133,.12),transparent 58%)}
 
   .stage{position:relative;width:400px;height:600px;border-radius:var(--radius);
          overflow:hidden;transform-origin:center center}
-  #stage{box-shadow:0 30px 70px rgba(0,0,0,.55)}
+  #stage{box-shadow:0 36px 100px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.07);background:linear-gradient(155deg,#efe4d4,#cdbda8)}
   .bd{position:absolute;inset:0;transition:background .45s ease}
   .fig{position:absolute;inset:0;width:100%;height:100%}
   .its{position:absolute;inset:0}
@@ -66,11 +67,16 @@
 
   /* ---------- 3D ---------- */
   /* pan-y: a sideways swipe spins her, an up-down one still scrolls the page */
-  .gl{position:absolute;inset:0;touch-action:pan-y;cursor:grab;outline:none}
+  .gl{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;outline:none}
   .gl:active{cursor:grabbing}
   .gl:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);border-radius:var(--radius)}
+  .gl{background:radial-gradient(ellipse at 50% 70%,rgba(246,227,201,.7),rgba(213,195,173,.15) 52%,transparent 72%)}
   body:not(.is3d) .gl{display:none !important}      /* three.js sets display inline */
   .is3d .fig, .is3d .its, .wait3d .fig, .wait3d .its{display:none}
+  /* Photo closet is a flat-lay board: keep the real cutouts together and skip the mannequin. */
+  body:not(.is3d) .fig{display:none}
+  body:not(.is3d) .its{inset:7%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:12px;align-content:center;padding:12px}
+  body:not(.is3d) .its .item{position:relative!important;left:auto!important;top:auto!important;width:100%!important;height:100%!important;object-fit:contain;transform:none!important;padding:10px;background:rgba(255,255,255,.82);border:1px solid rgba(77,59,39,.12);border-radius:16px;box-shadow:0 6px 18px rgba(55,39,22,.1)}
   .is3d .flatOnly, body:not(.is3d) .only3d{display:none}
   #views{position:absolute;left:26px;bottom:30px;z-index:5;display:flex;gap:4px;padding:4px;
     background:var(--panel);border:1px solid var(--line);border-radius:12px;
@@ -85,13 +91,13 @@
     background:var(--panel-2);border:1px solid var(--line);border-radius:8px}
 
   /* ---------- PANEL ---------- */
-  #panel{position:relative;background:var(--panel);border-left:1px solid var(--line);
+  #panel{position:relative;background:linear-gradient(180deg,#1d1915,#15120f);border-left:1px solid var(--line);
          display:flex;flex-direction:column;overflow-y:auto;z-index:1}
   #panel::before{content:'';position:absolute;inset:0;background-image:var(--spots);
     background-size:190px 190px;opacity:.06;pointer-events:none}
   #panel>*{position:relative;z-index:1}
   #stageWrap{z-index:1}
-  .sec{padding:16px 18px;border-bottom:1px solid var(--line)}
+  .sec{padding:19px 20px;border-bottom:1px solid rgba(255,255,255,.065)}
   .sec h3{margin:0 0 11px;font-size:10px;letter-spacing:.22em;text-transform:uppercase;
           color:var(--muted);font-weight:600}
   .row{display:flex;gap:7px;flex-wrap:wrap}
@@ -539,6 +545,33 @@ const bdCSS = b =>
 
 /* ---------- STATE ---------- */
 let state = { pose:'stand', backdrop:0, view:'3d', items:[], looks:[] };
+
+/* Starter pieces are self-contained SVG cutouts, so a fresh closet is ready to try on. */
+const starterGarments=[
+  ['Nude Project cream hoodie','hoodie','#f2eee3','hoodie'],
+  ['Green hoodie','hoodie','#73846a','hoodie'],
+  ['Dark blue straight jeans','straight','#243b69','jeans'],
+  ['Black ankle boots','boots','#171719','boots']
+];
+function starterSvg(kind,color){
+  const art=kind==='hoodie'?`<path fill="${color}" stroke="#d5d0c7" stroke-width="3" d="M72 48 94 28q26-18 52 0l22 20 25 14-16 31-15-8v96H56V85l-15 8-16-31z"/><path fill="#fff" stroke="#d5d0c7" d="M94 30q26 26 52 0l-7-18h-38z"/><path fill="#214c99" d="M86 72h68v45H86z"/><text x="120" y="91" font-size="13" fill="white" text-anchor="middle">KISS</text><text x="120" y="108" font-size="12" fill="white" text-anchor="middle">♥ ♥</text><path stroke="#243f73" stroke-width="4" d="M88 168h64"/>`:
+    kind==='jeans'?`<path fill="${color}" stroke="#18294a" stroke-width="3" d="M65 25h110l-8 65 12 95h-47l-12-79-12 79H61l12-95z"/><path stroke="#9bb1d7" stroke-width="2" fill="none" d="M65 43h110M120 45v60M78 52v14m84-14v14"/>`:
+    `<path fill="${color}" stroke="#080809" stroke-width="4" d="M75 26h70v75l13 42q24 20 28 44H62q-4-10 2-23l18-20V53z"/><path stroke="#555" stroke-width="5" d="M66 169h120M84 67h54"/>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 210">${art}</svg>`);
+}
+function seedStarterItems(){
+  const idOf = name => 'starter-'+name.toLowerCase().replace(/[^a-z]+/g,'-');
+  // the first version gave both hoodies one id; ids must be unique
+  state.items.forEach(i=>{ if(/^starter-(hoodie|jeans|boots)$/.test(i.id)) i.id = idOf(i.name); });
+  state.items.forEach(i=>{ if(i.id.startsWith('starter-') && !SHAPES[i.shape]) i.shape = 'straight'; });   // 'jeans' was never a shape
+  if(state.starterSeeded) return;          // once: a deleted starter stays deleted
+  state.starterSeeded = true;
+  for(const [name,shape,color,kind] of starterGarments){
+    if(state.items.some(i=>i.name===name)) continue;
+    const src=starterSvg(kind,color), dims={hoodie:[240,210,'top'],jeans:[240,210,'bottom'],boots:[240,210,'shoes']}[kind];
+    state.items.push({id:idOf(name),name,cat:dims[2],shape,src,orig:src,render:src,natW:dims[0],natH:dims[1],base:kind==='hoodie'?.49:kind==='jeans'?.55:.35,dx:0,dy:0,scale:1,rot:0,wrap:false,worn:false,color,colorSet:true});
+  }
+}
 
 const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -1911,6 +1944,7 @@ $('#restoreFile').onchange = e => {
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js';
 let T = null;                  // the three.js module, once loaded
 let v3 = null;                 // renderer, scene, camera and the current angle
+let faceTex = null;               // her photo, if assets/sophie is deployed
 const is3D = () => !!v3 && state.view !== 'flat';
 
 /* Joints per pose. arm: shoulder, elbow, wrist. leg: hip, knee, ankle.
@@ -2052,14 +2086,29 @@ function onFoot(P, side, parts){
   return g;
 }
 
+/* The photo goes on a patch of the head's front, not the whole sphere:
+   a patch's UVs span 0..1, so the picture lands on it exactly once.   */
+function facePatch(){
+  const g=new T.SphereGeometry(1,28,28, Math.PI/2-.78,1.56, .82,1.36);
+  const m=new T.Mesh(g,new T.MeshStandardMaterial({map:faceTex, roughness:.85, transparent:true,
+    depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
+  m.position.set(0,1.652,.012); m.scale.set(.0835,.1125,.0965);
+  return m;
+}
+
 function buildBody(P){
-  const skin=new T.MeshStandardMaterial({color:'#caa283', roughness:.75, side:T.DoubleSide});
+  const skin=new T.MeshStandardMaterial({color:'#c99a78', roughness:.68, side:T.DoubleSide});
+  const head=ball(skin,[0,1.652,.012],[.083,.112,.096]);
   const out=[
     sheet(64,64,true,(u,v)=>{
       const y=lerp(1.56,.79,v), [rx,rz,cz]=torsoAt(y), a=u*Math.PI*2;
       return [rx*Math.sin(a), y, cz+rz*Math.cos(a)];
     },skin),
-    ball(skin,[0,1.652,.012],[.083,.112,.096])
+  head,
+  ...(faceTex ? [facePatch()] : []),
+  ball(cloth('#21191b'),[0,1.714,-.008],[.091,.102,.094],Math.PI),
+  ...[-1,1].map(s=>tube(cloth('#21191b'),[[s*.062,1.72,.012],[s*.079,1.66,.018],[s*.081,1.59,.005],[s*.073,1.52,-.012]],t=>.021*(1-.35*t),{cap:true,nv:30,nu:22})),
+  ...[-1,1].map(s=>ball(cloth('#47694b'),[s*.033,1.672,.103],[.009,.005,.003]))
   ];
   for(const s of ['L','R']){
     const arm=P['arm'+s], e=arm[1], w=arm[2];
@@ -2206,17 +2255,37 @@ function sole(color){
 /* ---------- SCENE ---------- */
 async function load3D(){
   T = await import(THREE_URL);
+  faceTex = await new Promise(resolve=>{
+    const im=new Image();
+    im.onload=()=>{
+      const c=document.createElement('canvas'); c.width=512; c.height=640;
+      const x=c.getContext('2d');
+      x.drawImage(im,180,570,830,1040,0,0,512,640);
+      x.globalCompositeOperation='destination-in';           // soft oval edge
+      x.translate(256,320); x.scale(1,1.25);
+      const g=x.createRadialGradient(0,0,190,0,0,256);
+      g.addColorStop(0,'#000'); g.addColorStop(1,'rgba(0,0,0,0)');
+      x.fillStyle=g; x.fillRect(-256,-256,512,512);
+      const tx=new T.CanvasTexture(c); tx.colorSpace=T.SRGBColorSpace; resolve(tx);
+    };
+    im.onerror=()=>resolve(null);                             // not deployed: plain head
+    im.src='assets/sophie/sophie-face-front.png';
+  });
   const renderer=new T.WebGLRenderer({antialias:true, alpha:true});
-  renderer.setPixelRatio(Math.min(3,(window.devicePixelRatio||1)*1.25));
+  renderer.setPixelRatio(Math.min(2,(window.devicePixelRatio||1)*1.5));
   renderer.setSize(400,600);
+  renderer.outputColorSpace=T.SRGBColorSpace;
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
 
   const scene=new T.Scene(), root=new T.Group();
   scene.add(root);
   // balanced so cloth facing the camera comes out the colour it was dyed
-  scene.add(new T.HemisphereLight('#ffffff','#cbb9a6',1.9));
-  const key=new T.DirectionalLight('#fff6ea',1.75);
+  scene.background=null;
+  scene.add(new T.HemisphereLight('#fff7ed','#766456',2.05));
+  const key=new T.DirectionalLight('#fff1dc',2.35);
   key.position.set(-1.6,3.2,3);
   key.target.position.set(0,.85,0);
   key.castShadow=true;
@@ -2224,6 +2293,8 @@ async function load3D(){
   Object.assign(key.shadow.camera,{left:-1.1,right:1.1,top:1.2,bottom:-1.2,near:.5,far:8});
   key.shadow.normalBias=.012;
   scene.add(key,key.target);
+  const fill=new T.DirectionalLight('#d5e0ff',.72); fill.position.set(1.8,1.7,-2.2); scene.add(fill);
+  const rim=new T.DirectionalLight('#f0bb73',1.05); rim.position.set(-1.5,2.4,-1.8); scene.add(rim);
   const floor=new T.Mesh(new T.CircleGeometry(1.6,48),new T.ShadowMaterial({opacity:.14}));
   floor.rotation.x=-Math.PI/2; floor.receiveShadow=true;
   scene.add(floor);
@@ -2401,6 +2472,8 @@ async function enter(){
   await DB.open();
   const saved = await DB.get('state');
   if(saved) state = Object.assign(state, saved);
+  seedStarterItems();
+  save();
 
   state.looks = state.looks || [];
   for(const it of state.items) await matchShape(it);     // closets from before 3D

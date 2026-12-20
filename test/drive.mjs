@@ -18,6 +18,7 @@ await page.fill('#code','waterlady'); await page.press('#code','Enter');
 await page.waitForSelector('#app.on');
 await page.waitForTimeout(400);
 await page.screenshot({path:D+'/shots/02-empty.png'});
+const base = await page.locator('#closet .thumb').count();   // starter pieces ship with the app
 
 // import the coat -> compact review
 await page.setInputFiles('#file', D+'/garments/coat.png');
@@ -85,7 +86,7 @@ await d2.saveAs(bak);
 await page.setInputFiles('#restoreFile', bak);
 await page.waitForTimeout(800);
 const n = await page.locator('#closet .thumb').count();
-if(n!==2) errs.push('restore-merge duplicated items: closet has '+n);
+if(n!==base+2) errs.push('restore-merge duplicated items: closet has '+n);
 
 // apply the saved look
 await page.click('#looks .look');
@@ -104,7 +105,7 @@ if(await page.locator('#modal.on').count()) errs.push('Escape did not close the 
 await page.reload(); await page.waitForSelector('#app.on');
 await page.waitForTimeout(600);
 const persist = await page.evaluate(()=>({items:document.querySelectorAll('#closet .thumb').length, looks:document.querySelectorAll('#looks .look').length}));
-if(persist.items!==2||persist.looks!==1) errs.push('persistence broken: '+JSON.stringify(persist));
+if(persist.items!==base+2||persist.looks!==1) errs.push('persistence broken: '+JSON.stringify(persist));
 await page.screenshot({path:D+'/shots/08-reloaded.png'});
 await ctx.close();
 
