@@ -1,4 +1,4 @@
-/* Minimal software canvas so the page's real cutout/wrap code can run in node. */
+/* Minimal software canvas so the page's real cutout code can run in node. */
 const store = new Map();
 let uid = 0;
 
@@ -63,13 +63,9 @@ const loadImg = s => new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>
 ${grab('autoCrop')}
 ${grab('quickCut')}
 ${grab('measure')}
-${grab('bodyAt')}
-${grab('wrapToBody')}
-const PROFILE = ${src.match(/const PROFILE = (\{[\s\S]*?\n\});/)[1]};
 const CATS = ${src.match(/const CATS = (\{[\s\S]*?\n\});/)[1]};
-const POSES = ${src.match(/const POSES = (\{[\s\S]*?\n\});/)[1]};
-const state = {pose:'stand'};
-export {quickCut, measure, wrapToBody, bodyAt, loadImg, CATS};
+${grab('autoFit')}
+export {quickCut, measure, autoFit, loadImg, CATS};
 `;
 fs.writeFileSync(new URL('./.lib.generated.mjs', import.meta.url).pathname, prelude);
 const L = await import(new URL('./.lib.generated.mjs', import.meta.url).pathname);
@@ -95,21 +91,9 @@ console.log('T1 neck hole transparent :', at(out,neckX,neckY)===0 ? 'PASS' : 'FA
 console.log('T1 garment body kept     :', at(out,bodyX,bodyY)>200 ? 'PASS' : 'FAIL alpha='+at(out,bodyX,bodyY));
 console.log('T1 outer bg gone         :', at(out,1,1)===0 ? 'PASS' : 'FAIL alpha='+at(out,1,1));
 
-/* ---- TEST 2: wrap should narrow the garment toward the waist ---- */
+/* ---- TEST 2: auto-sizing goes by the median row, not the bounding box ---- */
 const m = await L.measure(cut.src);
 console.log('T2 median width measured :', m ? 'PASS ('+m.median+'px)' : 'FAIL');
-
-const it = { cat:'top', src:cut.src, natW:out.width, natH:out.height,
-             base: L.CATS.top.fit/m.median, scale:1, dx:0, dy:0,
-             wrap:true, wrapAmt:0.9 };
-const wrapped = await L.wrapToBody(it);
-const wi = fetchImg(wrapped);
-const rowWidth = (im,y)=>{ let n=0; for(let x=0;x<im.width;x++) if(im.data[(y*im.width+x)*4+3]>40) n++; return n; };
-const top = rowWidth(wi, Math.round(wi.height*0.15));
-const bot = rowWidth(wi, Math.round(wi.height*0.85));
-const flatTop = rowWidth(out, Math.round(out.height*0.15));
-const flatBot = rowWidth(out, Math.round(out.height*0.85));
-console.log('flat  rows: top',flatTop,' bottom',flatBot);
-console.log('wrap  rows: top',top,' bottom',bot);
-console.log('T2 wrap tapers to waist  :', bot < flatBot ? 'PASS' : 'FAIL');
-console.log('T2 wrap kept pixels      :', top>0 && bot>0 ? 'PASS' : 'FAIL');
+const it = { cat:'top', natW:out.width, natH:out.height };
+L.autoFit(it, m);
+console.log('T2 sized to the category :', Math.abs(it.base*m.median - L.CATS.top.fit) < .5 ? 'PASS' : 'FAIL base='+it.base);

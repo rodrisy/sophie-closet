@@ -10,7 +10,7 @@ page.on('pageerror', e => errs.push('pageerror: '+e.message));
 await page.goto('http://localhost:8070/index.html');
 await page.screenshot({path:D+'/shots/01-gate.png'});
 
-// wrong passcode shakes, right one enters
+// wrong passcode is refused, right one enters
 await page.fill('#code','nope'); await page.press('#code','Enter');
 await page.waitForTimeout(300);
 if(await page.locator('#app.on').count()) errs.push('wrong passcode let us in!');
@@ -37,7 +37,7 @@ await page.selectOption('#shape','jacket');
 await page.waitForTimeout(300);
 if(await page.inputValue('#shape')!=='jacket') errs.push('shape change did not stick');
 
-// poke a slider (Photos view only) then done
+// poke a slider (Collage only) then done
 await page.evaluate(()=>setView('flat'));
 await page.fill('#rScale','120');
 await page.dispatchEvent('#rScale','input');
@@ -61,11 +61,24 @@ await page.fill('#lookName','fit check');
 await page.press('#lookName','Enter');
 await page.waitForTimeout(800);
 if(!await page.locator('#looks .look').count()) errs.push('look did not save');
+if(!await page.locator('#paneLooks').isVisible()) errs.push('saving did not show the Outfits tab');
 
 // pose change keeps clothes on
+await page.click('#sceneBtn');
 await page.click('#poses .btn:nth-child(3)');
 await page.waitForTimeout(600);
 await page.screenshot({path:D+'/shots/06-walk.png'});
+
+// collage: pieces can be dragged, and stay where they were put
+await page.click('#views [data-view="flat"]');
+await page.waitForTimeout(300);
+const piece = page.locator('#stage .item').last(), b0 = await piece.boundingBox();
+await page.mouse.move(b0.x+b0.width/2, b0.y+b0.height/2); await page.mouse.down();
+await page.mouse.move(b0.x+b0.width/2+50, b0.y+b0.height/2+20, {steps:4}); await page.mouse.up();
+const b1 = await page.locator('#stage .item').last().boundingBox();
+if(Math.abs(b1.x-b0.x-50)>2) errs.push('collage drag moved '+(b1.x-b0.x)+'px, not 50');
+await page.screenshot({path:D+'/shots/06b-collage.png'});
+await page.click('#views [data-view="3d"]');
 
 // shuffle
 await page.click('#shuffle');
@@ -79,6 +92,7 @@ if(!(await d1.path())) errs.push('export produced no file');
 
 // backup -> download, then restore it back in (merge should add nothing)
 const dl2 = page.waitForEvent('download',{timeout:8000});
+await page.click('#menuBtn');
 await page.click('#backup');
 const d2 = await dl2;
 const bak = D+'/backup.json';
@@ -89,11 +103,12 @@ const n = await page.locator('#closet .thumb').count();
 if(n!==base+2) errs.push('restore-merge duplicated items: closet has '+n);
 
 // apply the saved look
-await page.click('#looks .look');
+await page.click('#looks .look .open');
 await page.waitForTimeout(800);
 await page.screenshot({path:D+'/shots/07-look-applied.png'});
 
 // pencil opens editor; Escape closes it
+await page.click('[data-tab="closet"]');
 await page.hover('#closet .thumb');
 await page.click('#closet .thumb .edit');
 await page.waitForSelector('#modal.wide');

@@ -1,8 +1,8 @@
-# sophie's closet
+# Sophie's Closet
 
 A browser dress-up toy. Upload photos of your clothes — or paste a shop link —
 and they get cut out of their background automatically so you can try outfits on
-a figure, change poses, and swap backdrops.
+a 3D figure you can spin, or lay them out as a collage.
 
 Open `index.html`. That's it. No build, no install, no server.
 
@@ -11,11 +11,12 @@ Open `index.html`. That's it. No build, no install, no server.
 - **Automatic cutout.** Product shots get their background removed on import,
   including enclosed bits like neck holes. Messier photos can use an optional
   AI cutout that runs entirely in the browser.
-- **Fits to the body.** Garments are auto-sized and wrapped to the figure's
-  silhouette rather than sitting flat on top of it.
+- **3D try-on.** Each piece is matched to one of 19 garment shapes and dyed to
+  match the photo.
+- **Collage.** Your actual photos, laid out together. Drag to arrange.
 - **Link import.** Paste a product page URL, pick which photo to use.
-- **Three poses, ten backdrops**, drag to adjust, saved between visits.
-- **Saved looks** with thumbnails, a shuffle button, and PNG export straight to
+- **Three poses, ten backdrops**, saved between visits.
+- **Saved outfits** with thumbnails, a shuffle button, and PNG export straight to
   the share sheet.
 - **Backup & restore** — carry the whole closet to another device as one file.
 
@@ -33,6 +34,7 @@ python3 -m http.server 8000
 ```
 node test/cutout.test.mjs
 node test/link.test.mjs
+node test/shape.test.mjs
 ```
 
 See `CLAUDE.md` for architecture notes and the tuning knobs.

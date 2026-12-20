@@ -2,7 +2,7 @@
 
 A browser dress-up toy. Sophie uploads photos of her clothes (or pastes a shop
 link), they get cut out of their background automatically, and she tries outfits
-on a stylised figure: a 3D one she can spin, or a flat one wearing the photos. Built for one person; not a product.
+as a 3D figure she can spin, or as a collage of the photos. Built for one person; not a product.
 
 ## Running it
 
@@ -19,13 +19,13 @@ python3 -m http.server 8000     # then open http://localhost:8000
 ## Tests
 
 ```
-node test/cutout.test.mjs    # background removal + body wrap
+node test/cutout.test.mjs    # background removal + auto-sizing
 node test/link.test.mjs      # product-image extraction
 node test/shape.test.mjs     # photo -> generic 3D garment + colour
 ```
 
 These are plain node scripts, no framework. `cutout.test.mjs` stubs a software
-canvas so the page's real `quickCut` / `wrapToBody` can run headless; it pulls
+canvas so the page's real `quickCut` / `measure` / `autoFit` can run headless; it pulls
 the functions straight out of `index.html` by regex, so **renaming those
 functions breaks the tests** — update the `grab()` calls if you do.
 
@@ -49,34 +49,44 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   the cut-out's outline (`classifySilhouette`), then a default for the category.
   A guess by design: the review sheet has a shape menu and a colour picker.
   Photos of a garment on a model confuse the outline; the words usually save it.
-- *Garments* (`G`) are generated, no model files. `panel()` is cloth around the
-  torso and `tube()` is cloth along a limb, both built from the body's own
-  measurements (`TORSO`, `POSE3`) plus `ease`, which is why they fit every pose.
-  To add one: an entry in `SHAPES`, a function in `G`.
-- One canvas moves between the main stage and the sheet. Meshes rebuild only
-  when the outfit or pose changes.
+- *The body, hair, trousers, tank and shoes* are solids (`blob()`): simple
+  shapes blended in a distance field, then meshed with surface nets. That is
+  what makes shoulders and hips seamless. Avoid `Math.hypot` in there; it is
+  slow enough to notice.
+- *Other garments* (`G`): `panel()` is cloth around the torso and `tube()` is
+  cloth along a limb, both built from the body's own measurements (`TORSO`,
+  `POSE3`) plus `ease`, which is why they fit every pose. To add one: an entry
+  in `SHAPES`, a function in `G`, and a line in `PANTS` if it has legs.
+- *No poke-through*: skin under trousers and shoes is discarded in the shader
+  (`cover`), and trousers are trimmed to fit inside an untucked top (`under`).
+- With no top or bottom on she wears a plain white base layer, never bare skin.
+- One canvas moves between the main stage and the sheet, sized to its host.
+  Garments are built once per shape and pose and kept (`garment()`); a colour
+  change only repaints.
 - One item per category in 3D (`swapOthersOff`); a dress also swaps with bottoms.
-- If the CDN or WebGL fails it drops to the Photos view.
-- `face` items have no 3D shape, so they only show in Photos.
+- If the CDN or WebGL fails it drops to the collage.
+- `face` items have no 3D shape, so they only show in the collage.
 - *Her face in 3D*: if `assets/sophie/sophie-face-front.png` is served, it is
-  feathered onto a patch of the head (`facePatch`); if not, a plain head. The
-  photos are deliberately NOT in git (public repo): add them to the deploy only
-  if she says yes.
+  balanced for colour and projected onto the head (`faceDecal`); if not, a drawn
+  face (`drawnFace`) goes on the same way. The photos are deliberately NOT in
+  git (public repo): add them to the deploy only if she says yes.
 - *Starter pieces* (`starterGarments`) are seeded once per closet
   (`state.starterSeeded`), so deleting one sticks.
 
-**Photos view** is the original paper-doll, described below.
+**Collage view** lays the photos themselves out like a flat-lay. `boardSpot()`
+gives each category a spot and a maximum size, adjusting for what else is worn.
+Items store an *offset* from their spot, not absolute coordinates, so a nudge
+survives outfit changes. Don't replace it with absolute positioning. PNG export
+and outfit thumbnails use the same function.
 
-**Paper-doll.** Real virtual try-on (draping a flat product photo onto a
-body) needs a diffusion model on a GPU server — out of scope. Instead garments
-are flat cut-outs placed on a stylised SVG figure, with a geometric "wrap" that
-squeezes each garment row toward the body silhouette at that height. It reads as
-*on her* rather than *pasted over her*. It is geometry, not simulation.
+Real virtual try-on (draping a product photo onto a body) needs a diffusion
+model on a GPU server: out of scope. An earlier version warped photos onto an
+SVG figure; it is gone, so don't look for `wrapToBody`.
 
-**Anchors.** Each pose defines an anchor point per garment category. Items store
-an *offset* from their anchor, not absolute coordinates — so a nudge survives
-switching poses. This is the thing that makes the app not-annoying; don't
-replace it with absolute positioning.
+**Layout.** Header, fitting room, library (Closet and Outfits tabs). On phones
+the library scrolls below a fixed fitting room, so she stays in view. Tokens are
+in `:root`: white ground, near-black ink, one cherry accent for the mark and
+destructive actions. Text is sentence case.
 
 **Two cutout paths.**
 - `quickCut()` — flood-fill from the image edges, then a second sweep for
@@ -112,16 +122,9 @@ it.)
 
 ## Tuning knobs
 
-Everything that controls how clothes land is in the `CATS` table:
-
-- `fit` — target on-body width after auto-sizing. Bump if a category lands
-  consistently too small.
-- `hug` — how much wider than the body the garment sits (outerwear 1.38, tops
-  1.14). This is the main "does it look right" dial.
-- `wrap` — whether the body wrap applies at all (off for shoes/accessories).
-- `z` — paint order.
-
-Body silhouettes live in `PROFILE` as `[y, halfWidth, centreX]` per pose.
+- `CATS.fit`: width after auto-sizing, i.e. how big a category is next to others.
+- `CATS.z`: paint order in the collage.
+- `boardSpot()`: where each category sits in the collage, and its size limit.
 
 ## State
 
@@ -131,12 +134,11 @@ her phone and her laptop are separate closets until a backend exists.
 
 ## Done since the first commit
 
-- **Saved looks** — snapshots of pose + backdrop + per-item placement, with a
+- **Saved looks** — (the Outfits tab) snapshots of pose + backdrop + per-item placement, with a
   real thumbnail rendered by the exporter at low res. Applying one tolerates
   items deleted since.
-- **PNG export** — `exportStage(k)` redraws backdrop gradient, figure SVG and
-  worn items on a canvas (everything is data-URL or inline SVG, so it never
-  taints). Share sheet on phones, download elsewhere.
+- **PNG export** — `exportStage(k)` redraws the backdrop and the 3D figure or
+  collage on a canvas (data URLs and our own WebGL, so it never taints). Share sheet on phones, download elsewhere.
 - **Shuffle**, **undo on delete** (toast with an action button), **backup /
   restore** to a JSON file — restore MERGES by item id, so it's idempotent and
   is the cross-device story until a backend exists.
@@ -144,20 +146,18 @@ her phone and her laptop are separate closets until a backend exists.
   nudge the edited item (shift = coarse).
 - App icon (inline data URIs), iOS home-screen meta, wordmark, empty-state hint.
 
+Deployed on GitHub Pages from `main`: pushing is deploying.
+
 ## Not done yet
 
 - **Firebase sync** — one closet across her devices. Needs the Firebase console;
   Firestore + anonymous auth so the passcode box stays as-is but the data isn't
   world-readable. Backup/restore covers the gap meanwhile.
-- **Her face** — cut-out PNGs pinned to the head anchor, cycling between a few.
-  (Photos view only so far; the 3D head would need its own way to show them.)
-  The `face` category already exists and is wired; just needs the images.
-- **Deploy** — GitHub Pages. It's static, so it's push-and-done.
 
 ## Browser drive-through
 
 `test/drive.mjs` runs the whole app in headless Chromium: passcode, both
-imports, 3D shape change, Photos view, review → editor, looks, shuffle, export and backup downloads,
+imports, 3D shape change, collage drag, review → editor, looks, shuffle, export and backup downloads,
 restore-merge, keyboard, persistence across reload, plus a phone-viewport pass.
 It needs a server (`python3 -m http.server 8070`) and Playwright. It caught a
 shipped bug the unit tests couldn't: a stale closure in `ingest()` had broken
@@ -168,7 +168,5 @@ file upload entirely. Run it before handing over a build.
 - The passcode is a `const` in the page source. That is intentional and known —
   it's a "don't wander in" sign for one friend, not security. Don't build an
   auth system around it unless the data moves to a backend.
-- Don't swap the geometric wrap for a real try-on model without a server; it
-  cannot run client-side.
 - Don't re-render the DOM inside `pointerdown` — it detaches the node and kills
   `setPointerCapture`, which breaks dragging. (This was a real bug.)
