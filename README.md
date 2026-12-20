@@ -15,6 +15,7 @@ Open `index.html`. That's it. No build, no install, no server.
   match the photo.
 - **Collage.** Your actual photos, laid out together. Drag to arrange.
 - **Link import.** Paste a product page URL, pick which photo to use.
+- **Outfit photos.** Drop in a photo of her wearing an outfit: each piece is cut out, added to the closet, and the whole look is saved. Runs on the device.
 - **Themes.** Cheetah print, deer print, or plain.
 - **Three poses, eleven backdrops**, saved between visits.
 - **Saved outfits** with thumbnails, a shuffle button, and PNG export straight to

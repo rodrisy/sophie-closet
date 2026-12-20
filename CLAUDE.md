@@ -134,6 +134,31 @@ shop is walled, `linkBlocked()` explains it in the dialog and the photo comes in
 by hand: copy image + paste (Cmd/Ctrl+V or the button), or dragged straight from
 the shop's tab. The name is kept from the link.
 
+## Outfit photos
+
+A photo of someone wearing things becomes separate pieces plus a saved outfit
+(`findOutfit`, `#fit` dialog). It all runs in the browser, in a module worker
+(`FIT_WORKER`, transformers.js from a CDN); the photo is never uploaded. Roughly
+80 MB of models on first use, then cached; the worker is dropped when idle.
+- `segformer_b2_clothes` outlines clothing on a person (18 classes, 128px, scaled
+  up as soft masks). `yolos-fashionpedia` names garments. If naming fails it
+  carries on with plainer names.
+- It runs the outliner twice: whole photo to find the main person, then a crop.
+- The outliner sees a jacket and the top under it as one area. `splitLayers`
+  parts them by colour and position. If the middle matches the skin of her face
+  there is no top: never save skin as a garment.
+- A dress is often split across dress/top/skirt classes; belts go with what
+  they're worn on; trousers under a skirt that are named tights become a
+  collage-only accessory.
+- Two ways in: the "Photos of an outfit" box, or any normal import whose edges
+  aren't one plain colour (`plainEdges`). No person found: it imports as a
+  garment like before.
+- A piece close in shape and colour to one she owns offers "already in the
+  closet", unticked: two black tops aren't the same top.
+- The test stubs `findOutfit`. Check real detection by hand with full-body photos.
+- The outliner derives from NVIDIA's SegFormer, licensed for non-commercial use.
+  Fine here; swap it if this ever becomes a product.
+
 ## Themes
 
 `THEMES`: cheetah (default), deer, classic. A theme is colour tokens

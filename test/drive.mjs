@@ -18,6 +18,7 @@ await page.fill('#code','waterlady'); await page.press('#code','Enter');
 await page.waitForSelector('#app.on');
 await page.waitForTimeout(400);
 await page.screenshot({path:D+'/shots/02-empty.png'});
+await page.waitForFunction(()=>document.querySelectorAll('#closet .thumb').length===4,null,{timeout:15000});   // the starters
 const base = await page.locator('#closet .thumb').count();   // starter pieces ship with the app
 
 // import the coat -> compact review
@@ -105,6 +106,32 @@ await page.fill('#url','https://www.zara.com/es/en/cardigan-with-faux-fur-trims-
 await page.click('#grab');
 await page.waitForSelector('#blocked:not([hidden])',{timeout:8000}).catch(()=>errs.push('blocked shop was not explained'));
 await page.click('#addClose');
+
+// an outfit photo: pieces reviewed, one left out, one already owned (the models are stubbed: 80 MB)
+await page.evaluate(()=>{
+  window.realFind = findOutfit;
+  const own = state.items.find(i=>i.shape && i.color), src = own.src;
+  findOutfit = async () => [
+    {src, cat:own.cat, shape:own.shape, color:own.color, title:'Twin'},
+    {src, cat:'shoes', shape:'boots', color:'#aa2211', title:'Red boots'},
+    {src, cat:'accessory', shape:null, color:'#222222', title:'Charcoal tights'}];
+});
+const had = await page.evaluate(()=>[state.items.length, state.looks.length]);
+await page.click('#addBtn');
+await page.setInputFiles('#fileFit', D+'/garments/coat.png');
+await page.waitForSelector('#fit.on:not(.busy) .piece',{timeout:8000});
+await page.locator('.piece').nth(0).locator('.twin input').check();
+await page.locator('.piece').nth(2).locator('.wear').click();
+await page.locator('.piece').nth(1).locator('input').first().fill('My red boots');
+await page.fill('#fitName','From a photo');
+await page.screenshot({path:D+'/shots/06d-outfit-photo.png'});
+await page.click('#fitSave');
+await page.waitForSelector('#fit:not(.on)',{state:'attached'}); await page.waitForTimeout(400);
+const got = await page.evaluate(()=>{ findOutfit = window.realFind; const l=state.looks.at(-1);
+  return [state.items.length, state.looks.length, l.name, l.items.length, state.items.at(-1).title, state.items.filter(i=>i.worn).length]; });
+if(JSON.stringify(got)!==JSON.stringify([had[0]+1,had[1]+1,'From a photo',2,'My red boots',2])) errs.push('outfit photo: '+had+' -> '+got);
+// leave things as the rest of the run expects them
+await page.evaluate(()=>{ state.looks.pop(); state.items.pop(); renderLooks(); renderAll(); save(); });
 
 // shuffle
 await page.click('#shuffle');
