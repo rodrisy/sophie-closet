@@ -2089,11 +2089,33 @@ function onFoot(P, side, parts){
 /* The photo goes on a patch of the head's front, not the whole sphere:
    a patch's UVs span 0..1, so the picture lands on it exactly once.   */
 function facePatch(){
-  const g=new T.SphereGeometry(1,28,28, Math.PI/2-.78,1.56, .82,1.36);
-  const m=new T.Mesh(g,new T.MeshStandardMaterial({map:faceTex, roughness:.85, transparent:true,
+  const g=new T.SphereGeometry(1,36,36, Math.PI/2-1.2,2.4, .3,2.15);
+  const m=new T.Mesh(g,new T.MeshBasicMaterial({map:faceTex, transparent:true, toneMapped:false,
     depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
-  m.position.set(0,1.652,.012); m.scale.set(.0835,.1125,.0965);
+  m.position.set(0,1.652,.012); m.scale.set(.0838,.1128,.0968);
   return m;
+}
+
+/* Hair frames the face rather than covering it: with her photo on, the
+   front is left open, since the photo has its own hairline and parting. */
+function hair(){
+  const m=cloth('#3b2b25'), open=faceTex ? 1.0 : 0, from=Math.PI/2+open, span=Math.PI*2-open*2;
+  const c=[0,1.703,-.004], R=[.092,.108,.099];
+  const shell=new T.Mesh(new T.SphereGeometry(1,48,32,from,span,0,1.7),m);
+  shell.position.set(...c); shell.scale.set(...R);
+  shadowed(shell);
+  m.emissive=new T.Color('#1d1411');          // the inside of the shell shouldn't read as a hole
+  // the back carries on from the shell and falls to the shoulders, evenly
+  const back=sheet(72,14,false,(u,v)=>{
+    const a=1+u*(Math.PI*2-2), y=lerp(1.69,1.47,v)-.014*v*(1+Math.sin(a*5))/2;
+    const rx=ramp(y,[[1.47,.108],[1.58,.09],[1.65,.0915],[1.69,.0925]]);      // starts on the shell's outline,
+    const rz=ramp(y,[[1.47,.076],[1.58,.092],[1.65,.1],[1.69,.1005]]);        // then falls past the neck
+    return [rx*Math.sin(a), y, c[2]+rz*Math.cos(a)];
+  },m);
+  // a soft fringe closes the gap above the photo's forehead
+  const fringe=new T.Mesh(new T.SphereGeometry(1,32,12,Math.PI/2-open,open*2,0,.62),m);
+  fringe.position.set(...c); fringe.scale.set(R[0]*1.012,R[1]*1.012,R[2]*1.012);
+  return faceTex ? [shell,back,shadowed(fringe)] : [shell,back];
 }
 
 function buildBody(P){
@@ -2106,9 +2128,7 @@ function buildBody(P){
     },skin),
   head,
   ...(faceTex ? [facePatch()] : []),
-  ball(cloth('#21191b'),[0,1.714,-.008],[.091,.102,.094],Math.PI),
-  ...[-1,1].map(s=>tube(cloth('#21191b'),[[s*.062,1.72,.012],[s*.079,1.66,.018],[s*.081,1.59,.005],[s*.073,1.52,-.012]],t=>.021*(1-.35*t),{cap:true,nv:30,nu:22})),
-  ...[-1,1].map(s=>ball(cloth('#47694b'),[s*.033,1.672,.103],[.009,.005,.003]))
+  ...hair()
   ];
   for(const s of ['L','R']){
     const arm=P['arm'+s], e=arm[1], w=arm[2];
@@ -2258,14 +2278,14 @@ async function load3D(){
   faceTex = await new Promise(resolve=>{
     const im=new Image();
     im.onload=()=>{
-      const c=document.createElement('canvas'); c.width=512; c.height=640;
+      const c=document.createElement('canvas'); c.width=768; c.height=960;
       const x=c.getContext('2d');
-      x.drawImage(im,180,570,830,1040,0,0,512,640);
+      x.drawImage(im,180,570,830,1040,0,0,768,960);
       x.globalCompositeOperation='destination-in';           // soft oval edge
-      x.translate(256,320); x.scale(1,1.25);
-      const g=x.createRadialGradient(0,0,190,0,0,256);
+      x.translate(384,480); x.scale(1,1.25);
+      const g=x.createRadialGradient(0,0,330,0,0,384);
       g.addColorStop(0,'#000'); g.addColorStop(1,'rgba(0,0,0,0)');
-      x.fillStyle=g; x.fillRect(-256,-256,512,512);
+      x.fillStyle=g; x.fillRect(-384,-384,768,768);
       const tx=new T.CanvasTexture(c); tx.colorSpace=T.SRGBColorSpace; resolve(tx);
     };
     im.onerror=()=>resolve(null);                             // not deployed: plain head
