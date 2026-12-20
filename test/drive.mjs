@@ -80,6 +80,32 @@ if(Math.abs(b1.x-b0.x-50)>2) errs.push('collage drag moved '+(b1.x-b0.x)+'px, no
 await page.screenshot({path:D+'/shots/06b-collage.png'});
 await page.click('#views [data-view="3d"]');
 
+// dragging right on her turns her, without tilting
+const yaw = () => page.evaluate(()=>[v3.yaw, v3.pitch]), y0 = await yaw();
+const room = await page.locator('#stageWrap').boundingBox(), cx = room.x+room.width/2, cy = room.y+room.height/2;
+await page.mouse.move(cx,cy); await page.mouse.down();
+await page.mouse.move(cx+150,cy+30,{steps:8}); await page.waitForTimeout(250); await page.mouse.up();
+await page.waitForTimeout(400);
+const y1 = await yaw();
+if(Math.abs(y1[0]-y0[0]-1.575)>.1 || Math.abs(y1[1]-y0[1])>.01) errs.push('drag turned her '+(y1[0]-y0[0])+', tilt '+(y1[1]-y0[1]));
+
+// themes
+await page.click('#sceneBtn');
+await page.click('#themes button:nth-child(2)');
+if(await page.evaluate(()=>document.documentElement.dataset.theme)!=='deer') errs.push('theme did not change');
+await page.waitForTimeout(300);
+await page.screenshot({path:D+'/shots/06c-deer.png'});
+await page.keyboard.press('Escape');
+
+// a shop that answers with a robot check: say so, and offer pasting
+const wall = r => r.fulfill({contentType:'text/html', headers:{'access-control-allow-origin':'*'}, body:'<meta http-equiv="refresh" content="5; URL=/x?bm-verify=1">'});
+for(const host of ['api.allorigins.win','api.codetabs.com','r.jina.ai']) await page.route('https://'+host+'/**', wall);
+await page.click('#addBtn');
+await page.fill('#url','https://www.zara.com/es/en/cardigan-with-faux-fur-trims-p05755128.html');
+await page.click('#grab');
+await page.waitForSelector('#blocked:not([hidden])',{timeout:8000}).catch(()=>errs.push('blocked shop was not explained'));
+await page.click('#addClose');
+
 // shuffle
 await page.click('#shuffle');
 await page.waitForTimeout(600);

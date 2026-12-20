@@ -53,6 +53,14 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   shapes blended in a distance field, then meshed with surface nets. That is
   what makes shoulders and hips seamless. Avoid `Math.hypot` in there; it is
   slow enough to notice.
+- *Curves*: `TORSO` is the rings, `bump()` adds bust and glutes, `armR`/`legR`
+  the muscle. Cloth uses the same functions, so it follows the body. `upper()`
+  makes tops as one solid with their sleeves. Everything is modelled compact and
+  `lengthen()` gives it athletic proportions last, so garment heights in `G` are
+  pre-stretch numbers.
+- *Turning her* (`wireSpin`): pointer moves set a target, one loop per frame
+  eases to it. The empty collage board lies over the canvas, so it must not take
+  pointer events in 3D.
 - *Other garments* (`G`): `panel()` is cloth around the torso and `tube()` is
   cloth along a limb, both built from the body's own measurements (`TORSO`,
   `POSE3`) plus `ease`, which is why they fit every pose. To add one: an entry
@@ -119,6 +127,20 @@ weserv fetches `image.hm.com` / `static.zara.net` fine. The failure toast
 tells her this.
 (`corsproxy.io` was in this list once — it went key-only in 2025, don't re-add
 it.)
+
+A wall can also answer 200 with a robot-check page (Zara: `bm-verify`).
+`viaProxy` treats that as a failure. Don't try to get past those checks. When a
+shop is walled, `linkBlocked()` explains it in the dialog and the photo comes in
+by hand: copy image + paste (Cmd/Ctrl+V or the button), or dragged straight from
+the shop's tab. The name is kept from the link.
+
+## Themes
+
+`THEMES`: cheetah (default), deer, classic. A theme is colour tokens
+(`[data-theme=…]` in the CSS) plus a print. Prints are drawn in `printURL()` from
+a fixed seed as seamless SVG tiles. `[data-print]` turns on the print header,
+passcode page and worn-item borders. Backdrop 0 is always "whatever goes with
+the theme"; a glow fades the print out behind her.
 
 ## Tuning knobs
 

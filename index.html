@@ -22,8 +22,16 @@
     --r:10px; --r-lg:16px;
     --shadow:0 1px 2px rgba(24,23,26,.06),0 8px 24px rgba(24,23,26,.10);
     --font:'Instrument Sans','Helvetica Neue',Helvetica,Arial,sans-serif;
-    /* cheetah rosettes, seamless at 160px: the brand mark's pattern, and one backdrop */
-    --spots:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='%23000'%3E%3Cellipse cx='22' cy='26' rx='8' ry='6.5' transform='rotate(-18 22 26)'/%3E%3Cellipse cx='62' cy='12' rx='6.5' ry='5' transform='rotate(24 62 12)'/%3E%3Cellipse cx='104' cy='34' rx='9' ry='6.8' transform='rotate(-8 104 34)'/%3E%3Cellipse cx='142' cy='18' rx='7' ry='5.6' transform='rotate(32 142 18)'/%3E%3Cellipse cx='-18' cy='18' rx='7' ry='5.6' transform='rotate(32 -18 18)'/%3E%3Cellipse cx='40' cy='64' rx='7.5' ry='6' transform='rotate(12 40 64)'/%3E%3Cellipse cx='84' cy='58' rx='6' ry='8' transform='rotate(-26 84 58)'/%3E%3Cellipse cx='126' cy='78' rx='8.5' ry='6' transform='rotate(16 126 78)'/%3E%3Cellipse cx='16' cy='98' rx='6.4' ry='8.2' transform='rotate(-34 16 98)'/%3E%3Cellipse cx='58' cy='106' rx='9' ry='6.4' transform='rotate(8 58 106)'/%3E%3Cellipse cx='98' cy='120' rx='6.8' ry='5.4' transform='rotate(-14 98 120)'/%3E%3Cellipse cx='150' cy='112' rx='7.6' ry='6' transform='rotate(22 150 112)'/%3E%3Cellipse cx='-10' cy='112' rx='7.6' ry='6' transform='rotate(22 -10 112)'/%3E%3Cellipse cx='34' cy='140' rx='6.2' ry='8' transform='rotate(28 34 140)'/%3E%3Cellipse cx='78' cy='150' rx='8' ry='5.8' transform='rotate(-20 78 150)'/%3E%3Cellipse cx='78' cy='-10' rx='8' ry='5.8' transform='rotate(-20 78 -10)'/%3E%3Cellipse cx='118' cy='148' rx='6' ry='7' transform='rotate(10 118 148)'/%3E%3Cellipse cx='118' cy='-12' rx='6' ry='7' transform='rotate(10 118 -12)'/%3E%3C/g%3E%3C/svg%3E");
+    --print:none;                /* the theme's animal print, set in script (see PRINTS) */
+  }
+  /* Classic is the plain :root above. Each theme only changes colour and print. */
+  [data-theme=cheetah]{
+    --bg:#fffaf1; --soft:#f8ecd7; --line:#ebdcc1; --line-2:#d2bb95;
+    --ink:#24160e; --muted:#755c47; --accent:#a8123a; --accent-soft:#fbe7e4;
+  }
+  [data-theme=deer]{
+    --bg:#fdf8f2; --soft:#f4e8db; --line:#e6d4c2; --line-2:#cbb198;
+    --ink:#3a2217; --muted:#775a48; --accent:#8f3a1c; --accent-soft:#f8e6dc;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
@@ -45,7 +53,7 @@
   .btn:hover{background:var(--soft)}
   .btn:disabled{opacity:.4;cursor:default}
   .btn.go{background:var(--ink);border-color:var(--ink);color:#fff}
-  .btn.go:hover:not(:disabled){background:#38353d}
+  .btn.go:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 84%,#fff)}
   .btn.danger{color:var(--accent)}
   .btn.plain{border-color:transparent;background:none;color:var(--muted)}
   .btn.plain:hover{background:var(--soft);color:var(--ink)}
@@ -86,9 +94,18 @@
     padding:0 12px 0 24px;border-bottom:1px solid var(--line)}
   .top .acts{display:flex;align-items:center;gap:6px;position:relative}
 
+  /* with a print on, the header is the print and everything on it is a label */
+  [data-print] .top{background:var(--print) 50% 50%/190px;border-bottom:0}
+  [data-print] .top .brand{background:var(--bg);padding:10px 16px 10px 12px;border-radius:var(--r);margin-left:-12px}
+  [data-print] .top .btn,[data-print] .top .icon{box-shadow:0 0 0 3px var(--bg)}
+  [data-print] .top .icon{background:var(--bg);margin-left:6px}
+  [data-print] #gate{background:var(--print) 50% 50%/300px}
+  [data-print] #gate form{background:var(--bg);padding:32px 28px 20px;border-radius:20px;max-width:376px;box-shadow:var(--shadow)}
+
   /* ---------- FITTING ROOM ---------- */
   #stageWrap{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
   .stage{position:relative;width:400px;height:600px;flex:none;transform-origin:center}
+  .is3d .stage{pointer-events:none}                       /* the empty collage board lies over the canvas */
   .its{position:absolute;inset:0}
   .item{position:absolute;cursor:grab;user-select:none;-webkit-user-drag:none;touch-action:none;
     filter:drop-shadow(0 6px 10px rgba(24,23,26,.16))}
@@ -96,6 +113,7 @@
   .item.lit{outline:2px solid var(--ink);outline-offset:4px;border-radius:4px}
   .gl{position:absolute;inset:0;touch-action:none;cursor:grab;outline:none}
   .gl:active{cursor:grabbing}
+  #stageWrap,#mbox{user-select:none;-webkit-user-select:none}
   .gl:focus-visible{box-shadow:inset 0 0 0 2px var(--ink)}
   body:not(.is3d) .gl{display:none !important}            /* three.js sets display inline */
   .is3d .its,.wait3d .its,.is3d .flatOnly,body:not(.is3d) .only3d{display:none !important}
@@ -126,10 +144,18 @@
   .pop{position:absolute;z-index:40;right:0;top:calc(100% + 8px);background:var(--bg);border-radius:var(--r-lg);
     box-shadow:0 0 0 1px var(--line),0 16px 40px rgba(24,23,26,.16);padding:16px;display:none}
   .pop.on{display:block}
-  #scene{width:264px}
+  #scene{width:288px}
   .pop h3{font-size:13px;font-weight:600;margin-bottom:8px}
+  .themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+  .themes button{border:0;background:none;padding:0;font-size:13px;font-weight:500}
+  .themes i{display:block;height:52px;border-radius:var(--r);margin-bottom:6px;box-shadow:inset 0 0 0 1px rgba(24,23,26,.14)}
+  .themes .on{font-weight:700} .themes .on i{outline:2px solid var(--ink);outline-offset:2px}
+  #spinHint{position:absolute;z-index:4;right:16px;top:50%;padding:6px 12px;border-radius:16px;
+    background:color-mix(in srgb,var(--bg) 88%,transparent);font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap;
+    pointer-events:none;transition:opacity .4s}
+  #spinHint.off{opacity:0}
   .pop .seg{display:flex;margin-bottom:18px} .pop .seg .btn{flex:1;padding:0}
-  .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
   .sw{aspect-ratio:1;border:0;border-radius:50%;padding:0;box-shadow:inset 0 0 0 1px rgba(24,23,26,.14)}
   .sw.on{outline:2px solid var(--ink);outline-offset:2px}
   #menu{width:280px;padding:8px}
@@ -156,13 +182,17 @@
   .thumb{position:relative;min-width:0}
   .wear{display:block;width:100%;aspect-ratio:4/5;padding:12%;border:0;border-radius:var(--r);background:var(--soft);
     position:relative;transition:background .15s}
-  .wear:hover{background:#edebef}
+  .wear:hover{background:color-mix(in srgb,var(--soft) 94%,var(--ink))}
   .wear img{width:100%;height:100%;object-fit:contain;display:block;mix-blend-mode:multiply}
   .worn .wear{box-shadow:inset 0 0 0 2px var(--ink)}
+  /* wearing it: the tile gets a print border */
+  [data-print] .worn .wear{box-shadow:none;border:6px solid transparent;padding:calc(12% - 6px);
+    background:linear-gradient(var(--soft),var(--soft)) padding-box,var(--print) 0 0/110px border-box}
   .tick{position:absolute;left:8px;top:8px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;
     display:none;align-items:center;justify-content:center}
   .tick svg{width:13px;height:13px;stroke-width:2.75}
   .worn .tick{display:flex}
+  [data-print] .tick{left:5px;top:5px}
   .thumb .edit,.look .x{position:absolute;right:6px;top:6px;width:32px;height:32px;background:var(--bg);
     box-shadow:0 1px 4px rgba(24,23,26,.16)}
   .thumb .edit svg,.look .x svg{width:16px;height:16px}
@@ -198,6 +228,9 @@
   #drop b{font-size:16px;font-weight:600;margin-top:8px} #drop span{color:var(--muted)}
   #add label{display:block;font-weight:600;margin:24px 0 8px}
   .urlRow{display:flex;gap:8px}
+  #blocked{margin-top:12px;padding:12px 14px;border-radius:var(--r);background:var(--accent-soft);font-size:13px}
+  #blocked>b{display:block;font-size:14px;margin-bottom:2px}
+  #pasteBtn{width:100%;margin-top:12px}
   .help{font-size:13px;color:var(--muted);margin-top:8px}
   #pickGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
   .cand{aspect-ratio:3/4;border:0;border-radius:var(--r);background:var(--soft);overflow:hidden;padding:0}
@@ -243,6 +276,8 @@
     #tray{bottom:10px;padding:6px;gap:8px;max-width:calc(100% - 20px)}
     #worn button{width:40px;height:40px}
     #nameRow .field{width:130px}
+    #spinHint{right:10px}
+    [data-print] .top .brand{font-size:19px;padding:9px 12px 9px 9px;margin-left:-8px}
     #scene{position:fixed;inset:auto 0 0;width:auto;padding:20px 16px 24px;border-radius:20px 20px 0 0}   /* below her, not over her */
     .swatches{justify-items:center} .sw{width:44px}
     .veil{padding:0;align-items:flex-end}
@@ -309,15 +344,17 @@
       </div>
       <div class="card tools">
         <button class="icon" id="shuffle" title="Shuffle an outfit" aria-label="Shuffle an outfit"><svg class="i"><use href="#i-shuffle"/></svg></button>
-        <button class="icon" id="sceneBtn" title="Pose and background" aria-label="Pose and background" aria-expanded="false"><svg class="i"><use href="#i-scene"/></svg></button>
+        <button class="icon" id="sceneBtn" title="Theme, pose and background" aria-label="Theme, pose and background" aria-expanded="false"><svg class="i"><use href="#i-scene"/></svg></button>
         <button class="icon" id="export" title="Save as picture" aria-label="Save as picture"><svg class="i"><use href="#i-down"/></svg></button>
         <div class="pop" id="scene">
+          <h3>Theme</h3><div class="themes" id="themes" role="group" aria-label="Theme"></div>
           <div class="only3d"><h3>Pose</h3><div class="seg" id="poses"></div></div>
           <h3>Background</h3><div class="swatches" id="backdrops"></div>
         </div>
       </div>
     </div>
 
+    <div id="spinHint" class="only3d">Drag to turn</div>
     <div class="card" id="tray">
       <span id="trayMsg">Tap anything in the closet to try it on</span>
       <div id="worn"></div>
@@ -355,7 +392,9 @@
       <input class="field" type="text" inputmode="url" id="url" placeholder="Paste a product link" spellcheck="false" autocomplete="off">
       <button class="btn go" id="grab">Import</button>
     </div>
-    <p class="help">If a shop blocks the link, copy the address of the product photo and paste that here.</p>
+    <div id="blocked" role="status" hidden><b></b>
+      <p>On the product page, right-click the photo and choose <b>Copy image</b>. On a phone, press and hold it, then copy. Come back here and paste it.</p></div>
+    <button class="btn" id="pasteBtn">Paste a copied photo</button>
   </div>
 </div>
 
@@ -430,7 +469,7 @@ const CATS = {
 /* Structured so the canvas exporter can draw the same gradients the
    CSS shows — keep from/to in sync with nothing, they ARE the source. */
 const BACKDROPS = [
-  {name:'Studio', from:'#f1f0f3', to:'#d6d4db'},
+  {name:'Theme',  theme:true},                        // whatever goes with the theme
   {name:'Blush',  from:'#f6dfe0', to:'#e0b9bd'},
   {name:'Sage',   from:'#dfe7da', to:'#b4c4ad'},
   {name:'Sky',    from:'#dceaf4', to:'#aec8dd'},
@@ -438,15 +477,106 @@ const BACKDROPS = [
   {name:'Dusk',   from:'#4a4260', to:'#231f33'},
   {name:'Noir',   from:'#2b2926', to:'#121110'},
   {name:'Club',   from:'#3d1f38', to:'#17121f'},
-  {name:'Cheetah',from:'#eccb8d', to:'#c89a4f', spots:true},
-  {name:'White',  from:'#ffffff', to:'#efeef1'}
+  {name:'Cheetah',from:'#eccb8d', to:'#c89a4f', print:'cheetah'},
+  {name:'White',  from:'#ffffff', to:'#efeef1'},
+  {name:'Fawn',   from:'#b9794b', to:'#8f5530', print:'deer'}
 ];
-const bdCSS = b =>
-  (b.spots ? 'var(--spots) 0 0/62px 62px, ' : '') +
-  `linear-gradient(170deg,${b.from} 0%,${b.to} 100%)`;
+/* A print fades out behind her (glow), so clothes never fight with it. */
+const backdrop = i => {
+  const b=BACKDROPS[i] || BACKDROPS[0];
+  return b.theme ? THEMES[state.theme].room : b;
+};
+const bdCSS = b => b.print
+  ? `radial-gradient(ellipse 48% 60% at 50% 52%,${b.glow||b.from} 45%,${b.glow||b.from}00 100%), url("${printURL(b.print)}") 50% 50%/300px`
+  : `linear-gradient(170deg,${b.from} 0%,${b.to} 100%)`;
+
+/* ---------- THEMES ----------
+   Prints are drawn here, from a fixed seed, as tiles that repeat without a
+   seam: everything near an edge is drawn again on the opposite side.     */
+const THEMES = {
+  cheetah: {label:'Cheetah', print:'cheetah', bar:'#e3b06a', room:{from:'#f6e3c1', to:'#e3bd84', print:'cheetah', glow:'#f7e6c8'}},
+  deer:    {label:'Deer',    print:'deer',    bar:'#a9683c', room:{from:'#f0dcc6', to:'#c99a73', print:'deer', glow:'#f1dfcc'}},
+  classic: {label:'Classic', bar:'#ffffff', room:{from:'#f1f0f3', to:'#d6d4db'}}
+};
+const _prints = {};
+function printURL(kind){
+  if(_prints[kind]) return _prints[kind];
+  let seed = kind==='deer' ? 11 : 5;
+  const rnd = (a=0,b=1) => { seed=(seed*16807)%2147483647; return a+(b-a)*(seed/2147483647); };
+  const N=300, n1=v=>v.toFixed(1);
+  // scatter points at least gap apart, measuring round the edges
+  const scatter = (gap,taken=[]) => {
+    const out=[];
+    for(let i=0;i<2600;i++){
+      const p=[rnd(0,N),rnd(0,N),gap];
+      if([...taken,...out].every(q=>{
+        const dx=Math.abs(p[0]-q[0]), dy=Math.abs(p[1]-q[1]);
+        return Math.hypot(Math.min(dx,N-dx),Math.min(dy,N-dy)) > (gap+q[2])/2;
+      })) out.push(p);
+    }
+    return out;
+  };
+  const closed = pts => {                                    // a smooth loop through the midpoints
+    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2], L=pts.length, m0=mid(pts[L-1],pts[0]);
+    return `M${m0.map(n1)}`+pts.map((p,i)=>`Q${p.map(n1)} ${mid(p,pts[(i+1)%L]).map(n1)}`).join('')+'Z';
+  };
+  const ringed = (r,wob,turn,squash) => Array.from({length:9},(_,i)=>{
+    const a=i/9*Math.PI*2, q=r*(1+rnd(-wob,wob)), x=Math.cos(a)*q, y=Math.sin(a)*q*squash;
+    return [x*Math.cos(turn)-y*Math.sin(turn), x*Math.sin(turn)+y*Math.cos(turn)];
+  });
+  const wrap = ([x,y],shape) => {
+    let o='';
+    for(const dx of [-N,0,N]) for(const dy of [-N,0,N])
+      if(x+dx>-40 && x+dx<N+40 && y+dy>-40 && y+dy<N+40) o+=`<g transform="translate(${n1(x+dx)} ${n1(y+dy)})">${shape}</g>`;
+    return o;
+  };
+  let art='', base;
+  if(kind==='cheetah'){
+    base='#e3b06a';
+    const big=scatter(39), small=scatter(15,big.map(p=>[p[0],p[1],37]));
+    for(const p of big){
+      const r=rnd(14,17.5), turn=rnd(0,6.3), sq=rnd(.72,.95);
+      let shape=`<path fill="#bd7c3a" d="${closed(ringed(r*.72,.12,turn,sq))}"/>`;
+      let a=rnd(0,6.3); const parts=rnd()<.3 ? 2 : 3;       // a broken ring of thick marks
+      for(let k=0;k<parts;k++){
+        const span=6.283/parts, from=a+k*span, to=from+span*rnd(.66,.9), out=[], inn=[];
+        for(let i=0;i<=5;i++){
+          const q=lerpN(from,to,i/5), fat=(i===0||i===5 ? .16 : rnd(.38,.56))*r, R=r*rnd(.9,1.05);
+          const at=d=>{ const x=Math.cos(q)*d, y=Math.sin(q)*d*sq; return [x*Math.cos(turn)-y*Math.sin(turn), x*Math.sin(turn)+y*Math.cos(turn)]; };
+          out.push(at(R)); inn.unshift(at(R-fat));
+        }
+        shape+=`<path fill="#2a1710" d="${closed([...out,...inn])}"/>`;
+      }
+      art+=wrap(p,shape);
+    }
+    for(const p of small) art+=wrap(p,`<path fill="#2a1710" d="${closed(ringed(rnd(2.6,5),.25,rnd(0,6.3),.7))}"/>`);
+  }else{
+    base='#a9683c';
+    let fur='';
+    for(let i=0;i<420;i++){                                  // short strokes, all lying the same way
+      const l=rnd(9,20), b=rnd(-3,3);
+      fur+=wrap([rnd(0,N),rnd(0,N)],`<path stroke="${rnd()<.5?'#945630':'#bb7a4a'}" stroke-opacity=".55" stroke-width="${n1(rnd(.8,1.8))}" d="M0 0q${n1(b)} ${n1(l/2)} ${n1(b/2)} ${n1(l)}"/>`);
+    }
+    art=`<g fill="none" stroke-linecap="round">${fur}</g>`;
+    for(const p of scatter(41)) art+=wrap(p,`<path fill="#f7e8d2" fill-opacity=".95" d="${closed(ringed(rnd(6.5,11),.13,rnd(1.2,1.9),rnd(.6,.82)))}"/>`);
+  }
+  return _prints[kind]='data:image/svg+xml,'+encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 300 300"><rect width="300" height="300" fill="${base}"/>${art}</svg>`);
+}
+const lerpN = (a,b,k) => a+(b-a)*k;
+
+function applyTheme(){
+  if(!THEMES[state.theme]) state.theme='cheetah';
+  const th=THEMES[state.theme], root=document.documentElement;
+  root.dataset.theme=state.theme;
+  root.toggleAttribute('data-print',!!th.print);
+  root.style.setProperty('--print', th.print ? `url("${printURL(th.print)}")` : 'none');
+  $('meta[name=theme-color]').content=th.bar;
+  try{ localStorage.setItem('sc-theme',state.theme); }catch(_){}        // so the passcode page matches
+}
 
 /* ---------- STATE ---------- */
-let state = { pose:'stand', backdrop:0, view:'3d', items:[], looks:[] };
+let state = { theme:'cheetah', pose:'stand', backdrop:0, view:'3d', items:[], looks:[] };
 
 /* Starter pieces, drawn rather than photographed, so a new closet has
    something to try on.                                             */
@@ -1020,7 +1150,7 @@ function renderItemsInto(host, litId){
 }
 
 function renderAll(){
-  const bd = bdCSS(BACKDROPS[state.backdrop]);
+  const bd = bdCSS(backdrop(state.backdrop));
   $('#stageWrap').style.background = $('#mbox').style.background = bd;
   render3D();
   if(!is3D()){
@@ -1119,7 +1249,7 @@ document.addEventListener('pointerdown', e=>{
 
 function openVeil(id){ closePops(); $(id).classList.add('on'); $(id+' .box').focus({preventScroll:true}); }
 function openAdd(){ openVeil('#add'); }
-function closeAdd(){ $('#add').classList.remove('on'); }
+function closeAdd(){ $('#add').classList.remove('on'); $('#blocked').hidden=true; }
 $('#addBtn').onclick = openAdd;
 $('#addClose').onclick = closeAdd;
 $('#add').addEventListener('pointerdown', e=>{ if(e.target.id==='add') closeAdd(); });
@@ -1374,9 +1504,9 @@ async function viaProxy(url, as){
       if(!r.ok) { last = new Error('HTTP '+r.status); continue; }
       if(as === 'blob') return await r.blob();
       const t = await r.text();
-      // bot walls (Akamai etc.) answer 200 with a tiny "Access Denied" page —
+      // bot walls (Akamai etc.) answer 200 with a tiny "Access Denied" or robot-check page —
       // that is a failure, not a result; fall through to the next proxy
-      if(t.length < 3000 && /access denied|forbidden|captcha|just a moment|attention required/i.test(t)){
+      if(t.length < 6000 && /access denied|forbidden|captcha|just a moment|attention required|bm-verify|challenge-platform/i.test(t)){
         last = new Error('blocked'); continue;
       }
       return t;
@@ -1425,6 +1555,48 @@ function findImages(html, base){
   return urls.slice(0,12);
 }
 
+/* Some shops (Zara, H&M) won't let any other site read their pages, and that is
+   theirs to decide. The photo can still come by hand: say so, right there in the
+   dialog, and keep the name from the link for whatever gets pasted next.     */
+let linkName = '';
+function linkBlocked(url, walled){
+  toast('');
+  const u = new URL(url), shop = u.hostname.replace(/^(www|www2|m|shop)\./,'').split('.')[0];
+  const words = decodeURIComponent(u.pathname).split('/').filter(p=>/[a-z]{3}/i.test(p)).pop() || '';
+  linkName = words.replace(/\.\w+$/,'').replace(/-p?\d{5,}.*$/i,'').replace(/[-_+]+/g,' ').trim();
+  if(linkName) linkName = linkName[0].toUpperCase()+linkName.slice(1).toLowerCase();
+  $('#blocked>b').textContent = shop[0].toUpperCase()+shop.slice(1) +
+    (walled ? " doesn't let other sites read its pages" : "'s page didn't show any product photos");
+  $('#blocked').hidden = false;
+  openAdd();
+}
+function pastePhoto(blob){
+  const name = linkName || 'pasted photo';
+  linkName = '';
+  addFiles([new File([blob], name, {type:blob.type})]);
+}
+window.addEventListener('paste', e=>{
+  if(!$('#app').classList.contains('on') || editing) return;
+  const img = [...e.clipboardData.files].find(f=>f.type.startsWith('image/'));
+  if(img){ e.preventDefault(); return pastePhoto(img); }
+  const text = e.clipboardData.getData('text').trim();
+  if(/^https?:\/\/\S+$/.test(text) && !e.target.closest('input')){       // a link pasted anywhere
+    e.preventDefault(); openAdd(); $('#url').value=text; grabFromBox();
+  }
+});
+$('#pasteBtn').onclick = async () => {
+  try{
+    for(const item of await navigator.clipboard.read()){
+      const type = item.types.find(t=>t.startsWith('image/'));
+      if(type) return pastePhoto(await item.getType(type));
+    }
+    toast("There's no photo copied yet. Copy one, then try again.",4200);
+  }catch(err){
+    console.warn(err);
+    toast("The browser didn't allow that. Press Cmd+V or Ctrl+V instead, or save the photo and choose it above.",5600);
+  }
+};
+
 async function grabLink(raw){
   let url = raw.trim();
   if(!url) return;
@@ -1441,11 +1613,11 @@ async function grabLink(raw){
   try{ html = await viaProxy(url,'text'); }
   catch(err){
     console.warn(err);
-    return toast("This shop blocks links. Copy the address of the product photo and paste that instead.",5200);
+    return linkBlocked(url, true);
   }
 
   const cands = findImages(html, url);
-  if(!cands.length) return toast('No product photos found on that page',3800);
+  if(!cands.length) return linkBlocked(url, false);
   toast('');
   openPicker(cands, pageTitle(html, url));
 }
@@ -1509,7 +1681,7 @@ async function useCandidate(imgUrl, title){
 async function grabFromBox(){
   const b=$('#grab');
   if(b.disabled) return;
-  b.disabled=true; b.textContent='Importing…';
+  b.disabled=true; b.textContent='Importing…'; $('#blocked').hidden=true;
   try{ await grabLink($('#url').value); }
   finally{ b.disabled=false; b.textContent='Import'; }
 }
@@ -1561,6 +1733,19 @@ window.addEventListener('pointermove', e=>{
 
 /* ---------- POSE, BACKGROUND, TYPE MENU ---------- */
 function buildUI(){
+  applyTheme();
+  const th = $('#themes');
+  th.innerHTML = '';
+  Object.entries(THEMES).forEach(([k,v])=>{
+    const b = document.createElement('button');
+    b.className = state.theme===k ? 'on' : '';
+    b.setAttribute('aria-pressed', state.theme===k);
+    b.innerHTML = `<i></i>${v.label}`;
+    b.firstChild.style.background = v.print ? `url("${printURL(v.print)}") 50% 50%/130px` : bdCSS(v.room);
+    b.onclick = () => { state.theme=k; state.backdrop=0; buildUI(); renderAll(); save(); };     // the room changes with it
+    th.append(b);
+  });
+
   const pr = $('#poses');
   pr.innerHTML = '';
   Object.entries(POSES).forEach(([k,label])=>{
@@ -1576,7 +1761,8 @@ function buildUI(){
   BACKDROPS.forEach((b,i)=>{
     const s = document.createElement('button');
     s.className = 'sw' + (state.backdrop===i ? ' on':'');
-    s.style.background = b.spots ? `var(--spots) 0 0/34px 34px, ${b.from}` : `linear-gradient(170deg,${b.from},${b.to})`;
+    const look = backdrop(i);
+    s.style.background = look.print ? `url("${printURL(look.print)}") 50% 50%/110px` : bdCSS(look);
     s.title = b.name; s.setAttribute('aria-label',b.name);
     s.onclick = () => { state.backdrop=i; buildUI(); renderAll(); save(); };
     bd.append(s);
@@ -1598,34 +1784,27 @@ function buildUI(){
    data URL or our own WebGL, so the canvas stays untainted.
    ============================================================ */
 
-let _spotTile = null;
-async function spotTile(){
-  if(_spotTile) return _spotTile;
-  const v = getComputedStyle(document.documentElement).getPropertyValue('--spots').trim();
-  const m = v.match(/url\("?(.+?)"?\)$/);
-  _spotTile = await loadImg(m[1]);
-  return _spotTile;
-}
-
 async function exportStage(k=2){
   const W=Math.round(400*k), H=Math.round(600*k);
   const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
   const ctx=cv.getContext('2d');
 
-  const b=BACKDROPS[state.backdrop];
+  const b=backdrop(state.backdrop);
   // CSS 170deg ≈ vertical with a 10° tilt
   const g=ctx.createLinearGradient(W/2 - 0.17*H/2, 0, W/2 + 0.17*H/2, H);
   g.addColorStop(0,b.from); g.addColorStop(1,b.to);
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-  if(b.spots){
-    try{
-      const tile=await spotTile();
-      const t=document.createElement('canvas');
-      t.width=t.height=Math.round(62*k);
-      t.getContext('2d').drawImage(tile,0,0,t.width,t.height);
-      ctx.fillStyle=ctx.createPattern(t,'repeat');
-      ctx.fillRect(0,0,W,H);
-    }catch(_){}
+  if(b.print){
+    const tile=await loadImg(printURL(b.print)), t=document.createElement('canvas');
+    t.width=t.height=Math.round(220*k);
+    t.getContext('2d').drawImage(tile,0,0,t.width,t.height);
+    ctx.fillStyle=ctx.createPattern(t,'repeat'); ctx.fillRect(0,0,W,H);
+    ctx.save();                                              // the same glow behind her as on screen
+    ctx.translate(W/2,H*.52); ctx.scale(.5*W,.56*H);
+    const r=ctx.createRadialGradient(0,0,0,0,0,1), c=b.glow||b.from;
+    r.addColorStop(0,c); r.addColorStop(.5,c); r.addColorStop(1,c+'00');
+    ctx.fillStyle=r; ctx.fillRect(-1.2,-1.2,2.4,2.4);
+    ctx.restore();
   }
 
   if(is3D()){
@@ -1844,18 +2023,18 @@ const is3D = () => !!v3 && state.view !== 'flat';
 /* Joints per pose. arm: shoulder, elbow, wrist. leg: hip, knee, ankle.
    foot: how far the right and left foot are pitched.               */
 const POSE3 = {
-  stand:{ armR:[[-.165,1.392,0],[-.245,1.14,-.015],[-.292,.91,.035]],
-          armL:[[ .165,1.392,0],[ .245,1.14,-.015],[ .292,.91,.035]],
-          legR:[[-.086,.86,0],[-.094,.48,.008],[-.1,.095,-.015]],
-          legL:[[ .086,.86,0],[ .094,.48,.008],[ .1,.095,-.015]],
+  stand:{ armR:[[-.152,1.388,0],[-.226,1.14,-.022],[-.262,.905,.035]],
+          armL:[[ .152,1.388,0],[ .226,1.14,-.022],[ .262,.905,.035]],
+          legR:[[-.086,.86,0],[-.088,.48,.012],[-.096,.095,-.02]],
+          legL:[[ .086,.86,0],[ .088,.48,.012],[ .096,.095,-.02]],
           foot:[0,0] },
-  hip:  { armR:[[-.165,1.392,0],[-.375,1.19,-.07],[-.212,1.035,.03]],
-          armL:[[ .165,1.392,0],[ .25,1.14,-.01],[ .3,.91,.045]],
+  hip:  { armR:[[-.152,1.388,0],[-.375,1.19,-.07],[-.212,1.035,.03]],
+          armL:[[ .152,1.388,0],[ .25,1.14,-.01],[ .3,.91,.045]],
           legR:[[-.086,.86,0],[-.092,.48,0],[-.09,.095,-.02]],
           legL:[[ .086,.86,0],[ .135,.485,.04],[ .165,.095,.03]],
           foot:[0,0] },
-  walk: { armR:[[-.165,1.392,0],[-.235,1.15,.05],[-.262,.95,.17]],
-          armL:[[ .165,1.392,0],[ .235,1.15,-.075],[ .27,.92,-.11]],
+  walk: { armR:[[-.152,1.388,0],[-.235,1.15,.05],[-.262,.95,.17]],
+          armL:[[ .152,1.388,0],[ .235,1.15,-.075],[ .27,.92,-.11]],
           legR:[[-.086,.86,0],[-.09,.485,-.04],[-.088,.145,-.22]],
           legL:[[ .086,.86,0],[ .09,.485,.105],[ .088,.098,.16]],
           foot:[.55,-.08] }
@@ -1863,11 +2042,22 @@ const POSE3 = {
 
 /* Torso rings: [y, half width, half depth, centre z] */
 const TORSO = [
-  [.79,.100,.070,-.004],[.85,.150,.094,-.008],[.92,.180,.116,-.012],[1.00,.160,.102,-.006],
-  [1.09,.128,.084,0],[1.18,.137,.090,.005],[1.27,.154,.106,.012],[1.34,.163,.096,.005],
-  [1.395,.166,.078,-.002],[1.43,.140,.064,-.006],[1.455,.094,.055,-.008],[1.48,.058,.050,-.008],
-  [1.56,.046,.047,0]
+  [.79,.100,.070,-.004],[.85,.146,.092,-.008],[.91,.168,.103,-.010],[.97,.156,.097,-.008],
+  [1.04,.129,.083,-.002],[1.10,.111,.076,.002],[1.17,.119,.081,.005],[1.25,.135,.088,.006],
+  [1.33,.146,.088,.002],[1.385,.146,.076,-.003],[1.425,.117,.062,-.007],[1.455,.081,.053,-.009],
+  [1.485,.053,.048,-.008],[1.56,.043,.044,0]
 ];
+/* What an ellipse can't say: bust and glutes, as extra distance out from the
+   ring at angle a. Cloth uses it too, so every garment has the same curves.
+   Loose cloth bridges the gap between and falls straight from the fullest
+   point instead of tucking under.                                         */
+function bump(a,y,loose=0){
+  const c=Math.abs(Math.atan2(Math.sin(a),Math.cos(a))), g=(d,w)=>Math.exp(-d*d/(w*w));
+  const off=(d)=>d<0 ? d*(1-Math.min(1,loose*2)) : d;
+  const bust=g(off(c-.52),.40)*g(y-1.262, y<1.262 ? .052+loose*.13 : .075);
+  const seat=g(off(Math.PI-c-.5),.55)*g(y-.895, y<.895 ? .062+loose*.2 : .078);
+  return .030*bust+.034*seat;
+}
 function torsoAt(y){
   const R=TORSO, n=R.length;
   if(y<=R[0][0]) return R[0].slice(1);
@@ -1886,8 +2076,17 @@ const ramp = (t,stops) => {
     return lerp(stops[i-1][1], stops[i][1], (t-stops[i-1][0])/(stops[i][0]-stops[i-1][0]));
   return stops[stops.length-1][1];
 };
-const armR = t => ramp(t,[[0,.047],[.25,.041],[.5,.035],[.65,.034],[1,.023]]);
-const legR = t => ramp(t,[[0,.092],[.25,.077],[.5,.053],[.68,.054],[1,.033]]);
+// the same, but rounded through the stops: muscle rather than pipe
+const swell = stops => t => {
+  const n=stops.length; let i=0; while(i<n-2 && t>stops[i+1][0]) i++;
+  const [x0,a]=stops[i], [x1,b]=stops[i+1], h=x1-x0, u=Math.max(0,Math.min(1,(t-x0)/h));
+  const m=j=>{ const p=stops[Math.max(0,j-1)], q=stops[Math.min(n-1,j+1)]; return (q[1]-p[1])/(q[0]-p[0])*h; };
+  return (2*u**3-3*u*u+1)*a+(u**3-2*u*u+u)*m(i)+(3*u*u-2*u**3)*b+(u**3-u*u)*m(i+1);
+};
+//                   shoulder   biceps              elbow     forearm             wrist
+const armR = swell([[0,.044],[.14,.043],[.3,.037],[.5,.029],[.62,.032],[.8,.026],[1,.020]]);
+//                   hip        thigh               knee      calf                ankle
+const legR = swell([[0,.088],[.14,.083],[.32,.065],[.5,.047],[.64,.054],[.8,.041],[.93,.030],[1,.030]]);
 
 const shadowed = m => { m.castShadow=m.receiveShadow=true; return m; };
 
@@ -1912,10 +2111,9 @@ function sheet(nu, nv, closed, at, mat){
      open   half-angle left open in front  close  seal the bottom (trousers)
      from,to  only this slice of angles                                      */
 const hang = (y,loose,flare) => {                  // the ring cloth follows at this height
-  let [rx,rz,cz] = torsoAt(flare||loose ? Math.max(y,.92) : y);
-  let k = Math.max(0,Math.min(1,(1.36-y)/.16)); k = k*k*(3-2*k)*loose;
-  const hip = Math.max(0,Math.min(1,(1.02-y)/.12));            // room for trousers underneath
-  return [lerp(rx,Math.max(rx,.158+.03*hip),k), lerp(rz,Math.max(rz,.108+.018*hip),k), lerp(cz,ramp(y,[[.92,-.008],[1.27,.012]]),k)];
+  const [rx,rz,cz] = torsoAt(flare||loose ? Math.max(y,.91) : y);
+  let k = Math.max(0,Math.min(1,(1.34-y)/.16)); k = k*k*(3-2*k)*loose;
+  return [lerp(rx,Math.max(rx,.152),k), lerp(rz,Math.max(rz,.1),k), lerp(cz,-.002,k)];
 };
 function panel(mat, {top, hem, ease=.012, loose=0, flare=0, fold=0, folds=9, open=0,
                      from=0, to=0, close=false, nv=44}){
@@ -1931,6 +2129,7 @@ function panel(mat, {top, hem, ease=.012, loose=0, flare=0, fold=0, folds=9, ope
     if(!part && open){ const o=openF(y); a = o + u*(Math.PI*2-2*o); }
     let [rx,rz,cz] = hang(y,loose,flare);
     let r = ease + flare*Math.max(0,.98-y) - rim;
+    r += bump(a, y, flare ? 1 : loose);
     if(fold) r += fold*Math.sin(a*folds + Math.sin(a*2)*.9)*Math.min(1,Math.max(0,(topF(a)-y)/.4));
     if(close && j===nv){ rx=rz=.01; r=0; }
     return [(rx+r)*Math.sin(a), y, cz+(rz+r)*Math.cos(a)];
@@ -2092,14 +2291,22 @@ function limbD(pts,r,t0=0,t1=1){
   return {c,d,t:(x,y,z)=>{ d(x,y,z); return at; }};
 }
 
-const torsoD = () => {                                       // one row of voxels shares a ring
-  let ty=null, ring;
+/* Distance to a stack of rings (by height) between two heights, bumps included. */
+const ringD = (ring,lo,hi,loose=0,fold=0) => {
+  let ty=null, r;                                            // one row of voxels shares a ring
   return (x,y,z)=>{
-    if(y!==ty){ ty=y; ring=torsoAt(y); }
-    const [rx,rz,cz]=ring;
-    return Math.max((len(x/rx,(z-cz)/rz,0)-1)*Math.min(rx,rz), .81-y, y-1.57);
+    if(y!==ty){ ty=y; r=ring(y); }
+    const u=x/r[0], w=(z-r[2])/r[1], l=len(u,w,0)||1e-6;
+    let d=len(x,z-r[2],0)*(1-1/l);
+    if(d<.12 && d>-.06){
+      const a=Math.atan2(u,w);
+      d-=bump(a,y,loose);
+      if(fold) d-=fold*Math.sin(a*8+Math.sin(a*2)*.9)*Math.min(1,Math.max(0,(1.3-y)/.35));
+    }
+    return Math.max(d,lo-y,y-hi);
   };
 };
+const torsoD = () => ringD(torsoAt,.81,1.57);
 
 /* One foot, in the ankle's own frame; shoes are the same foot, grown. */
 function addFoot(b,P,s){
@@ -2118,7 +2325,9 @@ function buildBody(P){
   b.add([-.19,.8,-.14],[.19,1.56,.14],torsoD());
   for(const s of ['L','R']){
     const m=s==='L'?1:-1, arm=P['arm'+s], leg=P['leg'+s];
-    b.limb(arm,armR,.034).limb(leg,legR,.04);
+    b.limb(arm,armR,.04).limb(leg,legR,.04);
+    const calf=leg[1].map((v,i)=>lerp(v,leg[2][i],.3));
+    b.seg([calf[0],calf[1]+.045,calf[2]-.014],[calf[0],calf[1]-.06,calf[2]-.012],.041,.028,.03);
 
     // hand: a palm and three runs of fingers, carried on from the forearm
     const w=new T.Vector3(...arm[2]), d=w.clone().sub(new T.Vector3(...arm[1])).normalize();
@@ -2133,7 +2342,7 @@ function buildBody(P){
     addFoot(b,P,s);
   }
   // head, jaw, ears, and just enough nose, brow and mouth to be a face
-  b.ell([0,1.668,.004],[.079,.099,.093],.03).ell([0,1.604,.036],[.049,.055,.056],.035)
+  b.ell([0,1.668,.004],[.077,.099,.092],.03).ell([0,1.604,.036],[.045,.055,.054],.035)
    .ell([.08,1.652,.002],[.009,.026,.017],.01).ell([-.08,1.652,.002],[.009,.026,.017],.01)
    .seg([0,1.678,.089],[0,1.636,.106],.006,.0095,.022);
   b.ell([0,1.603,.083],[.02,.008,.008],.016);
@@ -2163,7 +2372,7 @@ function skinMaterial(){
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvWhere=vec3(where,position.y);');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uLegs,uFeet; varying vec3 vWhere;')
       .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-        if(vWhere.x>.022 && vWhere.z<1.03 && (vWhere.y<uLegs || vWhere.y>uFeet)) discard;`);
+        if(vWhere.x>.022 && vWhere.z<1.12 && (vWhere.y<uLegs || vWhere.y>uFeet)) discard;`);
   };
   return m;
 }
@@ -2209,11 +2418,6 @@ function hair(){
    Each takes c = {P pose, m cloth, d darker trim, up extra ease when
    layered over another piece of the same kind} and returns meshes. */
 
-// necklines: a base height, dropped at the front
-const neck = (base,front) => a => base - front*Math.pow(Math.max(0,Math.cos(a)),2);
-
-const sleeves = (c,t1,ease,hem=ease) => ['L','R'].map(s =>
-  tube(c.m, c.P['arm'+s], t=>armR(t)+c.up+lerp(ease,hem,t/t1), {t1,dome:true}));
 const cuffs = (c,t0,t1,ease) => ['L','R'].map(s =>
   tube(c.d, c.P['arm'+s], t=>armR(t)+c.up+ease, {t0,t1,nv:6}));
 const waistband = c => panel(c.d,{top:1.047,hem:1.012,ease:.018+c.up,nv:6});
@@ -2221,14 +2425,15 @@ const waistband = c => panel(c.d,{top:1.047,hem:1.012,ease:.018+c.up,nv:6});
 // trousers are one solid: hips and both legs blended, squared off at the hem
 const PANTS = {shorts:.36, skinny:.97, straight:.97, wide:.97};        // how far down the leg
 function trousers(c,t1,r){
+  const inside=ringD(y=>hang(y,c.under,0),0,2,c.under);
   const torso=torsoD(), b=blob([-.32,.02,-.42],[.32,1.07,.42],.0085), e=.012+c.up;
-  b.add([-.19,.8,-.14],[.19,1.06,.14],(x,y,z)=>torso(x,y,z)-e);
-  for(const s of ['L','R']) b.limb(c.P['leg'+s],t=>Math.max(legR(t)+.006,r(t))+c.up,.045,{t1});
+  b.add([-.22,.8,-.18],[.22,1.06,.16],(x,y,z)=>torso(x,y,z)-e);
+  for(const s of ['L','R']) b.limb(c.P['leg'+s],t=>Math.max(legR(t)+.006,r(t))+c.up,.035,{t1});
   const [l,r2]=[c.P.legL[0],c.P.legR[0]];
-  b.seg([l[0]*.5,l[1]+.02,l[2]+.004],[r2[0]*.5,r2[1]+.02,r2[2]+.004],.098+e,.098+e,.07);      // no dent between the thighs
+  b.seg([l[0]*.5,l[1]+.02,l[2]+.004],[r2[0]*.5,r2[1]+.02,r2[2]+.004],.086+e,.086+e,.07)
+   .seg([0,.9,0],[0,.82,0],.084+e,.08+e,.07);      // no dent between the thighs
   if(c.under) b.cut((x,y,z)=>{                           // stay inside an untucked top, down to its hem
-    const [rx,rz,cz]=hang(y,.75,0), q=.01+Math.max(0,.85-y)*1.5;
-    return (len(x/(rx+q),(z-cz)/(rz+q),0)-1)*rz;
+    return inside(x,y,z)-.01-Math.max(0,.88-y)*.6;
   });
   return b.cut((x,y)=>y-(c.under ? .94 : 1.045)).mesh(c.m);          // no waist bulk under an untucked top
 }
@@ -2246,6 +2451,38 @@ function shoe(c,s,grow,shaft){
   return b.mesh(c.m);
 }
 
+// how loosely each untucked top hangs; trousers have to fit inside it
+const UNTUCKED = {tee:.3, long:.3, shirt:.4, hoodie:.6};
+
+/* The upper body of a garment as one solid: torso and sleeves blended, so the
+   shoulder and armpit are cut like cloth. neck [width, front, back]: bigger
+   numbers are higher necklines. open(y): half the gap down the front.     */
+function upper(c,{hem, ease, loose=0, fold=0, t1=.95, sleeve=ease, wrist=sleeve, neck=[.083,.95,1.8], open}){
+  const e=ease+c.up, ring=y=>{ const [a,b,z]=hang(y,loose,0); return [a+e,b+e,z]; };
+  const b=blob([-.5,Math.min(hem,.84)-.03,-.3],[.5,1.56,.34],.0082);
+  b.add([-.24,hem,-.2],[.24,1.5,.2],ringD(ring,hem,1.5,loose,fold));
+  const r=t=>armR(t)+c.up+lerp(sleeve,wrist,t/t1), half=Math.min(t1,.4);
+  for(const s of ['L','R']){
+    b.limb(c.P['arm'+s],t1>half ? t=>r(t)-ramp(t,[[.22,0],[.4,.016]]) : r,.05,{t1:half});
+    if(t1>half) b.limb(c.P['arm'+s],r,.014,{t0:.28,t1});          // or the cuff melts into her waist
+  }
+  const [nw,nf,nb]=neck;
+  b.cut((x,y,z)=>nw-len(x,(y-1.505)*(z>-.01 ? nf : nb),0)).cut((x,y)=>y-1.5);
+  if(open) b.cut((x,y,z)=>Math.min(open(y)-Math.abs(x),z));
+  // the neckline: where that cut meets the cloth, found by stepping towards it
+  const edge=[];
+  for(let i=0;i<=40;i++){
+    const a=i/40*Math.PI*2; let y=1.45, p;
+    for(let n=0;n<30;n++){
+      const [rx,rz,cz]=ring(y), q=bump(a,y,loose); p=[(rx+q)*Math.sin(a),y,cz+(rz+q)*Math.cos(a)];
+      const f=lerp(nb,nf,Math.max(0,Math.min(1,(p[2]+.03)/.04)));
+      y=lerp(y,1.505-Math.sqrt(Math.max(0,nw*nw-p[0]*p[0]))/f,.35);
+    }
+    edge.push([p[0],y,p[2]]);
+  }
+  return {solid:b.mesh(c.m), rib:r=>tube(c.d,edge,()=>r,{nv:80,nu:10})};
+}
+
 const collar = (c,k,r) => tube(c.d,[[.04,1.405,.112],[.088,1.458,.052],[.094,1.488,-.032],[0,1.486,-.098],
   [-.094,1.488,-.032],[-.088,1.458,.052],[-.04,1.405,.112]].map(([x,y,z])=>[x*k,y,z*k]),()=>r+c.up/2,{dome:true,cap:true,nv:44});
 
@@ -2253,56 +2490,56 @@ const G = {
   tank: c => {                                     // the body grown a little, minus neck and arms
     const b=blob([-.26,.9,-.2],[.26,1.6,.2],.0072), P=c.P;
     b.add([-.19,.8,-.14],[.19,1.56,.14],torsoD());
-    for(const s of ['L','R']) b.limb(P['arm'+s],armR,.034);
+    for(const s of ['L','R']) b.limb(P['arm'+s],armR,.04);
     b.grow(.0085+c.up);
     for(const m of [-1,1]) b.cut((x,y,z)=>.074-Math.hypot((x*m-.2)*.95,(y-1.375)*.62,0));
     b.cut((x,y,z)=>.083-Math.hypot(x*1.02,(y-1.5)*(z>0?.5:.75)));
     for(const s of ['L','R']){ const a=limbD([P['arm'+s][0],P['arm'+s][1],P['arm'+s][2]],()=>.052,.12); b.cut((x,y,z)=>-a.d(x,y,z)); }
     return [b.cut((x,y)=>Math.max(.955-y,y-1.5)).mesh(c.m)];
   },
-  crop: c => [
-    panel(c.m,{top:neck(1.462,.05), hem:1.135, ease:.014+c.up, loose:.5}),
-    ...sleeves(c,.24,.014,.024)
-  ],
-  tee: c => [
-    panel(c.m,{top:neck(1.466,.045), hem:.9, ease:.022+c.up, loose:.75, fold:.004}),
-    panel(c.d,{top:neck(1.472,.045), hem:neck(1.456,.05), ease:.0235+c.up, nv:5}),
-    ...sleeves(c,.36,.02,.034)
-  ],
-  long: c => [
-    panel(c.m,{top:neck(1.47,.035), hem:.91, ease:.024+c.up, loose:.75, fold:.004}),
-    panel(c.d,{top:neck(1.478,.035), hem:neck(1.456,.04), ease:.0265+c.up, nv:6}),
-    panel(c.d,{top:.925, hem:.875, ease:.021+c.up, loose:.75, nv:6}),
-    ...sleeves(c,.95,.02,.02), ...cuffs(c,.9,.985,.014)
-  ],
-  shirt: c => [
-    panel(c.m,{top:neck(1.468,.05), hem:a=>.875-.045*Math.cos(a*2), ease:.024+c.up, loose:.85, fold:.005}),
-    panel(c.d,{top:1.425, hem:.845, ease:.029+c.up, loose:.85, from:-.075, to:.075}),        // placket
-    collar(c,1.02,.014),
-    ...[1.37,1.27,1.17,1.07,.97].map(y=>{
-      const [,rz,cz]=hang(y,.85), z=cz+rz;
-      return ball(cloth('#f3eee6'),[0,y,z+.03+c.up],[.0065,.0065,.004]);
-    }),
-    ...sleeves(c,.95,.022,.024), ...cuffs(c,.89,.985,.019)
-  ],
-  hoodie: c => [
-    panel(c.m,{top:neck(1.466,.035), hem:.89, ease:.034+c.up, loose:.95, fold:.006}),
-    panel(c.d,{top:.905, hem:.85, ease:.026+c.up, loose:.95, nv:6}),
-    panel(c.d,{top:1.085, hem:.93, ease:.043+c.up, loose:.95, from:-.72, to:.72, nv:10}),    // pocket
-    tube(c.m,[[.03,1.425,.115],[.095,1.462,.06],[.105,1.485,-.035],[0,1.475,-.115],          // hood, down
-              [-.105,1.485,-.035],[-.095,1.462,.06],[-.03,1.425,.115]],
-      t=>.02+.04*Math.sin(Math.PI*t)+c.up/2,{dome:true,cap:true,nv:48}),
-    ...[-1,1].map(s=>tube(cloth('#efe9df'),[[s*.032,1.415,.135],[s*.038,1.35,.143],[s*.036,1.265,.158]],
-      ()=>.004,{cap:true,nv:10,nu:8})),
-    ...sleeves(c,.95,.03,.032), ...cuffs(c,.89,.985,.018)
-  ],
-  dress: c => [
-    panel(c.m,{top:neck(1.462,.085), hem:.56, ease:.015+c.up, loose:.12, flare:.3, fold:.016, folds:10, nv:64}),
-    ...sleeves(c,.2,.015,.022)
-  ],
+  crop: c => {
+    const g=upper(c,{hem:1.13, ease:.013, loose:.1, t1:.24, wrist:.018});
+    return [g.solid, g.rib(.005)];
+  },
+  tee: c => {
+    const g=upper(c,{hem:.9, ease:.018, loose:UNTUCKED.tee, fold:.003, t1:.34, wrist:.026});
+    return [g.solid, g.rib(.0065)];
+  },
+  long: c => {
+    const g=upper(c,{hem:.9, ease:.02, loose:UNTUCKED.long, fold:.003, sleeve:.016});
+    return [g.solid, g.rib(.007), panel(c.d,{top:.925, hem:.875, ease:.018+c.up, loose:UNTUCKED.long, nv:6}),
+      ...cuffs(c,.9,.985,.012)];
+  },
+  shirt: c => {
+    const L=UNTUCKED.shirt, g=upper(c,{hem:.885, ease:.024, loose:L, fold:.004, sleeve:.018, wrist:.02});
+    return [g.solid,
+      panel(c.d,{top:1.41, hem:.885, ease:.0265+c.up, loose:L, from:-.08, to:.08}),           // placket
+      collar(c,.94,.014),
+      ...[1.36,1.27,1.18,1.09,1.0,.91].map(y=>{
+        const [,rz,cz]=hang(y,L);
+        return ball(cloth('#f3eee6'),[0,y,cz+rz+bump(0,y,L)+.028+c.up],[.0065,.0065,.004]);
+      }), ...cuffs(c,.89,.985,.016)];
+  },
+  hoodie: c => {
+    const L=UNTUCKED.hoodie, g=upper(c,{hem:.885, ease:.03, loose:L, fold:.005, sleeve:.025, wrist:.027});
+    return [g.solid,
+      panel(c.d,{top:.905, hem:.85, ease:.022+c.up, loose:L, nv:6}),
+      panel(c.d,{top:1.075, hem:.93, ease:.037+c.up, loose:L, from:-.68, to:.68, nv:10}),    // pocket
+      tube(c.m,[[.028,1.415,.106],[.084,1.452,.06],[.098,1.478,-.03],[0,1.47,-.108],         // hood, down
+                [-.098,1.478,-.03],[-.084,1.452,.06],[-.028,1.415,.106]],
+        t=>.019+.037*Math.sin(Math.PI*t)+c.up/2,{dome:true,cap:true,nv:48}),
+      ...[-1,1].map(s=>tube(cloth('#efe9df'),[[s*.03,1.405,.124],[s*.034,1.35,.136],[s*.036,1.262,.157]],
+        ()=>.004,{cap:true,nv:10,nu:8})),
+      ...cuffs(c,.89,.985,.015)];
+  },
+  dress: c => {
+    const g=upper(c,{hem:1.07, ease:.012, t1:.17, wrist:.016, neck:[.092,.72,1.5]});
+    return [g.solid, g.rib(.0045),
+      panel(c.m,{top:1.085, hem:.56, ease:.0125+c.up, flare:.34, fold:.016, folds:10, nv:64})];
+  },
 
   shorts:   c => legs(c,'shorts', t=>ramp(t,[[0,.104],[.36,.106]])),
-  base:     c => [trousers(c,.2,t=>legR(t)+.008)],                    // under everything, not in SHAPES
+  base:     c => [trousers(c,.27,t=>legR(t)+.008)],                    // under everything, not in SHAPES
   skinny:   c => legs(c,'skinny', t=>legR(t)+.009),
   straight: c => legs(c,'straight', t=>ramp(t,[[0,.104],[.45,.08],[1,.072]])),
   wide:     c => legs(c,'wide', t=>ramp(t,[[0,.104],[.35,.101],[1,.118]])),
@@ -2315,20 +2552,22 @@ const G = {
     waistband(c)
   ],
 
-  jacket: c => [
-    panel(c.m,{top:1.468, hem:.93, ease:.055+c.up, loose:1, open:y=>.3+Math.max(0,y-1.3)*1.6, fold:.004}),
-    panel(c.d,{top:.95, hem:.895, ease:.052+c.up, loose:1, open:.3, nv:6}),
-    collar(c,1.14,.018),
-    ...sleeves(c,.95,.04,.036), ...cuffs(c,.89,.985,.028)
-  ],
-  coat: c => [
-    panel(c.m,{top:1.468, hem:.5, ease:.064+c.up, loose:1, flare:.13,
-      open:y=>.26+Math.max(0,y-1.25)*1.7, fold:.008, folds:7, nv:64}),
-    collar(c,1.17,.02),
-    ...[-1,1].map(s=>panel(c.d,{top:1.43, hem:a=>1.12+(Math.abs(a)-.36)*.5, ease:.071+c.up, loose:1,                 // lapels
-      from:s*.36, to:s*.78, nv:16})),
-    ...sleeves(c,.97,.046,.046)
-  ],
+  jacket: c => {
+    const open=y=>.034+Math.max(0,y-1.28)*.42;
+    const g=upper(c,{hem:.92, ease:.042, loose:.65, fold:.003, sleeve:.034, wrist:.034, open});
+    return [g.solid, panel(c.d,{top:.94, hem:.89, ease:.038+c.up, loose:.65, open:.2, nv:6}),
+      collar(c,1.05,.018), ...cuffs(c,.89,.985,.026)];
+  },
+  coat: c => {
+    const open=y=>.03+Math.max(0,y-1.2)*.36;
+    const g=upper(c,{hem:1.07, ease:.045, loose:.3, sleeve:.037, wrist:.04, t1:.97, open});
+    return [g.solid,
+      panel(c.m,{top:1.09, hem:.48, ease:.046+c.up, loose:.3, flare:.2, open:.2, fold:.009, folds:7, nv:64}),
+      panel(c.d,{top:1.105, hem:1.07, ease:.052+c.up, loose:.3, open:.19, nv:6}),            // belt
+      collar(c,1.1,.02),
+      ...[-1,1].map(s=>panel(c.d,{top:1.4, hem:a=>1.15+(Math.abs(a)-.3)*.5, ease:.051+c.up, loose:.3,          // lapels
+        from:s*.34, to:s*.78, nv:16}))];
+  },
 
   shoes: c => ['L','R'].flatMap(s=>[shoe(c,s,.009), onFoot(c.P,s,[sole('#f4f1ec')])]),
   boots: c => ['L','R'].flatMap(s=>[shoe(c,s,.012,.66), onFoot(c.P,s,[sole('#19191b')])]),
@@ -2447,9 +2686,9 @@ async function load3D(){
   key.position.set(-1.3,3.3,3.3);
   key.target.position.set(0,.85,0);
   key.castShadow=true;
-  key.shadow.mapSize.set(2048,2048);
+  key.shadow.mapSize.set(1024,1024);
   Object.assign(key.shadow.camera,{left:-1.1,right:1.1,top:1.2,bottom:-1.2,near:.5,far:8});
-  key.shadow.normalBias=.012; key.shadow.radius=5;
+  key.shadow.normalBias=.012; key.shadow.radius=3;
   scene.add(key,key.target);
   const rim=new T.DirectionalLight('#e6ecff',1.1); rim.position.set(2,2.4,-2.4); scene.add(rim);
 
@@ -2471,12 +2710,34 @@ async function load3D(){
   cv.setAttribute('role','img');
   cv.setAttribute('aria-label','The outfit on a figure. Drag, or use the left and right arrow keys, to turn it.');
   v3={renderer, scene, root, camera:new T.PerspectiveCamera(26,1,.1,30), bodies:{}, made:new Map(),
-      sig:'', size:'', yaw:-.3, pitch:.05, vel:0, eye:{y:.87,d:4.25}};
+      sig:'', size:'', yaw:-.3, toYaw:-.3, pitch:.05, toPitch:.05, vel:0, eye:{y:.87,d:4.25}};
   wireSpin(cv);
 }
 
 /* Building a garment takes a moment, so each shape is built once per pose and
    kept; changing its colour only repaints it. Spinning just redraws.     */
+/* Everything is modelled on a compact figure, then drawn out to athletic
+   proportions in one go: longer legs, smaller head. Doing it to the finished
+   vertices keeps body, hair and clothes in step.                        */
+function lengthen(group){
+  const done=new Set(), v=new T.Vector3(), inv=new T.Matrix4();
+  group.updateMatrixWorld(true);
+  group.traverse(o=>{
+    const p=o.isMesh && o.geometry.attributes.position;
+    if(!p || done.has(p)) return;
+    done.add(p); inv.copy(o.matrixWorld).invert();
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
+      const k=1-.11*Math.max(0,Math.min(1,(v.y-1.44)/.1));
+      v.x*=k; v.z*=k; if(v.y>1.49) v.y=1.49+(v.y-1.49)*.89;
+      v.y+=.115*Math.max(0,Math.min(1,(v.y-.13)/.72));
+      v.applyMatrix4(inv); p.setXYZ(i,v.x,v.y,v.z);
+    }
+    o.geometry.boundingSphere=null;
+  });
+  return group;
+}
+
 function garment(shape, color, n, under){
   const key=[shape,state.pose,n,under].join(), kept=v3.made;
   let g=kept.get(key);
@@ -2486,7 +2747,7 @@ function garment(shape, color, n, under){
       v3.root.remove(o); kept.delete(k);
     }
     const m=cloth(color), d=cloth(color,.88);
-    g=new T.Group().add(...G[shape]({P:POSE3[state.pose], up:n<0 ? -.003 : n*.012, under, m, d}));
+    g=lengthen(new T.Group().add(...G[shape]({P:POSE3[state.pose], up:n<0 ? -.003 : n*.012, under, m, d})));
     g.userData={m,d};
     kept.set(key,g); v3.root.add(g);
   }
@@ -2503,7 +2764,7 @@ function dress3D(){
   Object.values(v3.bodies).forEach(b=>b.visible=false);
   v3.made.forEach(g=>g.visible=false);
   if(!v3.bodies[state.pose]){
-    v3.bodies[state.pose]=new T.Group().add(...buildBody(POSE3[state.pose]));
+    v3.bodies[state.pose]=lengthen(new T.Group().add(...buildBody(POSE3[state.pose])));
     v3.root.add(v3.bodies[state.pose]);
   }
   v3.bodies[state.pose].visible=true;
@@ -2512,19 +2773,19 @@ function dress3D(){
   cover.legs.value = worn.reduce((m,i)=>Math.max(m,PANTS[i.shape]||-1),-1)-.03;
   cover.feet.value = wears('boots') ? .7 : wears('shoes') ? .985 : 2;
   // a plain base layer wherever nothing else is worn
-  if(!wears('dress') && !has('top'))    garment('tank','#f1eeec',-1,false);
-  if(!wears('dress') && !has('bottom')) garment('base','#f1eeec',-1,false);
+  if(!wears('dress') && !has('top'))    garment('tank','#f1eeec',-1,0);
+  if(!wears('dress') && !has('bottom')) garment('base','#f1eeec',-1,0);
 
-  const layer={}, under=wears('tee','long','shirt','hoodie');
+  const layer={}, under=Math.max(0,...worn.map(i=>UNTUCKED[i.shape]||0));
   for(const it of worn){
     const n=layer[it.cat]=(layer[it.cat] ?? -1)+1;    // a second top goes over the first
-    garment(it.shape, it.color, n, under && it.cat==='bottom');
+    garment(it.shape, it.color, n, it.cat==='bottom' ? under : 0);
   }
 }
 
 /* Aim so she fills the space left between top and bottom px of controls. */
 function frame3D(w,h,top,bottom){
-  const c=v3.camera, span=Math.max(1.86*h/(h-top-bottom), 1.02*h/w);
+  const c=v3.camera, span=Math.max(1.95*h/(h-top-bottom), 1.02*h/w);
   c.aspect=w/h; c.updateProjectionMatrix();
   v3.eye={y:-.03+span*(.5-bottom/h), d:span/2/Math.tan(13*Math.PI/180)};
 }
@@ -2557,37 +2818,66 @@ function render3D(){
   draw3D();
 }
 
+/* Turning her. Moves only set a target; one loop per frame eases towards it, so
+   it's equally smooth with a 60Hz trackpad or a 1000Hz mouse. Sideways turns,
+   and only a clearly vertical drag tilts. Double-click faces her forward.   */
 function wireSpin(cv){
-  let last=null, raf=0;
-  const coast=()=>{
-    v3.vel*=.94; v3.yaw+=v3.vel; draw3D();
-    raf = Math.abs(v3.vel)>.0015 ? requestAnimationFrame(coast) : 0;
+  const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let grab=null, trail=[], raf=0, then=0;
+  const frame=now=>{
+    const dt=Math.min(50,now-then)/1000 || .016; then=now;
+    if(!grab && v3.vel){
+      v3.toYaw+=v3.vel*dt; v3.vel*=Math.exp(-dt*3.2);
+      if(Math.abs(v3.vel)<.04) v3.vel=0;
+    }
+    const k=calm() ? 1 : 1-Math.exp(-dt*(grab?32:14));
+    v3.yaw+=(v3.toYaw-v3.yaw)*k; v3.pitch+=(v3.toPitch-v3.pitch)*k;
+    const rest=!v3.vel && Math.abs(v3.toYaw-v3.yaw)+Math.abs(v3.toPitch-v3.pitch)<.0006;
+    if(rest){ v3.yaw=v3.toYaw; v3.pitch=v3.toPitch; }
+    if(is3D()) draw3D();
+    raf = rest ? 0 : requestAnimationFrame(frame);
   };
+  v3.wake=()=>{ if(!raf){ then=performance.now(); raf=requestAnimationFrame(frame); } };
+  v3.turn=d=>{ v3.vel=0; v3.toYaw+=d; v3.wake(); };
+
   cv.addEventListener('pointerdown',e=>{
-    cancelAnimationFrame(raf); raf=0; v3.vel=0;
-    last={x:e.clientX,y:e.clientY,t:e.timeStamp};
+    if(grab || e.button) return;
+    e.preventDefault(); cv.focus({preventScroll:true});
+    v3.vel=0; v3.toYaw=v3.yaw; v3.toPitch=v3.pitch;                         // catch her mid-spin
+    grab={id:e.pointerId, x:e.clientX, y:e.clientY, yaw:v3.yaw, pitch:v3.pitch, axis:null};
+    trail=[[e.timeStamp,e.clientX]];
     try{ cv.setPointerCapture(e.pointerId); }catch(_){}
   });
   cv.addEventListener('pointermove',e=>{
-    if(!last) return;
-    const k=Math.PI*1.5/Math.min(520,cv.clientWidth);     // 3/4 of a turn across her
-    v3.vel=(e.clientX-last.x)*k;
-    v3.yaw+=v3.vel;
-    v3.pitch=Math.max(-.06,Math.min(.6,v3.pitch+(e.clientY-last.y)*k*.4));
-    last={x:e.clientX,y:e.clientY,t:e.timeStamp};
-    draw3D();
+    if(!grab || e.pointerId!==grab.id) return;
+    const dx=e.clientX-grab.x, dy=e.clientY-grab.y;
+    if(!grab.axis){
+      if(Math.hypot(dx,dy)<4) return;
+      grab.axis=Math.abs(dy)>Math.abs(dx)*1.8 ? 'tilt' : 'turn';
+      $('#spinHint').classList.add('off');
+    }
+    if(grab.axis==='turn') v3.toYaw=grab.yaw+dx*.0105;                      // 300px is half a turn
+    else v3.toPitch=Math.max(-.05,Math.min(.55,grab.pitch+dy*.004));
+    trail.push([e.timeStamp,e.clientX]);
+    while(trail.length>2 && e.timeStamp-trail[0][0]>90) trail.shift();
+    v3.wake();
   });
   const up=e=>{
-    if(!last) return;
-    const still=e.type!=='pointerup' || e.timeStamp-last.t>60 ||
-                matchMedia('(prefers-reduced-motion: reduce)').matches;
-    last=null;
-    if(still) return;
-    v3.vel=Math.max(-.2,Math.min(.2,v3.vel));
-    raf=requestAnimationFrame(coast);
+    if(!grab || e.pointerId!==grab.id) return;
+    const turned=grab.axis==='turn'; grab=null;
+    const [t0,x0]=trail[0], [t1,x1]=trail[trail.length-1];
+    if(turned && e.type==='pointerup' && !calm() && e.timeStamp-t1<60 && t1>t0)
+      v3.vel=Math.max(-9,Math.min(9,(x1-x0)/(t1-t0)*1000*.0105*.7));        // a flick, judged over the last moment
+    v3.wake();
   };
-  cv.addEventListener('pointerup',up);
-  cv.addEventListener('pointercancel',up);
+  for(const ev of ['pointerup','pointercancel','lostpointercapture']) cv.addEventListener(ev,up);
+  cv.addEventListener('dblclick',()=>{
+    v3.vel=0; v3.toPitch=.05; v3.toYaw=Math.round(v3.yaw/(Math.PI*2))*Math.PI*2; v3.wake();
+  });
+  cv.addEventListener('wheel',e=>{                                          // two fingers sideways on a trackpad
+    if(Math.abs(e.deltaX)<=Math.abs(e.deltaY)) return;
+    e.preventDefault(); v3.turn(-e.deltaX*.006);
+  },{passive:false});
 }
 
 async function setView(view){
@@ -2625,8 +2915,7 @@ window.addEventListener('keydown', e=>{
   if(editing && e.key==='Enter' && e.target.tagName!=='BUTTON') return closeSheet();
   if(is3D() && /^Arrow(Left|Right)$/.test(e.key)){
     e.preventDefault();
-    v3.yaw += e.key==='ArrowLeft' ? -.15 : .15;
-    return draw3D();
+    return v3.turn(e.key==='ArrowLeft' ? -.35 : .35);
   }
   if(editing && !is3D() && /^Arrow/.test(e.key)){
     e.preventDefault();
@@ -2643,8 +2932,9 @@ window.addEventListener('keydown', e=>{
 const drop = $('#drop');
 drop.onclick = () => $('#file').click();
 $('#file').onchange = e => { addFiles(e.target.files); e.target.value=''; };
+window.addEventListener('dragstart', e=>e.preventDefault());      // our own pictures aren't files to drop
 window.addEventListener('dragover', e=>{
-  if(!$('#app').classList.contains('on') || ![...e.dataTransfer.types].includes('Files')) return;
+  if(!$('#app').classList.contains('on') || !/Files|uri-list/.test([...e.dataTransfer.types].join())) return;
   e.preventDefault();
   if(!editing && !$('#add').classList.contains('on')) openAdd();
   drop.classList.add('over');
@@ -2653,7 +2943,12 @@ window.addEventListener('dragleave', e=>{ if(!e.relatedTarget) drop.classList.re
 window.addEventListener('drop', e=>{
   e.preventDefault();
   drop.classList.remove('over');
-  if($('#app').classList.contains('on')) addFiles(e.dataTransfer.files);
+  if(!$('#app').classList.contains('on')) return;
+  if(e.dataTransfer.files.length) return addFiles(e.dataTransfer.files);
+  // a photo dragged straight out of a shop's tab arrives as an address
+  const html = e.dataTransfer.getData('text/html'), src = (html.match(/<img[^>]+src=["']([^"']+)/i)||[])[1];
+  const link = (src || e.dataTransfer.getData('text/uri-list')).replace(/&amp;/g,'&').split('\n')[0];
+  if(/^https?:/.test(link)) src ? (toast('Getting the photo…',9000), useCandidate(link)) : grabLink(link);
 });
 
 /* ---------- FIT ---------- */
@@ -2668,6 +2963,8 @@ window.addEventListener('resize', fit);
 
 /* ---------- PASSCODE ---------- */
 const gate = $('#gate'), code = $('#code');
+try{ state.theme = localStorage.getItem('sc-theme') || state.theme; }catch(_){}
+applyTheme();
 
 async function enter(){
   gate.classList.add('hide');
