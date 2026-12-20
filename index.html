@@ -2286,6 +2286,9 @@ async function load3D(){
       const g=x.createRadialGradient(0,0,330,0,0,384);
       g.addColorStop(0,'#000'); g.addColorStop(1,'rgba(0,0,0,0)');
       x.fillStyle=g; x.fillRect(-384,-384,768,768);
+      // opened as a file:// page, browsers call the photo cross-origin and
+      // refuse it as a texture; plain head then, not a half-built one
+      try{ x.getImageData(0,0,1,1); }catch(_){ console.info('face photo needs http://, not file://'); return resolve(null); }
       const tx=new T.CanvasTexture(c); tx.colorSpace=T.SRGBColorSpace; resolve(tx);
     };
     im.onerror=()=>resolve(null);                             // not deployed: plain head
