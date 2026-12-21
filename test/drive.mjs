@@ -114,7 +114,12 @@ await page.evaluate(()=>{
   findOutfit = async () => [
     {src, cat:own.cat, shape:own.shape, color:own.color, title:'Twin'},
     {src, cat:'shoes', shape:'boots', color:'#aa2211', title:'Red boots'},
-    {src, cat:'accessory', shape:null, color:'#222222', title:'Charcoal tights'}];
+    {src, cat:'accessory', shape:null, color:'#222222', title:'Charcoal tights'},
+    (()=>{ // a "dress" that is a grey top over navy trousers: the split button should find the join
+      const w=60,h=200,d=new Uint8ClampedArray(w*h*4);
+      for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=(y*w+x)*4, up=y<80; d[i]=up?170:30; d[i+1]=up?165:40; d[i+2]=up?170:90; d[i+3]=255; }
+      return {src, rgba:d, w, h, cat:'top', shape:'dress', color:'#444444', title:'Charcoal dress'};
+    })()];
 });
 const had = await page.evaluate(()=>[state.items.length, state.looks.length]);
 await page.click('#addBtn');
@@ -122,6 +127,10 @@ await page.setInputFiles('#fileFit', D+'/garments/coat.png');
 await page.waitForSelector('#fit.on:not(.busy) .piece',{timeout:8000});
 await page.locator('.piece').nth(0).locator('.twin input').check();
 await page.locator('.piece').nth(2).locator('.wear').click();
+await page.locator('.piece').nth(3).locator('.split').click();
+const two = await page.evaluate(()=>fitNow.pieces.slice(3).map(p=>p.cat+':'+Math.round(p.h)));
+if(two.length!==2 || two[0].split(':')[0]!=='top' || Math.abs(two[0].split(':')[1]-80)>8) errs.push('split dress: '+two);
+await page.locator('.piece').nth(3).locator('.wear').click(); await page.locator('.piece').nth(4).locator('.wear').click();
 await page.locator('.piece').nth(1).locator('input').first().fill('My red boots');
 await page.fill('#fitName','From a photo');
 await page.screenshot({path:D+'/shots/06d-outfit-photo.png'});
@@ -130,6 +139,10 @@ await page.waitForSelector('#fit:not(.on)',{state:'attached'}); await page.waitF
 const got = await page.evaluate(()=>{ findOutfit = window.realFind; const l=state.looks.at(-1);
   return [state.items.length, state.looks.length, l.name, l.items.length, state.items.at(-1).title, state.items.filter(i=>i.worn).length]; });
 if(JSON.stringify(got)!==JSON.stringify([had[0]+1,had[1]+1,'From a photo',2,'My red boots',2])) errs.push('outfit photo: '+had+' -> '+got);
+const kept = await page.evaluate(()=>{ const l=state.looks.at(-1); return [!!l.photo, state.items.at(-1).seen?.[0]===l.id, !!document.querySelector('#looks .snap')]; });
+if(kept.join()!=='true,true,true') errs.push('photo kept with outfit: '+kept);
+await page.click('#looks .snap'); await page.waitForSelector('#snap.on');
+await page.keyboard.press('Escape'); await page.waitForSelector('#snap:not(.on)',{state:'attached'});
 // leave things as the rest of the run expects them
 await page.evaluate(()=>{ state.looks.pop(); state.items.pop(); renderLooks(); renderAll(); save(); });
 

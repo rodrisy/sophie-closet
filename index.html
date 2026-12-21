@@ -250,6 +250,15 @@
   .piece{display:grid;grid-template-columns:92px 1fr;gap:12px;margin-bottom:16px}
   .piece .wear{position:relative;padding:8px;aspect-ratio:auto;height:112px}
   .piece .field{height:40px;margin-bottom:6px} .piece .tick{display:flex;left:5px;top:5px}
+  .split{background:none;border:0;padding:2px 0;color:var(--accent);font:inherit;font-size:13px;text-align:left;cursor:pointer;text-decoration:underline}
+  #snap .box{display:flex;flex-direction:column;max-width:min(92vw,520px);overflow:hidden}
+  #snapImg{display:block;max-width:100%;max-height:calc(100dvh - 130px);object-fit:contain;background:var(--soft)}
+  .snapCap{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 18px}
+  .snap{position:absolute;left:8px;bottom:8px;width:34px;height:34px;border-radius:50%;border:0;background:var(--bg);
+    box-shadow:0 1px 4px rgba(24,23,26,.22);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+  .snap svg{width:17px;height:17px}
+  .thumb .snap{bottom:auto;top:38px;width:28px;height:28px}
+  .thumb .snap svg{width:15px;height:15px}
   .piece.off{opacity:.45} .piece.off .tick{display:none}
   .twin{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
   .twin input{accent-color:var(--ink);width:16px;height:16px;margin:0;flex:none}
@@ -444,6 +453,14 @@
         <div class="foot"><button class="btn go" id="fitSave">Save outfit</button></div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- how she looked in it -->
+<div class="veil" id="snap">
+  <div class="box" role="dialog" aria-modal="true" aria-label="Photo of the outfit" tabindex="-1">
+    <img id="snapImg" alt="">
+    <div class="snapCap"><b id="snapName"></b><button class="icon" id="snapClose" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
   </div>
 </div>
 
@@ -970,7 +987,8 @@ async function refit(it){
    has to meet jacket before it meets jeans.                      */
 const SHAPES = {
   boots:    {cat:'shoes',     label:'Boots',         re:/\b(boots?|booties)\b/},
-  shoes:    {cat:'shoes',     label:'Shoes',         re:/\b(shoes?|sneakers?|trainers?|heels|pumps|sandals?|loafers?|flats|mules)\b/},
+  flats:    {cat:'shoes',     label:'Ballet flats',  re:/\b(ballet|ballerinas?|flats?|slip-?ons?)\b/},
+  shoes:    {cat:'shoes',     label:'Shoes',         re:/\b(shoes?|sneakers?|trainers?|heels|pumps|sandals?|loafers?|mules)\b/},
   beanie:   {cat:'hat',       label:'Beanie',        re:/\b(beanie|beret|hats?|cap(?! sleeve))\b/},
   bag:      {cat:'accessory', label:'Bag',           re:/\b(bag|handbag|tote|purse|backpack|clutch)\b/},
   dress:    {cat:'top',       label:'Dress',         re:/\b(dress(?! (shirt|pants|trousers))|gown|jumpsuit)\b/},
@@ -1268,9 +1286,23 @@ function renderCloset(){
       renderAll(); save();
     };
     d.querySelector('.edit').onclick = () => openSheet(it,'wide');
+    const lk = seenIn(it);
+    if(lk){
+      const b=document.createElement('button'); b.className='icon snap'; b.title='See how she wore it';
+      b.setAttribute('aria-label','Photo of '+name+' being worn'); b.innerHTML=icon('photo'); b.onclick=()=>showSnap(lk);
+      d.querySelector('.wear').after(b);
+    }
     c.append(d);
   });
 }
+
+function showSnap(lk){
+  $('#snapImg').src=lk.photo; $('#snapName').textContent=lk.name;
+  openVeil('#snap');
+}
+$('#snapClose').onclick=()=>$('#snap').classList.remove('on');
+$('#snap').addEventListener('pointerdown',e=>{ if(e.target.id==='snap') $('#snap').classList.remove('on'); });
+const seenIn = it => (it.seen||[]).map(id=>state.looks.find(l=>l.id===id&&l.photo)).filter(Boolean)[0];
 
 function showTab(name){
   $$('.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===name));
@@ -1715,13 +1747,23 @@ async function findOutfit(photo, say=()=>{}){
     return {cat:'bottom',shape:short?'shorts':['skinny','wide'].includes(s)?s:'straight',word:short?'shorts':'trousers'};
   });
   add(m.shoes,.002,p=>{ const tall=p.tallest>.12*h&&h>w*1.6; return {cat:'shoes',shape:tall?'boots':'shoes',word:tall?'boots':'shoes'}; });
+  // a bag only counts if it is on her: a dark heap on the bed behind her is not
+  const onHer=mask=>{
+    let x0=w,y0=h,x1=-1,y1=-1;
+    for(let i=0;i<N;i++) if(mask[i]>.5){ const x=i%w, y=i/w|0; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+    if(x1<0) return false;
+    const pad=Math.round(.03*Math.max(w,h)), body=mix([2,4,5,6,7,11,12,13,14,15]); let n=0;
+    for(let y=Math.max(0,y0-pad);y<=Math.min(h-1,y1+pad);y++) for(let x=Math.max(0,x0-pad);x<=Math.min(w-1,x1+pad);x++) if(body[y*w+x]>.5) n++;
+    return n > .05*(x1-x0+1)*(y1-y0+1);
+  };
+  if(m.bag && !onHer(m.bag)) m.bag=null;
   add(m.bag,.004,()=>({cat:'accessory',shape:'bag',word:'bag'}));
   add(m.hat,.004,()=>({cat:'hat',shape:'beanie',word:'hat'}));
   add(m.scarf,.015,()=>({cat:'accessory',shape:null,word:'scarf'}));
 
   return out.length ? out.map(({src,rgba,w,h,cat,shape,word})=>{
     const color=dominantColor(rgba,w,h);
-    return {src,cat,shape,color,title:colorName(color)+' '+word};
+    return {src,rgba,w,h,cat,shape,color,title:colorName(color)+' '+word};
   }) : null;
 }
 
@@ -1818,6 +1860,45 @@ function cutPiece(px,mask,w,h,least,pair){
   return {rgba,w:cw,h:ch,area,tallest:Math.max(...Object.values(rise).map(r=>r[1]-r[0])),src:o.toDataURL('image/webp',.9)};
 }
 
+/* Where a one-piece cut-out is really two: the row, between a quarter and
+   three quarters of the way down, where the colour above and below differs most. */
+function waistRow(p){
+  const {rgba,w,h}=p, band=Math.max(3,Math.round(h*.04));
+  const mean=(y0,y1)=>{ const a=[0,0,0]; let n=0;
+    for(let y=Math.max(0,y0);y<Math.min(h,y1);y++) for(let x=0;x<w;x++){
+      const i=(y*w+x)*4; if(rgba[i+3]>200){ a[0]+=rgba[i]; a[1]+=rgba[i+1]; a[2]+=rgba[i+2]; n++; } }
+    return n>20 ? a.map(v=>v/n) : null; };
+  let best=Math.round(h*.45), top=0;
+  for(let y=Math.round(h*.25);y<h*.75;y+=2){
+    const u=mean(y-band*2,y), l=mean(y,y+band*2);
+    if(!u||!l) continue;
+    const d=Math.hypot(u[0]-l[0],u[1]-l[1],u[2]-l[2]);
+    if(d>top){ top=d; best=y; }
+  }
+  return best;
+}
+function slicePiece(p,y0,y1){
+  const {rgba,w,h}=p; let x0=w,x1=-1,t=h,b=-1;
+  for(let y=y0;y<y1;y++) for(let x=0;x<w;x++) if(rgba[(y*w+x)*4+3]>40){ x0=Math.min(x0,x); x1=Math.max(x1,x); t=Math.min(t,y); b=Math.max(b,y); }
+  if(x1<0) return null;
+  const cw=x1-x0+1, ch=b-t+1, out=new Uint8ClampedArray(cw*ch*4);
+  for(let y=0;y<ch;y++) out.set(rgba.subarray(((y+t)*w+x0)*4,((y+t)*w+x0+cw)*4),y*cw*4);
+  const c=document.createElement('canvas'); c.width=cw; c.height=ch;
+  c.getContext('2d').putImageData(new ImageData(out,cw,ch),0,0);
+  const k=Math.min(1,800/Math.max(cw,ch)), o=document.createElement('canvas'); o.width=Math.round(cw*k); o.height=Math.round(ch*k);
+  o.getContext('2d').drawImage(c,0,0,o.width,o.height);
+  return {rgba:out,w:cw,h:ch,src:o.toDataURL('image/webp',.9)};
+}
+function splitPiece(p){
+  const y=waistRow(p), up=slicePiece(p,0,y), low=slicePiece(p,y,p.h);
+  if(!up||!low) return null;
+  const cu=dominantColor(up.rgba,up.w,up.h), cl=dominantColor(low.rgba,low.w,low.h), sil=classifySilhouette(low.rgba,low.w,low.h);
+  return [
+    {...up,cat:'top',shape:'tee',color:cu,title:colorName(cu)+' top',use:true},
+    {...low,cat:'bottom',shape:['skinny','wide'].includes(sil)?sil:'straight',color:cl,title:colorName(cl)+' trousers',use:true}
+  ];
+}
+
 /* ---------- THE OUTFIT DIALOG ---------- */
 const fits = [];            // photos waiting their turn
 let fitNow = null;          // {photo, pieces, done}
@@ -1886,6 +1967,7 @@ function renderPieces(){
     d.innerHTML=`<button class="wear" aria-pressed="${p.use}"><img alt=""><span class="tick">${icon('check')}</span></button>
       <div><input class="field" aria-label="Name" maxlength="60" spellcheck="false" autocomplete="off">
       <select class="field" aria-label="Type"></select>
+      ${p.rgba&&(p.shape==='dress'||p.shape==='mini'||p.shape==='midi')?'<button class="link split" type="button">It’s two pieces: split into top and bottoms</button>':''}
       ${p.twin?`<label class="twin"><input type="checkbox"${p.same?' checked':''}><span></span></label>`:''}</div>`;
     d.querySelector('img').src=p.src;
     const w=d.querySelector('.wear'), name=d.querySelector('.field'), sel=d.querySelector('select');
@@ -1897,6 +1979,8 @@ function renderPieces(){
     if(!p.shape) sel.prepend(new Option('Accessory, collage only',''));
     sel.value=p.shape||'';
     sel.onchange=()=>{ p.shape=SHAPES[sel.value]?sel.value:null; p.cat=SHAPES[sel.value]?.cat||sel.value||'accessory'; };
+    const sp=d.querySelector('.split');
+    if(sp) sp.onclick=()=>{ const two=splitPiece(p); if(two){ fitNow.pieces.splice(n,1,...two); renderPieces(); } };
     if(p.twin){
       d.querySelector('.twin span').textContent='It’s my '+nameOf(p.twin)+', already in the closet';
       d.querySelector('.twin input').onchange=e=>{ p.same=e.target.checked; renderPieces(); };
@@ -1922,14 +2006,19 @@ async function saveOutfit(){
     fresh.push(it); wear.push(it);
   }
   if(fitNow!==f) return;                                     // closed while saving
+  const lookId=newId();
   state.items.push(...fresh);
   state.items.forEach(i=>{ i.worn=wear.includes(i); });
+  wear.forEach(i=>{ (i.seen??=[]).push(lookId); });           // so each piece can show how she wore it
   // the photo itself is the outfit's picture
   const {photo}=f, w=Math.min(photo.width,photo.height*2/3), h=w*1.5, c=document.createElement('canvas');
   c.width=360; c.height=540;
   c.getContext('2d').drawImage(photo,(photo.width-w)/2,(photo.height-h)/2,w,h,0,0,360,540);
-  state.looks.push({id:newId(), name:$('#fitName').value.trim()||'Outfit '+(state.looks.length+1),
-    pose:state.pose, backdrop:state.backdrop, thumb:c.toDataURL('image/webp',.85),
+  const big=document.createElement('canvas'), bk=Math.min(1,1100/Math.max(photo.width,photo.height));
+  big.width=Math.round(photo.width*bk); big.height=Math.round(photo.height*bk);
+  big.getContext('2d').drawImage(photo,0,0,big.width,big.height);
+  state.looks.push({id:lookId, name:$('#fitName').value.trim()||'Outfit '+(state.looks.length+1),
+    pose:state.pose, backdrop:state.backdrop, thumb:c.toDataURL('image/webp',.85), photo:big.toDataURL('image/webp',.82),
     items:wear.map(({id,cat,dx,dy,scale,rot,shape,color})=>({id,cat,dx,dy,scale,rot,shape,color}))});
   closeOutfit();
   renderLooks(); renderAll(); save();
@@ -2158,7 +2247,7 @@ $('#url').addEventListener('keydown', e=>{ if(e.key==='Enter') grabFromBox(); })
 
 function guessCat(name){
   const n = name.toLowerCase();
-  if(/shoe|boot|heel|sneaker|trainer|sandal|loafer/.test(n)) return 'shoes';
+  if(/shoe|boot|heel|sneaker|trainer|sandal|loafer|ballet|ballerina|\bflats?\b/.test(n)) return 'shoes';
   if(/jean|trouser|pant|skirt|short|legging/.test(n))        return 'bottom';
   if(/coat|jacket|blazer|cardigan|trench|parka/.test(n))     return 'outerwear';
   if(/\b(hat|cap|beanie|beret)\b/.test(words(name)))                         return 'hat';
@@ -2356,6 +2445,11 @@ function renderLooks(){
     d.querySelector('.open').setAttribute('aria-label','Wear '+lk.name);
     d.querySelector('.x').setAttribute('aria-label','Delete '+lk.name);
     d.querySelector('.open').onclick=()=>applyLook(lk);
+    if(lk.photo){
+      const b=document.createElement('button'); b.className='icon snap'; b.title='See the photo';
+      b.setAttribute('aria-label','Photo of '+lk.name); b.innerHTML=icon('photo'); b.onclick=()=>showSnap(lk);
+      d.querySelector('.open').after(b);
+    }
     d.querySelector('.x').onclick=()=>{
       const idx=state.looks.indexOf(lk);
       state.looks.splice(idx,1);
@@ -2909,7 +3003,7 @@ function trousers(c,t1,r){
 const legs = (c,shape,r) => [trousers(c,PANTS[shape],r), ...(c.under ? [] : [waistband(c)])];
 
 /* A foot grown into a shoe, with a shaft if it's a boot. */
-function shoe(c,s,grow,shaft){
+function shoe(c,s,grow,shaft,low){
   const a=c.P['leg'+s][2];
   const b=blob([a[0]-.14,a[1]-.16,a[2]-.2],[a[0]+.14,a[1]+.36,a[2]+.22],.006);
   addFoot(b,c.P,s).grow(grow+c.up);
@@ -2917,6 +3011,13 @@ function shoe(c,s,grow,shaft){
   const n=new T.Vector3(0,1,0).applyEuler(new T.Euler(c.P.foot[s==='R'?0:1],0,0));
   b.cut((x,y,z)=>-.09-((x-a[0])*n.x+(y-a[1])*n.y+(z-a[2])*n.z));
   if(shaft) b.cut((x,y)=>y-a[1]-.15);
+  if(low){                                    // ballet flat: no collar, and the top of the foot shows
+    const f=new T.Vector3(0,0,1).applyEuler(new T.Euler(c.P.foot[s==='R'?0:1],0,0));
+    b.cut((x,y,z)=>{
+      const dx=x-a[0], dy=y-a[1], dz=z-a[2], up=dx*n.x+dy*n.y+dz*n.z, along=dx*f.x+dy*f.y+dz*f.z;
+      return Math.max(up+.034, Math.min(up+.058, .052-along, along+.012));
+    });
+  }
   return b.mesh(c.m);
 }
 
@@ -3042,6 +3143,7 @@ const G = {
   },
 
   shoes: c => ['L','R'].flatMap(s=>[shoe(c,s,.009), onFoot(c.P,s,[sole('#f4f1ec')])]),
+  flats: c => ['L','R'].map(s=>shoe(c,s,.007,0,true)),
   boots: c => ['L','R'].flatMap(s=>[shoe(c,s,.012,.66), onFoot(c.P,s,[sole('#19191b')])]),
   beanie: c => [
     ball(c.m,[0,1.7,-.008],[.107,.116,.121],Math.PI/2),
@@ -3379,6 +3481,7 @@ function swapOthersOff(it){
 window.addEventListener('keydown', e=>{
   if(e.key==='Escape'){
     if($('#pick').classList.contains('on')) return closePicker();
+    if($('#snap').classList.contains('on')) return $('#snap').classList.remove('on');
     if(fitNow) return closeOutfit();
     if(editing) return closeSheet();
     if($('#add').classList.contains('on')) return closeAdd();
