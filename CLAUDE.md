@@ -155,6 +155,19 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
   garment like before.
 - A piece close in shape and colour to one she owns offers "already in the
   closet", unticked: two black tops aren't the same top.
+- The outliner leaves loose cloth (linen trousers, a bag) hollow: when the namer sees trousers/skirt
+  in a box the outline mostly leaves empty, `fillBox` learns the cloth's colours from what was found
+  and fills the box. A "skirt" with no leg skin showing is turned into trousers. A shirt under a
+  sweater is found from a different-coloured hem band and saved as a flat shirt in the sweater's
+  shape. A coat the namer missed (fur) is split from the top by `splitLayers` run on the top area.
+- Each saved outfit keeps the photo (`look.photo`, plus `thumb`); an item's "photos of her wearing it"
+  are looked up from the looks that contain it (`looksOf`). Every piece in the review can be marked
+  "already in my closet" from a menu, not only when the app suggests it.
+- The models are cached by the browser (Cache API, `transformers-cache`). `modelsSaved()` decides
+  whether to say "downloading"; the worker lives 15 min on desktop, 2 min on touch devices.
+- Items can carry `accent` + `pattern` (plain / stripes / trim). Stripes and trim are a shader on the
+  cloth material (`stripeable`); on shoes the accent is the sole and laces. Detected by `accentOf3`,
+  editable in the sheet and in the review. Shapes added: `flats`, `cap`, `belt`.
 - The test stubs `findOutfit`. Check real detection by hand with full-body photos.
 - The outliner derives from NVIDIA's SegFormer, licensed for non-commercial use.
   Fine here; swap it if this ever becomes a product.

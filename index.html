@@ -246,6 +246,9 @@
   #fit.busy #fitDone,#fit:not(.busy) #fitWait{display:none}
   #fitSay{font-weight:600;font-size:15px}
   .bar{height:4px;border-radius:2px;margin:14px 0;background:linear-gradient(90deg,var(--line) 35%,var(--ink) 50%,var(--line) 65%) 0 0/300% 100%;animation:run 1.6s linear infinite}
+  .tip{margin:0 0 10px;color:var(--accent);font-weight:600;font-size:14px;opacity:0;animation:tipIn .7s 2.5s ease forwards}
+  @keyframes tipIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  #linkWait{margin:14px 0 4px}#linkWait p{margin:0}
   @keyframes run{from{background-position:100% 0}to{background-position:0 0}}
   .piece{display:grid;grid-template-columns:92px 1fr;gap:12px;margin-bottom:16px}
   .piece .wear{position:relative;padding:8px;aspect-ratio:auto;height:112px}
@@ -259,6 +262,11 @@
   .snap svg{width:17px;height:17px}
   .thumb .snap{bottom:auto;top:38px;width:28px;height:28px}
   .thumb .snap svg{width:15px;height:15px}
+  .piece .mine{font-size:14px}
+  .shots{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+  .shots button{flex:none;width:58px;aspect-ratio:2/3;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--soft);cursor:pointer}
+  .shots img{width:100%;height:100%;object-fit:cover;display:block}
+  #snap{z-index:900}
   .piece.off{opacity:.45} .piece.off .tick{display:none}
   .twin{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
   .twin input{accent-color:var(--ink);width:16px;height:16px;margin:0;flex:none}
@@ -285,7 +293,7 @@
   .match img{width:64px;height:64px;object-fit:contain;flex:none;mix-blend-mode:multiply}
   .match p{font-size:13px;color:var(--muted)}
   .two{display:flex;gap:10px} .two>:first-child{flex:1;min-width:0}
-  #shapeCol{width:64px;height:42px;padding:4px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--bg);cursor:pointer}
+  #shapeAcc,#shapeCol{width:64px;height:42px;padding:4px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--bg);cursor:pointer}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .side hr{border:0;border-top:1px solid var(--line);margin:4px 0 18px;width:100%}
   #modal:not(.wide) .more,#modal.wide .ask{display:none}
@@ -433,6 +441,7 @@
       <input class="field" type="text" inputmode="url" id="url" placeholder="Paste a product link" spellcheck="false" autocomplete="off">
       <button class="btn go" id="grab">Import</button>
     </div>
+    <div id="linkWait" hidden><p id="linkSay" role="status" style="font-weight:600;font-size:15px"></p><div class="bar"></div><p class="tip">Remember to drink your water</p></div>
     <div id="blocked" role="status" hidden><b></b>
       <p>On the product page, right-click the photo and choose <b>Copy image</b>. On a phone, press and hold it, then copy. Come back here and paste it.</p></div>
     <button class="btn" id="pasteBtn">Paste a copied photo</button>
@@ -445,7 +454,7 @@
     <div id="fitPic"><img id="fitPhoto" alt="The outfit photo"></div>
     <div class="side">
       <div class="boxHead"><h2 id="fitT">Outfit photo</h2><button class="icon" id="fitClose" aria-label="Cancel"><svg class="i"><use href="#i-x"/></svg></button></div>
-      <div id="fitWait"><p id="fitSay" role="status"></p><div class="bar"></div><p class="help">The photo stays on this device.</p></div>
+      <div id="fitWait"><p id="fitSay" role="status"></p><div class="bar"></div><p class="tip">Remember to drink your water</p><p class="help">The photo stays on this device.</p></div>
       <div id="fitDone">
         <p class="help" style="margin:-8px 0 14px">Tap a picture to leave that piece out.</p>
         <div id="pieces"></div>
@@ -482,9 +491,15 @@
       <div class="match"><img id="shapeSrc" alt="Your photo"><p class="only3d">The 3D view uses the closest garment shape, in the colour of your photo.</p><p class="flatOnly">Drag the piece on the board to move it.</p></div>
 
       <div class="ctrl"><label for="itemName">Name</label><input class="field" id="itemName" maxlength="60" spellcheck="false" autocomplete="off"></div>
+      <div class="ctrl" id="itemShots" hidden><label>Photos of her wearing it</label><div class="shots"></div></div>
       <div class="two ctrl">
         <div class="ctrl" style="margin:0"><label for="shape">Type</label><select class="field" id="shape"></select></div>
         <div class="ctrl" style="margin:0"><label for="shapeCol">Colour</label><input type="color" id="shapeCol"></div>
+      </div>
+      <div class="two ctrl only3d">
+        <div class="ctrl" style="margin:0"><label for="itemPat">Pattern in 3D</label><select class="field" id="itemPat">
+          <option value="plain">Plain</option><option value="stripes">Stripes</option><option value="trim">Trim, soles and laces</option></select></div>
+        <div class="ctrl" style="margin:0"><label for="shapeAcc">Accent</label><input type="color" id="shapeAcc"></div>
       </div>
 
       <div class="more">
@@ -989,7 +1004,9 @@ const SHAPES = {
   boots:    {cat:'shoes',     label:'Boots',         re:/\b(boots?|booties)\b/},
   flats:    {cat:'shoes',     label:'Ballet flats',  re:/\b(ballet|ballerinas?|flats?|slip-?ons?)\b/},
   shoes:    {cat:'shoes',     label:'Shoes',         re:/\b(shoes?|sneakers?|trainers?|heels|pumps|sandals?|loafers?|mules)\b/},
-  beanie:   {cat:'hat',       label:'Beanie',        re:/\b(beanie|beret|hats?|cap(?! sleeve))\b/},
+  cap:      {cat:'hat',       label:'Cap',           re:/\b(caps?(?! sleeve)|baseball|snapback|trucker)\b/},
+  beanie:   {cat:'hat',       label:'Beanie',        re:/\b(beanie|beret|hats?)\b/},
+  belt:     {cat:'accessory', label:'Belt',          re:/\bbelts?\b/},
   bag:      {cat:'accessory', label:'Bag',           re:/\b(bag|handbag|tote|purse|backpack|clutch)\b/},
   dress:    {cat:'top',       label:'Dress',         re:/\b(dress(?! (shirt|pants|trousers))|gown|jumpsuit)\b/},
   coat:     {cat:'outerwear', label:'Long coat',     re:/\b(coat|overcoat|trench|parka)\b/},
@@ -1106,6 +1123,30 @@ function dominantColor(p, w, h){
   return hex(sum.map(v=>v/n));
 }
 
+/* A second colour on a piece: stripes, laces, a trim. Needs to be a different
+   hue or a strong light/dark contrast, so shadows and folds don't count.   */
+function accentOf3(p,w,h,mainHex){
+  const N=w*h, bins=new Uint32Array(4096), sum=new Float64Array(4096*3); let n=0;
+  for(let j=0;j<N;j++){
+    const i=j*4; if(p[i+3]<200) continue;
+    const b=(p[i]>>4)<<8|(p[i+1]>>4)<<4|p[i+2]>>4; bins[b]++; n++;
+    sum[b*3]+=p[i]; sum[b*3+1]+=p[i+1]; sum[b*3+2]+=p[i+2];
+  }
+  if(n<200) return null;
+  const hsl=c=>{ const [r,g,b]=c.map(v=>v/255), mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/2, d=mx-mn;
+    const s=d===0?0:d/(1-Math.abs(2*l-1)); let hh=0; if(d){ hh=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; hh*=60; if(hh<0) hh+=360; } return {h:hh,s,l}; };
+  const main=hsl([1,3,5].map(i=>parseInt(mainHex.slice(i,i+2),16)));
+  let best=null;
+  for(let b=0;b<4096;b++){
+    if(bins[b]<.03*n) continue;
+    const c=[sum[b*3],sum[b*3+1],sum[b*3+2]].map(v=>v/bins[b]), a=hsl(c);
+    let dh=Math.abs(a.h-main.h); dh=Math.min(dh,360-dh);
+    const hue=a.s>.28 && (dh>35 || main.s<.2) && Math.abs(a.l-main.l)>.08, contrast=Math.abs(a.l-main.l)>.5;
+    if((hue||contrast) && (!best||bins[b]>best.n)) best={n:bins[b],c};
+  }
+  return best && {hex:'#'+best.c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''), share:best.n/n};
+}
+
 async function pixelsOf(src){
   const img = await loadImg(src), k = Math.min(1, 260/Math.max(img.width,img.height));
   const w=Math.max(1,Math.round(img.width*k)), h=Math.max(1,Math.round(img.height*k));
@@ -1149,7 +1190,7 @@ function colorName(hex){
   h=(h*60+360)%360;
   if(l<.11) return 'Black';
   if(l>.86 && h>25 && h<75 && s>.15) return 'Cream';
-  if(l>.93) return 'White';
+  if(l>.93 || (l>.88 && s<.35)) return 'White';
   if(s<.1) return l<.4 ? 'Charcoal' : l<.8 ? 'Grey' : 'White';
   if(h<14 || h>=345) return l>.68 ? 'Pink' : s<.35 ? 'Brown' : l<.3 ? 'Burgundy' : 'Red';
   if(h<45) return l>.6 && s<.6 ? 'Beige' : l<.42 || s<.4 ? 'Brown' : 'Orange';
@@ -1302,7 +1343,8 @@ function showSnap(lk){
 }
 $('#snapClose').onclick=()=>$('#snap').classList.remove('on');
 $('#snap').addEventListener('pointerdown',e=>{ if(e.target.id==='snap') $('#snap').classList.remove('on'); });
-const seenIn = it => (it.seen||[]).map(id=>state.looks.find(l=>l.id===id&&l.photo)).filter(Boolean)[0];
+const looksOf = it => state.looks.filter(l=>l.photo && l.items.some(x=>x.id===it.id));
+const seenIn = it => looksOf(it)[0];
 
 function showTab(name){
   $$('.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===name));
@@ -1387,8 +1429,15 @@ function syncSheet(){
   const it = editing; if(!it) return;
   $('#shapeSrc').src = it.src;
   $('#itemName').value = nameOf(it);
+  const shots=looksOf(it), box=$('#itemShots'); box.hidden=!shots.length;
+  box.querySelector('.shots').replaceChildren(...shots.map(lk=>{
+    const b=document.createElement('button'); b.type='button'; b.title=lk.name; b.setAttribute('aria-label','Photo: '+lk.name);
+    b.innerHTML='<img alt="">'; b.firstChild.src=lk.thumb; b.onclick=()=>showSnap(lk); return b;
+  }));
   $('#shape').value = it.shape || 'face';
   $('#shapeCol').value = it.color || '#b9aa98';
+  $('#itemPat').value = it.pattern || 'plain';
+  $('#shapeAcc').value = it.accent || '#ffffff';
   $('#rScale').value = Math.round(it.scale*100);
   $('#vScale').textContent = Math.round(it.scale*100)+'%';
   $('#rRot').value = it.rot;
@@ -1421,6 +1470,17 @@ $('#shapeCol').oninput = e => {
   renderAll();
 };
 $('#shapeCol').onchange = () => { syncSheet(); save(); };
+$('#itemPat').onchange = e => {
+  const it=editing; if(!it) return;
+  it.pattern=e.target.value; if(it.pattern!=='plain' && !it.accent) it.accent=$('#shapeAcc').value;
+  renderAll(); save();
+};
+$('#shapeAcc').oninput = e => {
+  const it=editing; if(!it) return;
+  it.accent=e.target.value; if(!it.pattern||it.pattern==='plain'){ it.pattern='trim'; $('#itemPat').value='trim'; }
+  renderAll();
+};
+$('#shapeAcc').onchange = () => save();
 
 $('#rScale').oninput = e => {
   const it=editing; if(!it) return;
@@ -1601,6 +1661,12 @@ onmessage=async({data:{id,kind,px,w,h}})=>{
   }catch(e){ got[kind]=undefined; postMessage({id,error:String(e&&e.message||e)}); }
 };`;
 
+async function modelsSaved(){
+  try{
+    const keys = await (await caches.open('transformers-cache')).keys();
+    return ['model_quantized.onnx','model_q4.onnx'].every(f=>keys.some(r=>r.url.includes(f)));
+  }catch(_){ return false; }
+}
 const fitAI = {worker:null, calls:new Map(), n:0, idle:0, onProgress:null};
 function askAI(kind, canvas, w, h){
   if(!fitAI.worker){
@@ -1617,7 +1683,7 @@ function askAI(kind, canvas, w, h){
     };
   }
   clearTimeout(fitAI.idle);
-  fitAI.idle=setTimeout(()=>{ if(!fitAI.calls.size) freeAI(); },120000);
+  fitAI.idle=setTimeout(()=>{ if(!fitAI.calls.size) freeAI(); }, matchMedia('(pointer:coarse)').matches ? 120000 : 900000);   // a phone wants its memory back sooner
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   const x=c.getContext('2d',{willReadFrequently:true});
   x.imageSmoothingQuality='high'; x.drawImage(canvas,0,0,w,h);
@@ -1660,7 +1726,7 @@ const biggest = size => size.reduce((b,n,k)=>n>size[b]?k:b,0);
 /* Photo in, garments out: [{src,cat,shape,title,color}], or null when
    nobody is wearing anything in it.                                   */
 async function findOutfit(photo, say=()=>{}){
-  say('Looking for the clothes…');
+  say('Loading… looking for the clothes');
   // a quick look at the whole photo to find the person, then a close one
   const W=photo.width, H=photo.height, first=await askAI('outline',photo,512,512);
   const C=first.dims[1], g=first.dims[2], rough=new Uint8Array(g*g);
@@ -1680,7 +1746,7 @@ async function findOutfit(photo, say=()=>{}){
   const her=cropOf(photo,[x0,y0,x1-x0,y1-y0]), w=her.width, h=her.height, N=w*h;
 
   const close=await askAI('outline',her,512,512);
-  say('Working out what each piece is…');
+  say('Loading… working out what each piece is');
   const found=await nameGarments(her).catch(e=>{ console.warn('no names, carrying on',e); return []; });
 
   // bring the model's 128px answer up to the photo, as a share per class
@@ -1716,11 +1782,52 @@ async function findOutfit(photo, say=()=>{}){
     }else{ m.top=mix([4,7]); m.dress=null; }
   }
 
+  // The outline model leaves loose, creased or soft cloth (linen trousers, a bag) hollow or in
+  // scraps. Given what it did find, learn that cloth's colours and fill the region with them.
+  const px=her.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+  const skin=mix([2,11,12,13,14,15]), feet=mix([9,10]), bin=i=>(px[i*4]>>5)<<6|(px[i*4+1]>>5)<<3|px[i*4+2]>>5;
+  const boxOf=(mask,pad=0)=>{
+    let x0=w,y0=h,x1=-1,y1=-1;
+    for(let i=0;i<N;i++) if(mask[i]>.5){ const x=i%w, y=i/w|0; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+    return x1<0 ? null : [Math.max(0,x0-pad),Math.max(0,y0-pad),Math.min(w-1,x1+pad),Math.min(h-1,y1+pad)];
+  };
+  const fillBox=(seed,[X0,Y0,X1,Y1],least=.28,have=0)=>{
+    const hist=new Float32Array(512); let ns=0;
+    for(let y=Y0;y<=Y1;y++) for(let x=X0;x<=X1;x++){ const i=y*w+x; if(seed[i]>.25){ hist[bin(i)]++; ns++; } }
+    if(ns<100 || have>=least*(X1-X0+1)*(Y1-Y0+1)) return null;
+    const fill=new Float32Array(N), floor=Math.max(2,ns*.006); let nf=0;
+    for(let y=Y0;y<=Y1;y++) for(let x=X0;x<=X1;x++){
+      const i=y*w+x;
+      if(skin[i]>.45||feet[i]>.45) continue;
+      if(hist[bin(i)]>=floor){ fill[i]=1; nf++; }
+    }
+    return nf>1.2*Math.max(have,ns*.5) ? fill : null;
+  };
+  const legBox=surest(['pants','shorts','skirt'],.5);
+  if(legBox && !m.dress){
+    const [bx0,by0,bx1,by1]=legBox.box.map(Math.round), box=[Math.max(0,bx0),Math.max(0,by0),Math.min(w-1,bx1),Math.min(h-1,by1)];
+    let have=0; for(let y=box[1];y<=box[3];y++) for(let x=box[0];x<=box[2];x++){ const i=y*w+x; if(m.pants?.[i]>.5||m.skirt?.[i]>.5) have++; }
+    // skirt and trousers classes are one thing when the namer says trousers
+    const asTrousers=legBox.name!=='skirt';
+    if(asTrousers){ const u=mix([5,6,8]); have=0; for(let y=box[1];y<=box[3];y++) for(let x=box[0];x<=box[2];x++) if(u[y*w+x]>.5) have++; m.pants=u; m.skirt=null; a.skirt=0; }
+    const f=fillBox(mix([5,6,8,16]),box,.75,have);
+    if(f){
+      m.pants=f; m.skirt=null; a.skirt=0;
+      const inBox=mask=>{ let n=0,t=0; for(let i=0;i<N;i++) if(mask[i]>.5){ t++; const x=i%w, y=i/w|0; if(x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3]) n++; } return t>0 && n>.2*t; };
+      if(m.bag && inBox(m.bag)) m.bag=null;                 // it was the same cloth
+    }
+  }
+
+  // a skirt with no leg showing anywhere is far more likely trousers than a long skirt
+  if(m.skirt && !m.dress && legs<.02*sizeOf(m.skirt)){
+    const u=m.pants ? Float32Array.from(m.pants,(v,i)=>Math.min(1,v+m.skirt[i])) : m.skirt;
+    m.pants=u; m.skirt=null; a.skirt=0;
+  }
   // a belt goes with whatever it's worn on, or it leaves a hole
   const onto=m.dress||(a.skirt>sizeOf(m.pants) ? m.skirt : m.pants);
   if(onto) for(let i=0;i<N;i++) onto[i]+=share[8][i];
 
-  const px=her.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data, out=[];
+  const out=[];
   const add=(mask,least,info)=>{ const p=mask&&cutPiece(px,mask,w,h,person*least,mask===m.shoes); if(p) out.push({...p,...info(p)}); };
 
   const SLEEVE={tank:'tank top',tee:'T-shirt',long:'long-sleeved top'};
@@ -1734,10 +1841,46 @@ async function findOutfit(photo, say=()=>{}){
     const long=outer.box[3]-outer.box[1]>.5*h;               // only a long coat is a coat
     return {cat:'outerwear',shape:outer.name==='coat'&&long?'coat':'jacket',word:outer.name==='coat'&&!long?'jacket':outer.name};
   };
-  if(m.top){
+  // a coat the naming model missed (fur, say) over a top: split by colour from the area itself
+  const guess = m.top && !m.dress && !outer ? splitLayers(px,m.top,share[11],boxOf(m.top),null,w,h) : null;
+  // a shirt under a sweater shows at the hem (and often the collar) in a different colour
+  let under=null;
+  if(m.top && !m.dress && !outer && !guess){
+    const T=m.top; let y0=h,y1=-1; const hist=new Float32Array(512), sum=Array.from({length:512},()=>[0,0,0,0]);
+    for(let i=0;i<N;i++) if(T[i]>.5){ const y=i/w|0; y0=Math.min(y0,y); y1=Math.max(y1,y); const b=bin(i); hist[b]++; for(let c=0;c<3;c++) sum[b][c]+=px[i*4+c]; sum[b][3]++; }
+    if(y1-y0>20){
+      let mb=0; for(let b=1;b<512;b++) if(hist[b]>hist[mb]) mb=b;
+      const main=sum[mb].slice(0,3).map(v=>v/sum[mb][3]), far=i=>Math.abs(px[i*4]-main[0])+Math.abs(px[i*4+1]-main[1])+Math.abs(px[i*4+2]-main[2])>110;
+      const band=(ya,yb)=>{ let rows=0; const hit=[];
+        for(let y=ya;y<=yb;y++){ let n=0,c=0; const row=[]; for(let x=0;x<w;x++){ const i=y*w+x; if(T[i]>.5){ n++; if(far(i)){ c++; row.push(i); } } }
+          if(n>8 && c>.6*n){ rows++; hit.push(...row); } }
+        return {rows,hit}; };
+      const span=y1-y0, hem=band(Math.round(y1-.14*span),y1), neck=band(y0,Math.round(y0+.12*span));
+      if(hem.rows>=Math.max(3,.03*span)){
+        const cand=hem.hit, bh=new Map(), coarse=i=>(px[i*4]>>6)<<4|(px[i*4+1]>>6)<<2|px[i*4+2]>>6;
+        for(const i of cand) bh.set(coarse(i),(bh.get(coarse(i))||0)+1);
+        if(Math.max(...bh.values())>=.5*cand.length){
+          const t2=Float32Array.from(T), sc=[0,0,0], top=[...bh].sort((u,v)=>v[1]-u[1])[0][0]; let nc=0;
+          for(const i of cand){ t2[i]=0; if(coarse(i)===top){ nc++; for(let c=0;c<3;c++) sc[c]+=px[i*4+c]; } }
+          for(let c=0;c<3;c++) sc[c]/=nc;
+          const flat=new Uint8ClampedArray(px.length);
+          for(let i=0;i<N;i++){ flat[i*4]=sc[0]; flat[i*4+1]=sc[1]; flat[i*4+2]=sc[2]; flat[i*4+3]=255; }
+          under={mask:Float32Array.from(T),flat}; m.top=t2;
+        }
+      }
+    }
+  }
+  if(guess){
+    add(guess[0],.015,()=>({cat:'outerwear',shape:'jacket',word:'jacket'}));
+    if(guess[1]) add(guess[1],.008,topInfo);
+  }else if(m.top){
     const layers=outer&&!m.dress ? splitLayers(px,m.top,share[11],outer.box,inner?.box,w,h) : null;
     if(layers){ add(layers[0],.015,outerInfo); if(layers[1]) add(layers[1],.008,topInfo); }
     else add(m.top,.015, outer && (m.dress || outer.score>(inner?.score||0)) ? outerInfo : topInfo);
+  }
+  if(under){                                   // the shirt hides behind the sweater: show it, flat, the same shape
+    const p=cutPiece(under.flat,under.mask,w,h,person*.004,false);
+    if(p) out.push({...p,cat:'top',shape:'shirt',word:'shirt'});
   }
   add(m.dress,.015,()=>({cat:'top',shape:'dress',word:sure('jumpsuit',.6)&&!sure('dress')?'jumpsuit':'dress'}));
   add(m.skirt,.015,p=>({cat:'bottom',shape:legs>.45*p.area?'mini':'midi',word:'skirt'}));
@@ -1757,13 +1900,16 @@ async function findOutfit(photo, say=()=>{}){
     return n > .05*(x1-x0+1)*(y1-y0+1);
   };
   if(m.bag && !onHer(m.bag)) m.bag=null;
+  if(m.bag){ const bb=boxOf(m.bag,Math.round(.01*Math.max(w,h))), f=bb&&fillBox(m.bag,bb,.5); if(f && sizeOf(f)<5*sizeOf(m.bag)) m.bag=f; }
   add(m.bag,.004,()=>({cat:'accessory',shape:'bag',word:'bag'}));
+  add(mix([8]),.0015,()=>({cat:'accessory',shape:'belt',word:'belt'}));
   add(m.hat,.004,()=>({cat:'hat',shape:'beanie',word:'hat'}));
   add(m.scarf,.015,()=>({cat:'accessory',shape:null,word:'scarf'}));
 
   return out.length ? out.map(({src,rgba,w,h,cat,shape,word})=>{
-    const color=dominantColor(rgba,w,h);
-    return {src,rgba,w,h,cat,shape,color,title:colorName(color)+' '+word};
+    const color=dominantColor(rgba,w,h), ac=cat==='accessory'&&!shape ? null : accentOf3(rgba,w,h,color);
+    const pattern=!ac ? 'plain' : cat==='shoes' ? (ac.share>.05?'trim':'plain') : ac.share>.14 ? 'stripes' : ac.share>.05 ? 'trim' : 'plain';
+    return {src,rgba,w,h,cat,shape,color,accent:ac?.hex,pattern,title:colorName(color)+' '+word};
   }) : null;
 }
 
@@ -1928,10 +2074,13 @@ async function nextOutfit(){
   $('#fitPhoto').src=f.photo.toDataURL('image/jpeg',.85);
   $('#fit').classList.add('busy');
   $('#fitName').value='';
-  say('Getting ready…');
-  fitAI.onProgress=n=>{ if(n>1e6) say(`Downloading the clothes finder, first time only: ${Math.min(80,Math.round(n/1e6))} of about 80 MB`); };
+  say('Loading… getting ready');
+  // the models are saved by the browser after the first download; only say "downloading" when they aren't
+  const saved = await modelsSaved();
+  say(saved ? 'Loading… starting the clothes finder' : 'Loading… getting ready');
+  fitAI.onProgress=n=>{ if(!saved && n>1e6) say(`Downloading the clothes finder, first time only: ${Math.min(80,Math.round(n/1e6))} of about 80 MB`); };
   openVeil('#fit');
-  try{ f.pieces=await findOutfit(f.photo,say); }
+  try{ f.pieces=await findOutfit(f.photo,say); navigator.storage?.persist?.().catch(()=>{}); }
   catch(err){ console.warn(err); f.failed=true; }
   if(fitNow!==f) return;
   if(!f.pieces){
@@ -1967,7 +2116,9 @@ function renderPieces(){
     d.innerHTML=`<button class="wear" aria-pressed="${p.use}"><img alt=""><span class="tick">${icon('check')}</span></button>
       <div><input class="field" aria-label="Name" maxlength="60" spellcheck="false" autocomplete="off">
       <select class="field" aria-label="Type"></select>
+      ${p.accent&&SHAPES[p.shape]?`<select class="field pat" aria-label="Pattern in 3D"><option value="plain">Plain</option><option value="stripes">Stripes</option><option value="trim">Trim and laces</option></select>`:''}
       ${p.rgba&&(p.shape==='dress'||p.shape==='mini'||p.shape==='midi')?'<button class="link split" type="button">It’s two pieces: split into top and bottoms</button>':''}
+      ${state.items.length?'<select class="field mine" aria-label="Already in my closet"></select>':''}
       ${p.twin?`<label class="twin"><input type="checkbox"${p.same?' checked':''}><span></span></label>`:''}</div>`;
     d.querySelector('img').src=p.src;
     const w=d.querySelector('.wear'), name=d.querySelector('.field'), sel=d.querySelector('select');
@@ -1979,6 +2130,20 @@ function renderPieces(){
     if(!p.shape) sel.prepend(new Option('Accessory, collage only',''));
     sel.value=p.shape||'';
     sel.onchange=()=>{ p.shape=SHAPES[sel.value]?sel.value:null; p.cat=SHAPES[sel.value]?.cat||sel.value||'accessory'; };
+    const mine=d.querySelector('.mine');
+    if(mine){
+      const same=state.items.filter(i=>i.cat===p.cat), rest=state.items.filter(i=>i.cat!==p.cat);
+      mine.append(new Option('New piece, not in my closet',''));
+      for(const i of [...same,...rest]) mine.append(new Option('It’s my '+nameOf(i),i.id));
+      mine.value=p.same&&p.twin ? p.twin.id : '';
+      mine.onchange=()=>{
+        const it=state.items.find(i=>i.id===mine.value);
+        if(it){ p.twin=it; p.same=true; } else p.same=false;
+        renderPieces();
+      };
+    }
+    const pat=d.querySelector('.pat');
+    if(pat){ pat.value=p.pattern||'plain'; pat.onchange=()=>{ p.pattern=pat.value; }; }
     const sp=d.querySelector('.split');
     if(sp) sp.onclick=()=>{ const two=splitPiece(p); if(two){ fitNow.pieces.splice(n,1,...two); renderPieces(); } };
     if(p.twin){
@@ -1999,7 +2164,7 @@ async function saveOutfit(){
   for(const p of f.pieces.filter(p=>p.use)){
     if(p.same){ wear.push(p.twin); continue; }
     const img=await loadImg(p.src);
-    const it={id:newId(), name:p.title, title:p.title.trim()||undefined, cat:p.cat, shape:p.shape, color:p.color,
+    const it={id:newId(), name:p.title, title:p.title.trim()||undefined, cat:p.cat, shape:p.shape, color:p.color, accent:p.accent, pattern:p.pattern,
       src:p.src, orig:p.src, tol:32, cutMode:'outfit', natW:img.width, natH:img.height,
       base:CATS[p.cat].w/img.width, dx:0, dy:0, scale:1, rot:0, worn:false};
     await refit(it);
@@ -2161,11 +2326,11 @@ async function grabLink(raw){
 
   // a direct image link needs no scraping
   if(/\.(jpe?g|png|webp|avif)($|\?)/i.test(url)){
-    toast('Getting the photo…',9000);
+    $('#linkSay').textContent='Loading… getting the photo'; toast('Getting the photo…',9000);
     return useCandidate(url);
   }
 
-  toast('Reading the page…',30000);
+  $('#linkSay').textContent='Loading… reading the page'; toast('Reading the page…',30000);
   let html;
   try{ html = await viaProxy(url,'text'); }
   catch(err){
@@ -2239,8 +2404,10 @@ async function grabFromBox(){
   const b=$('#grab');
   if(b.disabled) return;
   b.disabled=true; b.textContent='Importing…'; $('#blocked').hidden=true;
+  const wait=$('#linkWait'); wait.hidden=false; $('#linkSay').textContent='Loading… finding the photo';
+  const slow=setTimeout(()=>{ $('#linkSay').textContent='Loading… some shops are slow, still going'; },9000);
   try{ await grabLink($('#url').value); }
-  finally{ b.disabled=false; b.textContent='Import'; }
+  finally{ clearTimeout(slow); wait.hidden=true; b.disabled=false; b.textContent='Import'; }
 }
 $('#grab').onclick = grabFromBox;
 $('#url').addEventListener('keydown', e=>{ if(e.key==='Enter') grabFromBox(); });
@@ -3142,9 +3309,14 @@ const G = {
         from:s*.34, to:s*.78, nv:16}))];
   },
 
-  shoes: c => ['L','R'].flatMap(s=>[shoe(c,s,.009), onFoot(c.P,s,[sole('#f4f1ec')])]),
+  shoes: c => ['L','R'].flatMap(s=>[shoe(c,s,.009), onFoot(c.P,s,[sole(c.acc||'#f4f1ec'), ...(c.acc ? [laces(c.acc)] : [])])]),
   flats: c => ['L','R'].map(s=>shoe(c,s,.007,0,true)),
-  boots: c => ['L','R'].flatMap(s=>[shoe(c,s,.012,.66), onFoot(c.P,s,[sole('#19191b')])]),
+  boots: c => ['L','R'].flatMap(s=>[shoe(c,s,.012,.66), onFoot(c.P,s,[sole(c.acc||'#19191b')])]),
+  cap: c => [
+    ball(c.m,[0,1.7,-.008],[.108,.117,.122],Math.PI/2),
+    ball(c.d,[0,1.716,.118],[.08,.01,.078],Math.PI)                                           // the peak
+  ],
+  belt: c => [panel(c.m,{top:1.115, hem:1.06, ease:.062+c.up, loose:.3, nv:8})],
   beanie: c => [
     ball(c.m,[0,1.7,-.008],[.107,.116,.121],Math.PI/2),
     sheet(48,8,true,(u,v)=>{                                                                 // turn-up
@@ -3164,6 +3336,11 @@ const G = {
       ()=>.006,{nv:24,nu:10}))];
   }
 };
+function laces(color){                            // a lace bar over the instep
+  const m=new T.Mesh(new T.SphereGeometry(1,16,10),cloth(color));
+  m.scale.set(.014,.007,.034); m.position.set(0,-.035,.07);
+  return shadowed(m);
+}
 function sole(color){
   const m=new T.Mesh(new T.CylinderGeometry(1,1,1,36),cloth(color));
   m.scale.set(.053,.018,.108); m.position.set(0,-.086,.046);
@@ -3312,27 +3489,55 @@ function lengthen(group){
   return group;
 }
 
-function garment(shape, color, n, under){
-  const key=[shape,state.pose,n,under].join(), kept=v3.made;
+/* Accents: an item can carry a second colour (it.accent) used as stripes across the
+   cloth, as trim at the hem and neck, or, on shoes, as the sole and laces. */
+function accentOf(it){
+  const on = it && it.accent && it.pattern && it.pattern!=='plain';
+  const mode = !on ? 0 : it.cat==='shoes' || it.cat==='hat' || it.cat==='accessory' ? 0 : it.pattern==='stripes' ? 1 : 2;
+  return {on, mode, vert:it?.cat==='bottom'?1:0, hex:on ? it.accent : null,
+          shoe: on && it.cat==='shoes' ? it.accent : null};
+}
+function stripeable(m, acc){
+  m.customProgramCacheKey=()=>'accent';
+  m.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,acc);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOP; uniform vec3 uAccent; uniform float uMode,uVert,uLo,uHi;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+  float kA=0.;
+  if(uMode>.5 && uMode<1.5){ float t=uVert>.5 ? atan(vOP.x-sign(vOP.x)*.095,vOP.z)*4.6 : vOP.y*38.; kA=step(.55,fract(t)); }
+  else if(uMode>1.5){ kA=(vOP.y<uLo+.045 || (uVert>.5 && vOP.y>uHi-.04)) ? 1. : 0.; }
+  diffuseColor.rgb=mix(diffuseColor.rgb,uAccent,kA);`);
+  };
+}
+
+function garment(shape, color, n, under, it=null){
+  const A=accentOf(it);
+  const key=[shape,state.pose,n,under,A.shoe].join(), kept=v3.made;
   let g=kept.get(key);
   if(!g){
     if(kept.size>60) for(const [k,o] of kept) if(!o.visible){
       o.traverse(m=>{ if(m.isMesh){ m.geometry.dispose(); m.material.dispose(); } });
       v3.root.remove(o); kept.delete(k);
     }
-    const m=cloth(color), d=cloth(color,.88);
-    g=lengthen(new T.Group().add(...G[shape]({P:POSE3[state.pose], up:n<0 ? -.003 : n*.012, under, m, d})));
-    g.userData={m,d};
+    const m=cloth(color), d=cloth(color,.88), acc={uAccent:{value:new T.Color('#ffffff')}, uMode:{value:0}, uVert:{value:0}, uLo:{value:0}, uHi:{value:2}};
+    stripeable(m,acc);
+    const raw=new T.Group().add(...G[shape]({P:POSE3[state.pose], up:n<0 ? -.003 : n*.012, under, m, d, acc:A.shoe}));
+    const box=new T.Box3().setFromObject(raw); acc.uLo.value=box.min.y; acc.uHi.value=box.max.y;
+    g=lengthen(raw);
+    g.userData={m,d,acc};
     kept.set(key,g); v3.root.add(g);
   }
   g.userData.m.color.copy(cloth(color).color);
   g.userData.d.color.copy(cloth(color,.88).color);
+  const u=g.userData.acc; u.uMode.value=A.mode; u.uVert.value=A.vert; if(A.hex) u.uAccent.value.set(A.hex);
   g.visible=true;
 }
 
 function dress3D(){
   const worn=state.items.filter(i=>i.worn && G[i.shape]);
-  const sig=JSON.stringify([state.pose, worn.map(i=>[i.shape,i.color])]);
+  const sig=JSON.stringify([state.pose, worn.map(i=>[i.shape,i.color,i.accent,i.pattern])]);
   if(sig===v3.sig) return;
   v3.sig=sig;
   Object.values(v3.bodies).forEach(b=>b.visible=false);
@@ -3353,7 +3558,7 @@ function dress3D(){
   const layer={}, under=Math.max(0,...worn.map(i=>UNTUCKED[i.shape]||0));
   for(const it of worn){
     const n=layer[it.cat]=(layer[it.cat] ?? -1)+1;    // a second top goes over the first
-    garment(it.shape, it.color, n, it.cat==='bottom' ? under : 0);
+    garment(it.shape, it.color, n, it.cat==='bottom' ? under : 0, it);
   }
 }
 
@@ -3472,7 +3677,7 @@ $$('#views .btn').forEach(b=>b.onclick=async()=>{ await setView(b.dataset.view);
 /* In 3D one skirt replaces the other instead of going on top of it. */
 function swapOthersOff(it){
   if(!is3D() || !it.worn) return;
-  const clash = o => o.cat===it.cat ||
+  const clash = o => (o.cat===it.cat && (it.cat!=='accessory' || o.shape===it.shape)) ||
     (it.shape==='dress' && o.cat==='bottom') || (it.cat==='bottom' && o.shape==='dress');
   state.items.forEach(o=>{ if(o!==it && o.worn && clash(o)) o.worn=false; });
 }
