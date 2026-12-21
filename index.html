@@ -1115,9 +1115,14 @@ function dominantColor(p, w, h){
   }
   if(best<0) return bg ? hex(bg) : '#b9aa98';
   const c=[(best>>8)*16+8, (best>>4&15)*16+8, (best&15)*16+8], sum=[0,0,0];
+  // a photo is full of shade and folds, so the average of a white garment is grey: take the lit half
+  const lum=i=>p[i]*.3+p[i+1]*.59+p[i+2]*.11, hist=new Uint32Array(256);
   let n=0;
+  for(let j=0;j<N;j++){ const i=j*4; if(use(i) && near(i,c,60)){ hist[lum(i)|0]++; n++; } }
+  let cut=0, seen=0; while(cut<255 && seen+hist[cut]<n*.5){ seen+=hist[cut]; cut++; }
+  n=0;
   for(let j=0;j<N;j++){
-    const i=j*4; if(!use(i) || !near(i,c,60)) continue;
+    const i=j*4; if(!use(i) || !near(i,c,60) || lum(i)<cut) continue;
     sum[0]+=p[i]; sum[1]+=p[i+1]; sum[2]+=p[i+2]; n++;
   }
   return hex(sum.map(v=>v/n));
