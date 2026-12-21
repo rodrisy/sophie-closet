@@ -1139,7 +1139,7 @@ function dominantColor(p, w, h){
 
 /* A second colour on a piece: stripes, laces, a trim. Needs to be a different
    hue or a strong light/dark contrast, so shadows and folds don't count.   */
-function accentOf3(p,w,h,mainHex){
+function accentOf3(p,w,h,mainHex,printOK=false){
   const N=w*h, bins=new Uint32Array(4096), sum=new Float64Array(4096*3); let n=0;
   for(let j=0;j<N;j++){
     const i=j*4; if(p[i+3]<200) continue;
@@ -1161,7 +1161,7 @@ function accentOf3(p,w,h,mainHex){
     }
     for(let j=0;j<k;j++) m+=ys[j]; m/=k;
     let v=0; for(let j=0;j<k;j++) v+=(ys[j]-m)**2; const sd=Math.sqrt(v/k);
-    if(sd>.17 && sat/k<.22){
+    if(printOK && sd>.17 && sat/k<.22){
       const sorted=ys.subarray(0,k).slice().sort(), lo=sorted[Math.floor(k*.2)], hi=sorted[Math.floor(k*.78)];
       let nd=0,nl=0,sdk=[0,0,0],slt=[0,0,0];
       for(let j=0,q=0;j<N;j++){
@@ -1171,7 +1171,8 @@ function accentOf3(p,w,h,mainHex){
         else if(y>=hi){ nl++; slt[0]+=p[i]; slt[1]+=p[i+1]; slt[2]+=p[i+2]; }
       }
       const dk=sdk.map(x=>x/nd), lt=slt.map(x=>x/nl), yl=c=>(.2126*c[0]+.7152*c[1]+.0722*c[2])/255;
-      if(yl(lt)-yl(dk)>.42){
+      // Only fur-like outerwear: on tuned photos, trench coats and plain tops have the same lightness spread, so the bar is high.
+      if(yl(lt)-yl(dk)>.5 && sd>.185 && sat/k<.16){
         const hex=c=>'#'+c.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
         return {hex:hex(dk), share:nd/k, hex2:hex(lt.map(x=>x+(255-x)*.4)), share2:nl/k};
       }
@@ -1882,7 +1883,7 @@ async function findOutfit(photo, say=()=>{}){
   if(onto) for(let i=0;i<N;i++) onto[i]+=share[8][i];
 
   const out=[];
-  const add=(mask,least,info)=>{ const p=mask&&cutPiece(px,mask,w,h,person*least,mask===m.shoes); if(p) out.push({...p,...info(p)}); };
+  const add=(mask,least,info)=>{ const p=mask&&cutPiece(px,mask,w,h,person*least,mask===m.shoes); if(p && mask===m.shoes && p.w>3.2*p.h) return; if(p) out.push({...p,...info(p)}); };
 
   const SLEEVE={tank:'tank top',tee:'T-shirt',long:'long-sleeved top'};
   const topInfo=p=>{
@@ -1943,6 +1944,8 @@ async function findOutfit(photo, say=()=>{}){
     const short=(sure('shorts')?.score||0)>(sure('pants')?.score||0) || legs>.6*p.area, s=classifySilhouette(p.rgba,p.w,p.h);
     return {cat:'bottom',shape:short?'shorts':['skinny','wide'].includes(s)?s:'straight',word:short?'shorts':'trousers'};
   });
+  // shoes sit at the foot of her: not a dark strip (letterbox bar) and not something high on the body
+  if(m.shoes){ let low=0; for(let i=0;i<N;i++) if(m.shoes[i]>.5) low=Math.max(low,i/w|0); if(low<.78*h) m.shoes=null; }
   add(m.shoes,.002,p=>{ const tall=p.tallest>.12*h&&h>w*1.6; return {cat:'shoes',shape:tall?'boots':'shoes',word:tall?'boots':'shoes'}; });
   // a bag only counts if it is on her: a dark heap on the bed behind her is not
   const onHer=mask=>{
@@ -1961,7 +1964,7 @@ async function findOutfit(photo, say=()=>{}){
   add(m.scarf,.015,()=>({cat:'accessory',shape:null,word:'scarf'}));
 
   return out.length ? out.map(({src,rgba,w,h,cat,shape,word})=>{
-    const color=dominantColor(rgba,w,h), ac=cat==='accessory'&&!shape ? null : accentOf3(rgba,w,h,color);
+    const color=dominantColor(rgba,w,h), ac=cat==='accessory'&&!shape ? null : accentOf3(rgba,w,h,color,cat==='outerwear');
     const print=ac&&ac.hex2&&ac.share+ac.share2>.2&&cat!=='shoes', pattern=!ac ? 'plain' : print ? 'spots' : cat==='shoes' ? (ac.share>.05?'trim':'plain') : ac.share>.14 ? 'stripes' : ac.share>.05 ? 'trim' : 'plain';
     return {src,rgba,w,h,cat,shape,color,accent:ac?.hex,accent2:print?ac.hex2:undefined,pattern,title:colorName(color)+' '+word};
   }) : null;
@@ -2015,6 +2018,10 @@ function splitLayers(px,mask,face,outer,inner,w,h){
     if(B[i]>.5){ nb++; if(fn>30 && isSkin(i)) bare++; } else if(A[i]>.5) na++;
   }
   const part=nb/(na+nb);
+  let ma=[0,0,0],mb=[0,0,0],ca=0,cb=0;
+  for(let i=0;i<w*h;i++){ if(A[i]>.5){ ca++; for(let c=0;c<3;c++) ma[c]+=px[i*4+c]; } else if(B[i]>.5){ cb++; for(let c=0;c<3;c++) mb[c]+=px[i*4+c]; } }
+  const dist=ca&&cb ? Math.abs(ma[0]/ca-mb[0]/cb)+Math.abs(ma[1]/ca-mb[1]/cb)+Math.abs(ma[2]/ca-mb[2]/cb) : 0;
+  if(!known && dist<120) return null;                        // a sweater's sleeves are not a jacket: a real coat differs plainly from what's under it
   if(!(part>(known?.04:.08) && part<(known?.65:.45) && alike<(known?.6:.35))) return null;
   return [A, bare>.5*nb ? null : B];
 }
