@@ -309,6 +309,12 @@
 
   /* ---------- PHONE / NARROW ----------
      Nothing scrolls but the library, so she stays in view while browsing. */
+  /* room to spare: the theme, pose and background settings stay open beside her */
+  #dock{display:none}
+  #app.docked{grid-template:64px minmax(0,1fr) / minmax(0,1fr) 304px clamp(380px,32vw,520px)}
+  #app.docked #dock{display:block;overflow:auto;padding:22px 18px;background:var(--bg);border-left:1px solid var(--line)}
+  #app.docked #scene{display:block;position:static;width:auto;padding:0;box-shadow:none;border-radius:0;background:none}
+  #app.docked #sceneBtn{display:none}
   @media(max-width:860px){
     #app{grid-template:56px minmax(0,1.15fr) minmax(0,1fr) / minmax(0,1fr)}
     .top{padding:0 8px 0 16px}
@@ -412,6 +418,8 @@
       </div>
     </div>
   </main>
+
+  <aside id="dock" aria-label="Theme, pose and background"></aside>
 
   <section id="panel" aria-label="Library">
     <div class="tabs" role="tablist">
@@ -3755,10 +3763,20 @@ const gate = $('#gate'), code = $('#code');
 try{ state.theme = localStorage.getItem('sc-theme') || state.theme; }catch(_){}
 applyTheme();
 
+const roomy = matchMedia('(min-width:1200px) and (min-height:600px)');
+function dockScene(){
+  const on=roomy.matches;
+  $('#app').classList.toggle('docked',on);
+  (on ? $('#dock') : $('.tools')).append($('#scene'));
+  closePops(); fit();
+}
+roomy.addEventListener('change',dockScene);
+
 async function enter(){
   gate.classList.add('hide');
   setTimeout(()=>gate.style.display='none',400);
   $('#app').classList.add('on');
+  dockScene();
 
   await DB.open();
   const saved = await DB.get('state');

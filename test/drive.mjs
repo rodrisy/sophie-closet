@@ -64,8 +64,11 @@ await page.waitForTimeout(800);
 if(!await page.locator('#looks .look').count()) errs.push('look did not save');
 if(!await page.locator('#paneLooks').isVisible()) errs.push('saving did not show the Outfits tab');
 
+// wide screen: the settings are docked beside her, no button needed
+if(!await page.locator('#app.docked #dock #scene').isVisible()) errs.push('settings not docked on a wide screen');
+
 // pose change keeps clothes on
-await page.click('#sceneBtn');
+if(await page.locator('#sceneBtn').isVisible()) await page.click('#sceneBtn');   // wide screens keep the settings open beside her
 await page.click('#poses .btn:nth-child(3)');
 await page.waitForTimeout(600);
 await page.screenshot({path:D+'/shots/06-walk.png'});
@@ -91,7 +94,7 @@ const y1 = await yaw();
 if(Math.abs(y1[0]-y0[0]-1.575)>.1 || Math.abs(y1[1]-y0[1])>.01) errs.push('drag turned her '+(y1[0]-y0[0])+', tilt '+(y1[1]-y0[1]));
 
 // themes
-await page.click('#sceneBtn');
+if(await page.locator('#sceneBtn').isVisible()) await page.click('#sceneBtn');   // wide screens keep the settings open beside her
 await page.click('#themes button:nth-child(2)');
 if(await page.evaluate(()=>document.documentElement.dataset.theme)!=='deer') errs.push('theme did not change');
 await page.waitForTimeout(300);
