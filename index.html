@@ -3329,7 +3329,7 @@ const G = {
     ball(c.m,[0,1.7,-.008],[.108,.117,.122],Math.PI/2),
     ball(c.d,[0,1.716,.118],[.08,.01,.078],Math.PI)                                           // the peak
   ],
-  belt: c => [panel(c.m,{top:1.115, hem:1.06, ease:.062+c.up, loose:.3, nv:8})],
+  belt: c => [panel(c.m,{top:1.115, hem:1.06, ease:(c.under ? .03 : .05)+c.up, loose:.3, nv:8})],   // under a jacket when there is one
   beanie: c => [
     ball(c.m,[0,1.7,-.008],[.107,.116,.121],Math.PI/2),
     sheet(48,8,true,(u,v)=>{                                                                 // turn-up
@@ -3571,7 +3571,7 @@ function dress3D(){
   const layer={}, under=Math.max(0,...worn.map(i=>UNTUCKED[i.shape]||0));
   for(const it of worn){
     const n=layer[it.cat]=(layer[it.cat] ?? -1)+1;    // a second top goes over the first
-    garment(it.shape, it.color, n, it.cat==='bottom' ? under : 0, it);
+    garment(it.shape, it.color, n, it.cat==='bottom' ? under : it.shape==='belt' ? +has('outerwear') : 0, it);
   }
 }
 
