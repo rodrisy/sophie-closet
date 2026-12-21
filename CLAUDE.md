@@ -174,7 +174,8 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
   picture" button swaps back and forth, and colour/pattern/shape edits re-render it (`refreshClean`).
 - *Prints*: `accentOf3` calls a low-colour piece with a wide lightness spread a print (`pattern:'spots'`,
   `accent` dark, `accent2` light): the shader paints noise blobs in those colours. Grey cheetah fur.
-- Belt is slimmer when outerwear is worn (`under`), so an open jacket covers it.
+- The belt sits at the top of the trousers (a gold buckle at the front). Its `under` is a flag, not a length:
+  1 = a jacket is worn (slimmer, so the jacket covers it), 2 = an untucked top (trousers start at .94).
 - The test stubs `findOutfit`. Check real detection by hand with full-body photos.
 - The outliner derives from NVIDIA's SegFormer, licensed for non-commercial use.
   Fine here; swap it if this ever becomes a product.

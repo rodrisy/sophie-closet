@@ -3378,7 +3378,18 @@ const G = {
     ball(c.m,[0,1.7,-.008],[.108,.117,.122],Math.PI/2),
     ball(c.d,[0,1.716,.118],[.08,.01,.078],Math.PI)                                           // the peak
   ],
-  belt: c => [panel(c.m,{top:1.115, hem:1.06, ease:(c.under ? .03 : .05)+c.up, loose:.3, nv:8})],   // under a jacket when there is one
+  // The belt sits at the top of her trousers. c.under is a flag: 1 = a jacket is worn (so slimmer, to stay
+  // under it), 2 = the top hangs untucked (so the trousers start lower, at .94).
+  belt: c => { const top=(c.under&2) ? .935 : 1.052, ease=((c.under&1) ? .026 : .034)+c.up;
+    // a metal buckle at the front: a frame with a bar across, standing just proud of the belt
+    const y=top-.0275, [,rz,cz]=hang(y,.3,0), z=cz+rz+ease+bump(0,y,.3)+.003, W=.078, H=.05, t=.011, d=.012;
+    const metal=new T.MeshStandardMaterial({color:'#d2b76c', metalness:.6, roughness:.34});
+    const bar=(w,h,dd,x,yy)=>new T.Mesh(new T.BoxGeometry(w,h,dd).translate(x,yy,z), metal);
+    return [panel(c.m,{top, hem:top-.055, ease, loose:.3, nv:8}),
+      bar(W,t,d,0,y+H/2-t/2), bar(W,t,d,0,y-H/2+t/2),
+      bar(t,H-2*t,d,-(W/2-t/2),y), bar(t,H-2*t,d,W/2-t/2,y),
+      bar(W*.62,.006,.009,0,y)];
+  },
   beanie: c => [
     ball(c.m,[0,1.7,-.008],[.107,.116,.121],Math.PI/2),
     sheet(48,8,true,(u,v)=>{                                                                 // turn-up
@@ -3665,7 +3676,7 @@ function dress3D(){
   const layer={}, under=Math.max(0,...worn.map(i=>UNTUCKED[i.shape]||0));
   for(const it of worn){
     const n=layer[it.cat]=(layer[it.cat] ?? -1)+1;    // a second top goes over the first
-    garment(it.shape, it.color, n, it.cat==='bottom' ? under : it.shape==='belt' ? +has('outerwear') : 0, it);
+    garment(it.shape, it.color, n, it.cat==='bottom' ? under : it.shape==='belt' ? (has('outerwear')?1:0)+(under>0?2:0) : 0, it);
   }
 }
 
