@@ -293,7 +293,7 @@
   .match img{width:64px;height:64px;object-fit:contain;flex:none;mix-blend-mode:multiply}
   .match p{font-size:13px;color:var(--muted)}
   .two{display:flex;gap:10px} .two>:first-child{flex:1;min-width:0}
-  #shapeAcc,#shapeCol{width:64px;height:42px;padding:4px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--bg);cursor:pointer}
+  #shapeAcc,#shapeAcc2,#shapeCol{width:64px;height:42px;padding:4px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--bg);cursor:pointer}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .side hr{border:0;border-top:1px solid var(--line);margin:4px 0 18px;width:100%}
   #modal:not(.wide) .more,#modal.wide .ask{display:none}
@@ -506,8 +506,8 @@
       </div>
       <div class="two ctrl only3d">
         <div class="ctrl" style="margin:0"><label for="itemPat">Pattern in 3D</label><select class="field" id="itemPat">
-          <option value="plain">Plain</option><option value="stripes">Stripes</option><option value="trim">Trim, soles and laces</option></select></div>
-        <div class="ctrl" style="margin:0"><label for="shapeAcc">Accent</label><input type="color" id="shapeAcc"></div>
+          <option value="plain">Plain</option><option value="stripes">Stripes</option><option value="spots">Animal print</option><option value="trim">Trim, soles and laces</option></select></div>
+        <div class="ctrl" style="margin:0"><label for="shapeAcc">Accent</label><input type="color" id="shapeAcc"> <input type="color" id="shapeAcc2" title="Second accent, for prints" aria-label="Second accent"></div>
       </div>
 
       <div class="more">
@@ -517,6 +517,7 @@
         <div class="ctrl"><label for="rTol">Background removal <span id="vTol">32</span></label><input type="range" id="rTol" min="8" max="90" value="32"></div>
         <div class="row">
           <button class="btn sm" id="cutAI">Remove with AI</button>
+          <button class="btn sm" id="cleanPic">Use clean picture</button>
           <button class="btn sm" id="cutUndo">Use original</button>
           <button class="btn sm flatOnly" id="reset">Reset position</button>
         </div>
@@ -1149,15 +1150,47 @@ function accentOf3(p,w,h,mainHex){
   const hsl=c=>{ const [r,g,b]=c.map(v=>v/255), mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/2, d=mx-mn;
     const s=d===0?0:d/(1-Math.abs(2*l-1)); let hh=0; if(d){ hh=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; hh*=60; if(hh<0) hh+=360; } return {h:hh,s,l}; };
   const main=hsl([1,3,5].map(i=>parseInt(mainHex.slice(i,i+2),16)));
-  let best=null;
+  // A print (cheetah, cow, grey fur): dark patches and a wide spread of lightness on a low-colour piece.
+  // Fur shades spread over too many colour bins to count, so this goes by lightness instead.
+  {
+    const ys=new Float32Array(N); let m=0, sat=0, k=0;
+    for(let j=0;j<N;j++){
+      const i=j*4; if(p[i+3]<200) continue;
+      const r=p[i],g=p[i+1],bl=p[i+2], mx=Math.max(r,g,bl), mn=Math.min(r,g,bl);
+      ys[k++]=(.2126*r+.7152*g+.0722*bl)/255; sat+=mx?(mx-mn)/mx:0;
+    }
+    for(let j=0;j<k;j++) m+=ys[j]; m/=k;
+    let v=0; for(let j=0;j<k;j++) v+=(ys[j]-m)**2; const sd=Math.sqrt(v/k);
+    if(sd>.17 && sat/k<.22){
+      const sorted=ys.subarray(0,k).slice().sort(), lo=sorted[Math.floor(k*.2)], hi=sorted[Math.floor(k*.78)];
+      let nd=0,nl=0,sdk=[0,0,0],slt=[0,0,0];
+      for(let j=0,q=0;j<N;j++){
+        const i=j*4; if(p[i+3]<200) continue;
+        const y=ys[q++];
+        if(y<=lo){ nd++; sdk[0]+=p[i]; sdk[1]+=p[i+1]; sdk[2]+=p[i+2]; }
+        else if(y>=hi){ nl++; slt[0]+=p[i]; slt[1]+=p[i+1]; slt[2]+=p[i+2]; }
+      }
+      const dk=sdk.map(x=>x/nd), lt=slt.map(x=>x/nl), yl=c=>(.2126*c[0]+.7152*c[1]+.0722*c[2])/255;
+      if(yl(lt)-yl(dk)>.42){
+        const hex=c=>'#'+c.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+        return {hex:hex(dk), share:nd/k, hex2:hex(lt.map(x=>x+(255-x)*.4)), share2:nl/k};
+      }
+    }
+  }
+  const found=[];
   for(let b=0;b<4096;b++){
     if(bins[b]<.03*n) continue;
     const c=[sum[b*3],sum[b*3+1],sum[b*3+2]].map(v=>v/bins[b]), a=hsl(c);
     let dh=Math.abs(a.h-main.h); dh=Math.min(dh,360-dh);
-    const hue=a.s>.28 && (dh>35 || main.s<.2) && Math.abs(a.l-main.l)>.08, contrast=Math.abs(a.l-main.l)>.5;
-    if((hue||contrast) && (!best||bins[b]>best.n)) best={n:bins[b],c};
+    const hue=a.s>.28 && (dh>35 || main.s<.2) && Math.abs(a.l-main.l)>.08, contrast=Math.abs(a.l-main.l)>.3;
+    if(hue||contrast||Math.abs(a.l-main.l)>.2) found.push({n:bins[b],c,l:a.l,strong:hue||contrast});
   }
-  return best && {hex:'#'+best.c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''), share:best.n/n};
+  found.sort((u,v)=>v.n-u.n);
+  const best=found.find(f=>f.strong); if(!best) return null;
+  const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+  // a second one on the other side of the main colour (dark and light on grey fur) makes it a print
+  const other=found.find(f=>f!==best && Math.abs(f.l-best.l)>.5 && (f.l-main.l)*(best.l-main.l)<0);
+  return {hex:hex(best.c), share:best.n/n, hex2:other&&hex(other.c), share2:other?other.n/n:0};
 }
 
 async function pixelsOf(src){
@@ -1204,7 +1237,7 @@ function colorName(hex){
   if(l<.11) return 'Black';
   if(l>.86 && h>25 && h<75 && s>.15) return 'Cream';
   if(l>.93 || (l>.88 && s<.35)) return 'White';
-  if(s<.1) return l<.4 ? 'Charcoal' : l<.8 ? 'Grey' : 'White';
+  if(s<.14) return l<.4 ? 'Charcoal' : l<.8 ? 'Grey' : 'White';
   if(h<14 || h>=345) return l>.68 ? 'Pink' : s<.35 ? 'Brown' : l<.3 ? 'Burgundy' : 'Red';
   if(h<45) return l>.6 && s<.6 ? 'Beige' : l<.42 || s<.4 ? 'Brown' : 'Orange';
   if(h<68) return l<.45 ? 'Olive' : 'Yellow';
@@ -1442,6 +1475,7 @@ function syncSheet(){
   const it = editing; if(!it) return;
   $('#shapeSrc').src = it.src;
   $('#itemName').value = nameOf(it);
+  const cb=$('#cleanPic'); cb.hidden=!(v3 && G[it.shape]); cb.textContent=it.clean ? 'Use my photo cut-out' : 'Use clean picture';
   const shots=looksOf(it), box=$('#itemShots'); box.hidden=!shots.length;
   box.querySelector('.shots').replaceChildren(...shots.map(lk=>{
     const b=document.createElement('button'); b.type='button'; b.title=lk.name; b.setAttribute('aria-label','Photo: '+lk.name);
@@ -1451,6 +1485,7 @@ function syncSheet(){
   $('#shapeCol').value = it.color || '#b9aa98';
   $('#itemPat').value = it.pattern || 'plain';
   $('#shapeAcc').value = it.accent || '#ffffff';
+  $('#shapeAcc2').value = it.accent2 || '#ffffff';
   $('#rScale').value = Math.round(it.scale*100);
   $('#vScale').textContent = Math.round(it.scale*100)+'%';
   $('#rRot').value = it.rot;
@@ -1475,25 +1510,27 @@ $('#shape').onchange = async e => {
   const cat = face ? 'face' : SHAPES[it.shape].cat;
   if(cat!==it.cat){ it.cat=cat; it.dx=it.dy=0; await refit(it); }
   swapOthersOff(it);
-  renderAll(); syncSheet(); save();
+  renderAll(); syncSheet(); save(); refreshClean(it);
 };
 $('#shapeCol').oninput = e => {
   const it=editing; if(!it) return;
   it.color=e.target.value; it.colorSet=true;       // hers now: re-cutting won't change it
-  renderAll();
+  renderAll(); refreshClean(it);
 };
 $('#shapeCol').onchange = () => { syncSheet(); save(); };
 $('#itemPat').onchange = e => {
   const it=editing; if(!it) return;
   it.pattern=e.target.value; if(it.pattern!=='plain' && !it.accent) it.accent=$('#shapeAcc').value;
-  renderAll(); save();
+  renderAll(); save(); refreshClean(it);
 };
 $('#shapeAcc').oninput = e => {
   const it=editing; if(!it) return;
   it.accent=e.target.value; if(!it.pattern||it.pattern==='plain'){ it.pattern='trim'; $('#itemPat').value='trim'; }
-  renderAll();
+  renderAll(); refreshClean(it);
 };
 $('#shapeAcc').onchange = () => save();
+$('#shapeAcc2').oninput = e => { const it=editing; if(it){ it.accent2=e.target.value; renderAll(); refreshClean(it); } };
+$('#shapeAcc2').onchange = () => save();
 
 $('#rScale').oninput = e => {
   const it=editing; if(!it) return;
@@ -1534,12 +1571,16 @@ $('#cutAI').onclick = async e => {
   syncSheet();
 };
 
+$('#cleanPic').onclick = async () => {
+  const it=editing; if(!it) return;
+  if(await setClean(it,!it.clean)){ renderAll(); syncSheet(); save(); }
+};
 $('#cutUndo').onclick = async () => {
   const it=editing; if(!it) return;
   const img = await loadImg(it.orig);
   it.src=it.orig; it.natW=img.width; it.natH=img.height;
   it.base=CATS[it.cat].w / img.width;
-  it.cutMode=null;
+  it.cutMode=null; it.clean=false;
   renderAll(); syncSheet(); save();
 };
 
@@ -1921,8 +1962,8 @@ async function findOutfit(photo, say=()=>{}){
 
   return out.length ? out.map(({src,rgba,w,h,cat,shape,word})=>{
     const color=dominantColor(rgba,w,h), ac=cat==='accessory'&&!shape ? null : accentOf3(rgba,w,h,color);
-    const pattern=!ac ? 'plain' : cat==='shoes' ? (ac.share>.05?'trim':'plain') : ac.share>.14 ? 'stripes' : ac.share>.05 ? 'trim' : 'plain';
-    return {src,rgba,w,h,cat,shape,color,accent:ac?.hex,pattern,title:colorName(color)+' '+word};
+    const print=ac&&ac.hex2&&ac.share+ac.share2>.2&&cat!=='shoes', pattern=!ac ? 'plain' : print ? 'spots' : cat==='shoes' ? (ac.share>.05?'trim':'plain') : ac.share>.14 ? 'stripes' : ac.share>.05 ? 'trim' : 'plain';
+    return {src,rgba,w,h,cat,shape,color,accent:ac?.hex,accent2:print?ac.hex2:undefined,pattern,title:colorName(color)+' '+word};
   }) : null;
 }
 
@@ -2129,7 +2170,7 @@ function renderPieces(){
     d.innerHTML=`<button class="wear" aria-pressed="${p.use}"><img alt=""><span class="tick">${icon('check')}</span></button>
       <div><input class="field" aria-label="Name" maxlength="60" spellcheck="false" autocomplete="off">
       <select class="field" aria-label="Type"></select>
-      ${p.accent&&SHAPES[p.shape]?`<select class="field pat" aria-label="Pattern in 3D"><option value="plain">Plain</option><option value="stripes">Stripes</option><option value="trim">Trim and laces</option></select>`:''}
+      ${p.accent&&SHAPES[p.shape]?`<select class="field pat" aria-label="Pattern in 3D"><option value="plain">Plain</option><option value="stripes">Stripes</option><option value="spots">Animal print</option><option value="trim">Trim and laces</option></select>`:''}
       ${p.rgba&&(p.shape==='dress'||p.shape==='mini'||p.shape==='midi')?'<button class="link split" type="button">It’s two pieces: split into top and bottoms</button>':''}
       ${state.items.length?'<select class="field mine" aria-label="Already in my closet"></select>':''}
       ${p.twin?`<label class="twin"><input type="checkbox"${p.same?' checked':''}><span></span></label>`:''}</div>`;
@@ -2177,10 +2218,11 @@ async function saveOutfit(){
   for(const p of f.pieces.filter(p=>p.use)){
     if(p.same){ wear.push(p.twin); continue; }
     const img=await loadImg(p.src);
-    const it={id:newId(), name:p.title, title:p.title.trim()||undefined, cat:p.cat, shape:p.shape, color:p.color, accent:p.accent, pattern:p.pattern,
+    const it={id:newId(), name:p.title, title:p.title.trim()||undefined, cat:p.cat, shape:p.shape, color:p.color, accent:p.accent, accent2:p.accent2, pattern:p.pattern,
       src:p.src, orig:p.src, tol:32, cutMode:'outfit', natW:img.width, natH:img.height,
       base:CATS[p.cat].w/img.width, dx:0, dy:0, scale:1, rot:0, worn:false};
     await refit(it);
+    if(v3 && G[it.shape]) await setClean(it,true).catch(()=>{});          // a whole garment, not the halfway cut-out
     fresh.push(it); wear.push(it);
   }
   if(fitNow!==f) return;                                     // closed while saving
@@ -3474,7 +3516,7 @@ async function load3D(){
   cv.setAttribute('role','img');
   cv.setAttribute('aria-label','The outfit on a figure. Drag, or use the left and right arrow keys, to turn it.');
   v3={renderer, scene, root, camera:new T.PerspectiveCamera(26,1,.1,30), bodies:{}, made:new Map(),
-      sig:'', size:'', yaw:-.3, toYaw:-.3, pitch:.05, toPitch:.05, vel:0, eye:{y:.87,d:4.25}};
+      contact, sig:'', size:'', yaw:-.3, toYaw:-.3, pitch:.05, toPitch:.05, vel:0, eye:{y:.87,d:4.25}};
   wireSpin(cv);
 }
 
@@ -3506,8 +3548,8 @@ function lengthen(group){
    cloth, as trim at the hem and neck, or, on shoes, as the sole and laces. */
 function accentOf(it){
   const on = it && it.accent && it.pattern && it.pattern!=='plain';
-  const mode = !on ? 0 : it.cat==='shoes' || it.cat==='hat' || it.cat==='accessory' ? 0 : it.pattern==='stripes' ? 1 : 2;
-  return {on, mode, vert:it?.cat==='bottom'?1:0, hex:on ? it.accent : null,
+  const mode = !on ? 0 : it.cat==='shoes' || it.cat==='hat' || it.cat==='accessory' ? 0 : it.pattern==='stripes' ? 1 : it.pattern==='spots' ? 3 : 2;
+  return {on, mode, vert:it?.cat==='bottom'?1:0, hex:on ? it.accent : null, hex2:on ? it.accent2 : null,
           shoe: on && it.cat==='shoes' ? it.accent : null};
 }
 function stripeable(m, acc){
@@ -3516,12 +3558,19 @@ function stripeable(m, acc){
     Object.assign(s.uniforms,acc);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOP; uniform vec3 uAccent; uniform float uMode,uVert,uLo,uHi;')
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vOP; uniform vec3 uAccent,uAccent2; uniform float uMode,uVert,uLo,uHi,uTwo;
+float hs(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),
+              mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <color_fragment>',`#include <color_fragment>
   float kA=0.;
   if(uMode>.5 && uMode<1.5){ float t=uVert>.5 ? atan(vOP.x-sign(vOP.x)*.095,vOP.z)*4.6 : vOP.y*38.; kA=step(.55,fract(t)); }
   else if(uMode>1.5){ kA=(vOP.y<uLo+.045 || (uVert>.5 && vOP.y>uHi-.04)) ? 1. : 0.; }
-  diffuseColor.rgb=mix(diffuseColor.rgb,uAccent,kA);`);
+  if(uMode>2.5){ float nz=vn(vOP*20.)*.65+vn(vOP*46.)*.35;
+    if(nz>.6) diffuseColor.rgb=uAccent; else if(uTwo>.5 && nz<.4) diffuseColor.rgb=uAccent2; }
+  else diffuseColor.rgb=mix(diffuseColor.rgb,uAccent,kA);`);
   };
 }
 
@@ -3534,7 +3583,7 @@ function garment(shape, color, n, under, it=null){
       o.traverse(m=>{ if(m.isMesh){ m.geometry.dispose(); m.material.dispose(); } });
       v3.root.remove(o); kept.delete(k);
     }
-    const m=cloth(color), d=cloth(color,.88), acc={uAccent:{value:new T.Color('#ffffff')}, uMode:{value:0}, uVert:{value:0}, uLo:{value:0}, uHi:{value:2}};
+    const m=cloth(color), d=cloth(color,.88), acc={uAccent:{value:new T.Color('#ffffff')}, uAccent2:{value:new T.Color('#ffffff')}, uTwo:{value:0}, uMode:{value:0}, uVert:{value:0}, uLo:{value:0}, uHi:{value:2}};
     stripeable(m,acc);
     const raw=new T.Group().add(...G[shape]({P:POSE3[state.pose], up:n<0 ? -.003 : n*.012, under, m, d, acc:A.shoe}));
     const box=new T.Box3().setFromObject(raw); acc.uLo.value=box.min.y; acc.uHi.value=box.max.y;
@@ -3544,13 +3593,51 @@ function garment(shape, color, n, under, it=null){
   }
   g.userData.m.color.copy(cloth(color).color);
   g.userData.d.color.copy(cloth(color,.88).color);
-  const u=g.userData.acc; u.uMode.value=A.mode; u.uVert.value=A.vert; if(A.hex) u.uAccent.value.set(A.hex);
+  const u=g.userData.acc; u.uMode.value=A.mode; u.uVert.value=A.vert; if(A.hex) u.uAccent.value.set(A.hex); u.uTwo.value=A.hex2?1:0; if(A.hex2) u.uAccent2.value.set(A.hex2);
   g.visible=true;
+  return g;
 }
+
+/* A complete picture of one piece, drawn from its 3D garment: the colour and pattern she's
+   chosen, with none of the parts a worn photo hides behind an arm or a jacket. */
+async function cleanPicture(it){
+  if(!v3 || !G[it.shape]) return null;
+  const {renderer,camera,root,scene}=v3, yaw=root.rotation.y;
+  Object.values(v3.bodies).forEach(b=>b.visible=false);
+  v3.made.forEach(g=>g.visible=false);
+  v3.contact.visible=false;
+  const floor=scene.children.find(o=>o.isMesh && o.receiveShadow); if(floor) floor.visible=false;     // the shadow catcher
+  const g=garment(it.shape,it.color,0,0,it);
+  root.rotation.y=0; root.updateMatrixWorld(true);
+  const box=new T.Box3().setFromObject(g), c=box.getCenter(new T.Vector3()), sz=box.getSize(new T.Vector3());
+  const pad=1.1, k=900/Math.max(sz.x,sz.y,.05), W=Math.max(64,Math.round(sz.x*pad*k)), H=Math.max(64,Math.round(sz.y*pad*k));
+  camera.aspect=W/H;
+  const t=Math.tan(camera.fov*Math.PI/360), dist=Math.max(sz.y*pad/(2*t), sz.x*pad/(2*t*camera.aspect))+sz.z/2+.1;
+  camera.position.set(c.x,c.y,c.z+dist); camera.lookAt(c); camera.updateProjectionMatrix();
+  const pr=renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W,H,false);
+  renderer.render(scene,camera);
+  const out=document.createElement('canvas'); out.width=W; out.height=H; out.getContext('2d').drawImage(renderer.domElement,0,0);
+  renderer.setPixelRatio(pr); v3.size=''; v3.contact.visible=true; if(floor) floor.visible=true; root.rotation.y=yaw; v3.sig='';
+  render3D();
+  return {src:out.toDataURL('image/webp',.92), w:W, h:H};
+}
+async function setClean(it,on){
+  if(on){
+    const r=await cleanPicture(it); if(!r) return false;
+    it.cutSrc=it.cutSrc||it.src; it.src=r.src; it.natW=r.w; it.natH=r.h; it.clean=true; it.cutMode='clean';
+  }else if(it.cutSrc){
+    const img=await loadImg(it.cutSrc);
+    it.src=it.cutSrc; it.natW=img.width; it.natH=img.height; it.clean=false; it.cutMode='outfit';
+  }
+  await refit(it);
+  return true;
+}
+let cleanTimer=0;
+const refreshClean = it => { if(!it?.clean) return; clearTimeout(cleanTimer); cleanTimer=setTimeout(async()=>{ if(await setClean(it,true)){ renderAll(); if(editing===it) syncSheet(); save(); } },300); };
 
 function dress3D(){
   const worn=state.items.filter(i=>i.worn && G[i.shape]);
-  const sig=JSON.stringify([state.pose, worn.map(i=>[i.shape,i.color,i.accent,i.pattern])]);
+  const sig=JSON.stringify([state.pose, worn.map(i=>[i.shape,i.color,i.accent,i.accent2,i.pattern])]);
   if(sig===v3.sig) return;
   v3.sig=sig;
   Object.values(v3.bodies).forEach(b=>b.visible=false);

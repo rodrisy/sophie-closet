@@ -168,6 +168,13 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
 - Items can carry `accent` + `pattern` (plain / stripes / trim). Stripes and trim are a shader on the
   cloth material (`stripeable`); on shoes the accent is the sole and laces. Detected by `accentOf3`,
   editable in the sheet and in the review. Shapes added: `flats`, `cap`, `belt`.
+- *Clean pictures*: pieces found in a photo are stored as a 3D render of their generic garment
+  (`cleanPicture` / `setClean`: the garment alone, no body, shadow or floor), because cutting a worn
+  photo leaves holes and half sleeves. `it.cutSrc` keeps the photo cut-out; the sheet's "Use clean
+  picture" button swaps back and forth, and colour/pattern/shape edits re-render it (`refreshClean`).
+- *Prints*: `accentOf3` calls a low-colour piece with a wide lightness spread a print (`pattern:'spots'`,
+  `accent` dark, `accent2` light): the shader paints noise blobs in those colours. Grey cheetah fur.
+- Belt is slimmer when outerwear is worn (`under`), so an open jacket covers it.
 - The test stubs `findOutfit`. Check real detection by hand with full-body photos.
 - The outliner derives from NVIDIA's SegFormer, licensed for non-commercial use.
   Fine here; swap it if this ever becomes a product.
