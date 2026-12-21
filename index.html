@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
 <style>
-  :root{
+  :root{--gate-spots:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='%23000'%3E%3Cellipse cx='22' cy='26' rx='8' ry='6.5' transform='rotate(-18 22 26)'/%3E%3Cellipse cx='62' cy='12' rx='6.5' ry='5' transform='rotate(24 62 12)'/%3E%3Cellipse cx='104' cy='34' rx='9' ry='6.8' transform='rotate(-8 104 34)'/%3E%3Cellipse cx='142' cy='18' rx='7' ry='5.6' transform='rotate(32 142 18)'/%3E%3Cellipse cx='-18' cy='18' rx='7' ry='5.6' transform='rotate(32 -18 18)'/%3E%3Cellipse cx='40' cy='64' rx='7.5' ry='6' transform='rotate(12 40 64)'/%3E%3Cellipse cx='84' cy='58' rx='6' ry='8' transform='rotate(-26 84 58)'/%3E%3Cellipse cx='126' cy='78' rx='8.5' ry='6' transform='rotate(16 126 78)'/%3E%3Cellipse cx='16' cy='98' rx='6.4' ry='8.2' transform='rotate(-34 16 98)'/%3E%3Cellipse cx='58' cy='106' rx='9' ry='6.4' transform='rotate(8 58 106)'/%3E%3Cellipse cx='98' cy='120' rx='6.8' ry='5.4' transform='rotate(-14 98 120)'/%3E%3Cellipse cx='150' cy='112' rx='7.6' ry='6' transform='rotate(22 150 112)'/%3E%3Cellipse cx='-10' cy='112' rx='7.6' ry='6' transform='rotate(22 -10 112)'/%3E%3Cellipse cx='34' cy='140' rx='6.2' ry='8' transform='rotate(28 34 140)'/%3E%3Cellipse cx='78' cy='150' rx='8' ry='5.8' transform='rotate(-20 78 150)'/%3E%3Cellipse cx='78' cy='-10' rx='8' ry='5.8' transform='rotate(-20 78 -10)'/%3E%3Cellipse cx='118' cy='148' rx='6' ry='7' transform='rotate(10 118 148)'/%3E%3Cellipse cx='118' cy='-12' rx='6' ry='7' transform='rotate(10 118 -12)'/%3E%3C/g%3E%3C/svg%3E");
     color-scheme:light;
     --bg:#fff; --soft:#f5f4f6; --line:#e5e3e8; --line-2:#cfccd4;
     --ink:#18171a; --muted:#68656e; --accent:#b5123b; --accent-soft:#fbeaef;
@@ -73,16 +73,28 @@
   input[type=range]{width:100%;accent-color:var(--ink);margin:0;height:24px}
 
   /* ---------- PASSCODE ---------- */
-  #gate{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;
-    justify-content:center;padding:24px;transition:opacity .35s}
+  /* always dark, whatever the theme: a spotted dark page with one slot per letter */
+  #gate{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:26px;padding:24px;color:#f4ecdf;transition:opacity .5s ease;
+    background:radial-gradient(90% 70% at 50% 42%,#2a2014 0%,#0d0b09 70%)}
+  #gate::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.09;
+    background:var(--gate-spots) 0 0/200px 200px}
+  #gate>*{position:relative}
   #gate.hide{opacity:0;pointer-events:none}
-  #gate form{width:100%;max-width:320px;display:grid;gap:12px}
-  #gate .brand{font-size:34px;margin-bottom:20px}
-  #gate .brand svg{width:32px;height:32px}
-  #gate .field{height:48px}
-  #gate .btn{min-height:48px}
-  #gate .err{color:var(--accent);min-height:20px;font-size:13px}
-  #gate.bad .field{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  #gate .slots{position:relative;display:flex;gap:clamp(5px,1.8vw,10px)}
+  #gate .slot{width:clamp(30px,9vw,42px);height:clamp(42px,12vw,56px);border-radius:10px;
+    border:1px solid #39332c;background:rgba(255,255,255,.03);display:grid;place-items:center;
+    transition:border-color .2s,background .2s}
+  #gate .slot i{width:9px;height:9px;border-radius:50%;background:#e8b75c;transform:scale(0);transition:transform .15s}
+  #gate .slot.on i{transform:scale(1)}
+  #gate .slot.now{border-color:#e8b75c;background:rgba(232,183,92,.08)}
+  #gate #code{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;
+    font-size:16px;cursor:text;color:transparent;caret-color:transparent}
+  #gate .hint{color:#e8b75c;font-size:12px;letter-spacing:.24em;text-transform:uppercase}
+  #gate.bad .slots{animation:shake .4s}
+  #gate.bad .slot{border-color:#b4433a}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}
+    40%{transform:translateX(9px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
   .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-stretch:78%;
     font-size:22px;letter-spacing:-.01em;line-height:1}
   .brand svg{width:22px;height:22px;color:var(--accent);flex:none}
@@ -99,8 +111,6 @@
   [data-print] .top .brand{background:var(--bg);padding:10px 16px 10px 12px;border-radius:var(--r);margin-left:-12px}
   [data-print] .top .btn,[data-print] .top .icon{box-shadow:0 0 0 3px var(--bg)}
   [data-print] .top .icon{background:var(--bg);margin-left:6px}
-  [data-print] #gate{background:var(--print) 50% 50%/300px}
-  [data-print] #gate form{background:var(--bg);padding:32px 28px 20px;border-radius:20px;max-width:376px;box-shadow:var(--shadow)}
 
   /* ---------- FITTING ROOM ---------- */
   #stageWrap{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
@@ -331,13 +341,11 @@
 </svg>
 
 <div id="gate">
-  <form>
-    <h1 class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>Sophie’s Closet</h1>
+  <form class="slots" id="slots" autocomplete="off">
     <label for="code" class="sr">Passcode</label>
-    <input class="field" id="code" type="password" placeholder="Passcode" autocomplete="off" spellcheck="false">
-    <button class="btn go">Open closet</button>
-    <p class="err" id="gateErr" role="alert"></p>
+    <input id="code" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="40">
   </form>
+  <div class="hint">sophie’s closet</div>
 </div>
 
 <div id="app">
@@ -3453,20 +3461,34 @@ async function enter(){
   await setView(state.view);
 }
 
-$('#gate form').addEventListener('submit', e=>{
-  e.preventDefault();
+const slots = $('#slots');
+slots.insertAdjacentHTML('afterbegin', PASSCODE.split('').map(()=>'<span class="slot"><i></i></span>').join(''));
+const slotEls = [...slots.querySelectorAll('.slot')];
+function paintSlots(){
+  const n = code.value.length;
+  slotEls.forEach((el,i)=>{ el.classList.toggle('on', i<n); el.classList.toggle('now', i===Math.min(n,slotEls.length-1) && document.activeElement===code); });
+}
+let entering = false;
+function tryCode(){
+  if(entering) return;
   if(code.value.trim().toLowerCase() === PASSCODE){
+    entering = true;
     sessionStorage.setItem('sc-in','1');
-    code.blur();
+    code.blur(); paintSlots();
     enter();
   }else{
     gate.classList.add('bad');
-    $('#gateErr').textContent = "That's not the passcode. Try again.";
-    code.select();
+    setTimeout(()=>{ gate.classList.remove('bad'); code.value=''; paintSlots(); },450);
   }
+}
+slots.addEventListener('submit', e=>{ e.preventDefault(); tryCode(); });
+code.addEventListener('input', ()=>{
+  gate.classList.remove('bad'); paintSlots();
+  if(code.value.length >= PASSCODE.length) tryCode();
 });
-code.oninput = () => { gate.classList.remove('bad'); $('#gateErr').textContent=''; };
-
+code.addEventListener('focus', paintSlots); code.addEventListener('blur', paintSlots);
+gate.addEventListener('pointerdown', ()=>setTimeout(()=>code.focus(),0));
+paintSlots();
 if(sessionStorage.getItem('sc-in')) enter();
 else setTimeout(()=>code.focus(),300);
 </script>
