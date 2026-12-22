@@ -18,7 +18,7 @@ const is = (label, got, want) => {
 for(const [name,want] of Object.entries({
   'Denim Jacket':'jacket', 'Wide Leg Jeans':'wide', 'Bootcut jeans':'wide', 'black_skinny-jeans.png':'skinny',
   'jeans.png':'straight', 'coat.png':'coat', 'Short Sleeve T-Shirt':'tee', 'Linen Shorts':'shorts',
-  'Dress Shirt':'shirt', 'Shirt Dress':'dress', 'Cropped Hoodie':'hoodie', 'Pleated Mini Skirt':'mini',
+  'Dress Shirt':'shirt', 'Shirt Dress':'dress', 'Cropped Hoodie':'hoodie', 'Pleated Mini Skirt':'mini', 'Short Skirt':'short', 'Denim Mini Skirt':'short', 'Black Leather Miniskirt':'short', 'Short Sleeve Shirt':'tee',
   'Pleated Skirt':'midi', 'Baggy Jeans':'wide', 'Leather ankle boots':'boots', 'Ribbed Tank Top':'tank', 'Satin Cami Top':'cami', 'Halter Neck Top':'halter', 'Vest Top':'tank', 'Satin Slip Dress':'slip', 'Mini Dress':'minidress',
   'Peplum Blouse':'blouse',
   'Crew Neck Sweater':'long', 'WhatsApp Image 2026.jpg':null, 'IMG_2041.HEIC':null, 'landscape.png':null

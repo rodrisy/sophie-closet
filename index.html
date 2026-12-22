@@ -1027,7 +1027,8 @@ const SHAPES = {
   coat:     {cat:'outerwear', label:'Long coat',     re:/\b(coat|overcoat|trench|parka)\b/},
   jacket:   {cat:'outerwear', label:'Jacket',        re:/\b(jacket|blazer|cardigan|bomber|puffer|overshirt|shacket|gilet)\b/},
   hoodie:   {cat:'top',       label:'Hoodie',        re:/\b(hoodie|hooded|hoody)\b/},
-  mini:     {cat:'bottom',    label:'Mini skirt',    re:/\b(mini skirt|miniskirt|skort)\b/},
+  short:    {cat:'bottom',    label:'Short skirt',   re:/\b((short|micro|tube|bodycon|fitted) (\w+ )?skirt|(micro|denim|leather|suede|tweed|bodycon|fitted|straight|pencil) (\w+ )?mini ?skirt)\b/},
+  mini:     {cat:'bottom',    label:'Flared skirt',  re:/\b(mini skirt|miniskirt|skort)\b/},
   midi:     {cat:'bottom',    label:'Long skirt',    re:/\bskirt\b/},
   shorts:   {cat:'bottom',    label:'Shorts',        re:/\bshorts\b/},
   wide:     {cat:'bottom',    label:'Wide trousers', re:/\b(wide|flared?|bootcut|baggy|palazzo)\b.*\b(jeans?|trousers?|pants?)\b|\bculottes\b/},
@@ -2051,7 +2052,7 @@ async function findOutfit(photo, say=()=>{}){
     const says=n=>nm===n ? 20 : nm ? .3 : 1;
     k.trousers*=(bare>.12 ? .2 : bare<.02 ? 30 : 6)*says('pants'); k.skirt*=says('skirt'); k.shorts*=says('shorts')*(bare>.25 ? 1 : .05);
     const kind=Object.keys(k).sort((a,b)=>k[b]-k[a])[0];
-    if(kind==='skirt') return {cat:'bottom',shape:bare>.12?'mini':'midi',word:'skirt'};
+    if(kind==='skirt') return {cat:'bottom',shape:bare<=.12?'midi':classifySilhouette(p.rgba,p.w,p.h)==='mini'?'mini':'short',word:'skirt'};
     if(kind==='shorts') return {cat:'bottom',shape:'shorts',word:'shorts'};
     const cutAt=looksLike(down,['wideleg','straightleg','skinnyleg']), jeans=looksLike(down,['jeans','sweatpants','smart']);
     return {cat:'bottom',shape:cutAt.wideleg>.75?'wide':cutAt.skinnyleg>.85&&classifySilhouette(p.rgba,p.w,p.h)==='skinny'?'skinny':'straight',word:jeans.jeans>.5?'jeans':jeans.sweatpants>.6?'joggers':'trousers'};
@@ -2368,7 +2369,7 @@ function patternOf(p, light){
   const hue=l=>Math.sqrt((l[1]-main.lab[1])**2+(l[2]-main.lab[2])**2), hex=q=>labHex(trueTone(q.lab));
   const other=g.slice(1).filter(q=>q.share>.04 && !skinny(q.lab) && (Math.abs(q.lab[0]-main.lab[0])>26 || hue(q.lab)>16)), big=other[0];
   if(p.cat==='shoes') return big && big.share>.05 ? {pattern:'trim',accent:hex(big)} : {pattern:'plain'};
-  const legs=['straight','wide','skinny','shorts'].includes(p.shape), skirt=p.shape==='mini'||p.shape==='midi';
+  const legs=['straight','wide','skinny','shorts'].includes(p.shape), skirt=['short','mini','midi'].includes(p.shape);
   const k={checked:0,striped:0,pinstriped:0,animal:0,floral:0,...looksLike(p.e,legs ? ['plaintrousers','pinstriped'] : skirt ? ['plainskirt','checkedskirt','printskirt'] : p.cat==='outerwear' ? ['plaincoat','tweed','furry','animal'] : ['plaintop2','striped','checked','floral','sequin'])};
   const shade=(d)=>labHex([Math.max(4,Math.min(98,main.lab[0]+d)),main.lab[1],main.lab[2]]);
   if(!p.e) return {pattern:'plain',accent:big?hex(big):undefined};
@@ -2564,7 +2565,7 @@ function renderPieces(){
       <div><input class="field" aria-label="Name" maxlength="60" spellcheck="false" autocomplete="off">
       <select class="field" aria-label="Type"></select>
       ${p.accent&&SHAPES[p.shape]?`<select class="field pat" aria-label="Pattern in 3D"></select>`:''}
-      ${p.rgba&&(isDress(p)||p.shape==='mini'||p.shape==='midi')?'<button class="link split" type="button">It’s two pieces: split into top and bottoms</button>':''}
+      ${p.rgba&&(isDress(p)||['short','mini','midi'].includes(p.shape))?'<button class="link split" type="button">It’s two pieces: split into top and bottoms</button>':''}
       ${state.items.length?'<select class="field mine" aria-label="Already in my closet"></select>':''}
       ${p.twin?`<label class="twin"><input type="checkbox"${p.same?' checked':''}><span></span></label>`:''}</div>`;
     d.querySelector('img').src=p.src;
@@ -3789,7 +3790,7 @@ const waistband = c => panel(c.d,{top:1.047,hem:1.012,ease:.018+c.up,nv:6});
 
 // trousers are one solid: hips and both legs blended, squared off at the hem
 const PANTS = {shorts:.25, skinny:.97, straight:.97, wide:.97};        // how far down the leg
-const SKIRTS = {mini:.19, midi:.3, dress:.25, slip:.28, minidress:.2};                         // skin hidden under these, so a step can't poke through
+const SKIRTS = {short:.13, mini:.19, midi:.3, dress:.25, slip:.28, minidress:.2};                         // skin hidden under these, so a step can't poke through
 function trousers(c,t1,r,out=0){
   const inside=ringD(y=>hang(y,c.under,0),0,2,c.under);
   const torso=torsoD(), b=blob([-.32,.02,-.42],[.32,1.07,.42],.0085), e=.012+c.up;
@@ -3802,6 +3803,19 @@ function trousers(c,t1,r,out=0){
     return inside(x,y,z)-.01-Math.max(0,.88-y)*.6;
   });
   return b.cut((x,y)=>y-(c.under ? .94 : 1.045)).mesh(c.m);          // no waist bulk under an untucked top
+}
+/* A close skirt: one solid round both thighs, wherever the pose puts them, cut
+   level at the hem. A panel hangs straight down, so a step would go through it. */
+function closeSkirt(c,hem){
+  const inside=ringD(y=>hang(y,c.under,0),0,2,c.under), torso=torsoD(), e=.014+c.up, {legL:L,legR:R}=c.P;
+  const b=blob([-.3,hem-.03,-.3],[.3,1.07,.34],.008);
+  b.add([-.22,.8,-.18],[.22,1.06,.16],(x,y,z)=>torso(x,y,z)-e);
+  for(let i=0;i<=6;i++){
+    const k=i/6*.6, at=P=>P[0].map((v,n)=>lerp(v,P[1][n],k)), r=legR(k*.5)+e+.004;
+    b.seg(at(L),at(R),r,r,.03);
+  }
+  if(c.under) b.cut((x,y,z)=>inside(x,y,z)-.01-Math.max(0,.88-y)*.6);        // as the trousers do
+  return b.cut((x,y)=>Math.max(y-(c.under ? .94 : 1.045),hem-y)).mesh(c.m);
 }
 const legs = (c,shape,r,out) => [trousers(c,PANTS[shape],r,out), ...(c.under ? [] : [waistband(c)])];
 
@@ -3949,6 +3963,7 @@ const G = {
   skinny:   c => legs(c,'skinny', t=>legR(t)+.009),
   straight: c => legs(c,'straight', t=>ramp(t,[[0,.104],[.45,.08],[1,.072]])),
   wide:     c => legs(c,'wide', t=>ramp(t,[[0,.104],[.35,.094],[1,.108]]),.028),
+  short:    c => [closeSkirt(c,.735), ...(c.under ? [] : [waistband(c)])],
   mini: c => [
     panel(c.m,{top:1.045, hem:.67, ...skirtTop(c), flare:.32, fold:.011, folds:12}),
     waistband(c)

@@ -42,7 +42,7 @@ still no bundler needed.
 ## How it works
 
 **3D view (the default).** three.js, pinned and pulled from a CDN on first use,
-so still one file. Nobody wears the photo: each item is matched to one of 27
+so still one file. Nobody wears the photo: each item is matched to one of 28
 generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 "a hoodie like that one", not a replica.
 - *Matching* (`matchShape`): words in the file name or product title first, then
