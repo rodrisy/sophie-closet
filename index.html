@@ -587,7 +587,7 @@
    photos themselves. Local only, nothing wired to a backend yet.
    ============================================================ */
 
-const PASSCODE = 'waterlady';
+const PASSCODE = 'lucyrules';
 
 const POSES = {stand:'Standing', hip:'Hip', walk:'Walking'};     // joints are in POSE3
 const FIGURES = {sophie:'You', real:'You, for real', fox:'Nieve the fox'};   // heads are in HEADS; `real` is only there once a file has brought state.face
@@ -655,72 +655,6 @@ function applyTheme(){
 
 /* ---------- STATE ---------- */
 let state = { theme:'cheetah', pose:'stand', backdrop:0, view:'3d', figure:'sophie', pics:'photo', rack:{by:'type',size:'m',pics:'photo'}, items:[], looks:[] };
-
-/* Starter pieces, drawn rather than photographed, so a new closet has
-   something to try on.                                             */
-const STARTER_BOX = {hoodie:[14,10,212,226], hoodieBack:[14,10,212,226], jeans:[58,15,124,253], boots:[18,22,178,196]};
-const STARTERS = [
-  {name:'Cream lips hoodie',  shape:'hoodie',   cat:'top',    color:'#f0ebdd', art:'hoodieBack', base:.507, worn:true},
-  {name:'Green hoodie',       shape:'hoodie',   cat:'top',    color:'#73846a', art:'hoodie',     base:.507},
-  {name:'Dark straight jeans',shape:'straight', cat:'bottom', color:'#2c3f66', art:'jeans',      base:.533, worn:true},
-  {name:'Black ankle boots',  shape:'boots',    cat:'shoes',  color:'#202024', art:'boots',      base:.34, worn:true}
-];
-function starterArt(kind, color){
-  const line='stroke="#000" stroke-opacity=".22" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"';
-  const sleeve='M84 64C68 68 52 74 45 88L18 208q-2 9 7 11l18 4q8 1 10-7l14-64v80q0 9 9 9h88q9 0 9-9v-80l14 64q2 8 10 7l18-4q9-2 7-11L195 88c-7-14-23-20-39-24z';
-  const hoodie=`<path fill="${color}" d="${sleeve}"/><path fill="url(#s)" d="${sleeve}"/>
-    <path ${line} d="M67 152l2-40M173 152l-2-40M67 222h106M22 203l26 6M218 203l-26 6"/>`;
-  const lips='M-13 0Q-7-8 0-4 7-8 13 0 7 9 0 9-7 9-13 0Z';
-  const art={
-    hoodie:`${hoodie}<path fill="${color}" d="M82 68C78 34 94 14 120 14s42 20 38 54c-8 14-22 22-38 22s-30-8-38-22z"/>
-      <path fill="#000" fill-opacity=".2" d="M94 64c0-22 10-34 26-34s26 12 26 34c-6 9-15 14-26 14s-20-5-26-14z"/>
-      <path ${line} d="M82 68c8 14 22 22 38 22s30-8 38-22M88 216l10-42h44l10 42"/>
-      <path stroke="#f4f1ea" stroke-width="3" stroke-linecap="round" fill="none" d="M108 88l-2 36M132 88l2 34"/>`,
-    hoodieBack:`${hoodie}<path fill="${color}" d="M82 66C78 32 94 12 120 12s42 20 38 54c-10 12-24 16-38 16s-28-4-38-16z"/>
-      <path fill="url(#s)" d="M82 66C78 32 94 12 120 12s42 20 38 54c-10 12-24 16-38 16s-28-4-38-16z"/>
-      <path ${line} d="M120 13v68M82 66c10 12 24 16 38 16s28-4 38-16"/>
-      ${[0,1,2,3,4,5].map(i=>`<g transform="translate(${91+i%3*29} ${113+(i>2?29:0)})"><path fill="#2348a8" d="M-14-14h28v28h-28z"/>
-        <g transform="rotate(${[-8,6,14,10,-5,-14][i]}) scale(.92)"><path fill="#f0ebdd" d="${lips}"/><path stroke="#2348a8" stroke-width="1.8" fill="none" d="M-11 0Q0 ${i%2?5:2} 11 0"/></g></g>`).join('')}`,
-    jeans:`<path fill="${color}" d="M74 18h92l8 78 4 168h-49l-8-150h-2l-8 150H62l4-168z"/><path fill="url(#s)" d="M74 18h92l8 78 4 168h-49l-8-150h-2l-8 150H62l4-168z"/>
-      <path fill="#000" fill-opacity=".16" d="M73 18h94l1 13H72z"/>
-      <path stroke="#c99b5f" stroke-width="1.3" stroke-dasharray="3 2" fill="none" d="M72 33h96M120 33v62M128 33c0 24-2 38-8 48M78 35c1 14 8 21 20 22M162 35c-1 14-8 21-20 22M64 256h45M131 256h45"/>
-      <circle cx="120" cy="25" r="2.600" fill="#c9a36b"/>`,
-    boots:[0,1].map(i=>`<g transform="translate(${i?10:62} ${i?34:8})"><path fill="${color}" d="M14 24q0-6 6-6h46q6 0 6 6v84c0 14 10 20 30 25 18 5 26 14 26 31v6H14z"/>
-      <path fill="#fff" fill-opacity=".09" d="M20 20h10v140H20zM74 120c8 12 26 14 40 22 8 5 12 10 13 18-12-12-44-12-53-40z"/>
-      <path fill="#0c0c0e" d="M12 168h118v9q0 4-4 4H44v-5h-4v12H16q-4 0-4-4z"/>
-      <path stroke="#fff" stroke-opacity=".2" stroke-width="1.500" fill="none" d="M44 18v60l8 14 8-14V18"/></g>`).join('')
-  }[kind], [x,y,w,h]=STARTER_BOX[kind];
-  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" id="v2" width="${w*2}" height="${h*2}" viewBox="${x} ${y} ${w} ${h}"><defs><linearGradient id="s"><stop stop-opacity=".13"/><stop offset=".3" stop-opacity="0"/><stop offset=".68" stop-opacity="0"/><stop offset="1" stop-opacity=".15"/></linearGradient></defs>${art}</svg>`);
-}
-function seedStarterItems(){
-  // the first versions had other names, ids and drawings; carry those items over
-  const old = {'Nude Project cream hoodie':0, 'Green hoodie':1, 'Dark blue straight jeans':2, 'Black ankle boots':3};
-  const id = s => 'starter-'+s.name.toLowerCase().replace(/[^a-z]+/g,'-');
-  const swaps = {};
-  state.items.forEach(i=>{
-    if(!/^starter-/.test(i.id)) return;
-    const s = STARTERS[old[i.name]] || STARTERS.find(s=>s.name===i.name);
-    if(!s) return;
-    swaps[i.id+'|'+i.color] = id(s);
-    const fresh = i.name!==s.name || !/id%3D%22v2/.test(i.orig);
-    i.id=id(s); i.name=s.name;
-    if(!SHAPES[i.shape]) i.shape=s.shape;                  // 'jeans' was never a shape
-    if(fresh){ i.src=i.orig=starterArt(s.art,s.color); [,,i.natW,i.natH]=STARTER_BOX[s.art]; i.base=s.base; }
-  });
-  state.looks.forEach(l=>l.items.forEach(i=>{ i.id = swaps[i.id+'|'+i.color] || i.id; }));
-
-  if(state.starterSeeded) return;                          // once: a deleted starter stays deleted
-  state.starterSeeded = true;
-  const first = !state.items.length;
-  for(const s of STARTERS){
-    if(state.items.some(i=>i.id===id(s))) continue;
-    const src = starterArt(s.art,s.color), [,,natW,natH] = STARTER_BOX[s.art];
-    state.items.push({id:id(s), name:s.name, cat:s.cat, shape:s.shape, color:s.color, colorSet:true,
-      src, orig:src, natW, natH, base:s.base, tol:32, cutMode:null,
-      dx:0, dy:0, scale:1, rot:0, worn:first && !!s.worn});
-  }
-}
 
 const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -1466,6 +1400,7 @@ function renderTray(){
     host.append(b);
   });
   $('#trayMsg').hidden = worn.length>0;
+  $('#trayMsg').textContent = state.items.length ? 'Tap anything in your closet to try it on.' : 'This is where you’ll see your clothes on.';
   if(!worn.length) lookRowsSwap(false);
   $('#saveLook').hidden = !worn.length;
   const [what,say]=$('#peek').children;                      // the way back to the mirror when it's put away
@@ -1574,10 +1509,10 @@ function renderCloset(){
   if(list.length) return c.replaceChildren(...racks.map(rackHTML));
   c.innerHTML=all.length
     ? `<div class="empty"><b>Nothing like that in here.</b><p>Try a colour or a type, like “red” or “skirt”.</p><div class="row"><button class="btn">Show everything</button></div></div>`
-    : `<div class="empty"><b>Your closet is empty.</b><p>Add a photo of something you own, or a link to it, and it goes here.</p><div class="row"><button class="btn go">Add clothes</button><button class="btn">Open a closet file</button></div></div>`;
+    : `<div class="empty"><b>Your closet is empty.</b><p>Were you sent a closet file? Open it, and everything in it goes here. Or start with a photo of something you own.</p><div class="row"><button class="btn go">Open a closet file</button><button class="btn">Add clothes</button></div></div>`;
   const [one,two]=c.querySelectorAll('button');
-  one.onclick=all.length ? ()=>{ seek=$('#find').value=''; catFilter='all'; renderCloset(); } : openAdd;
-  if(two) two.onclick=()=>$('#restoreFile').click();
+  one.onclick=all.length ? ()=>{ seek=$('#find').value=''; catFilter='all'; renderCloset(); } : ()=>$('#restoreFile').click();
+  if(two) two.onclick=openAdd;
 }
 $('#find').oninput=e=>{ seek=e.target.value; renderCloset(); };
 $$('#rackOpts [data-opt] .btn').forEach(b=>b.onclick=()=>{
@@ -3611,6 +3546,7 @@ $('#restore').onclick = () => { closePops(); $('#restoreFile').click(); };
 $('#restoreFile').onchange = e => {
   const f=e.target.files[0]; e.target.value='';
   if(!f) return;
+  toast('Opening your closet file…',60000);
   const fr=new FileReader();
   fr.onload = async ev => {
     try{
@@ -3618,11 +3554,12 @@ $('#restoreFile').onchange = e => {
       if(d.app!=='sophie-closet' || !d.state) throw new Error('wrong file');
       const before={items:[...state.items],looks:state.looks.map(l=>({...l}))}, fixes=d.replaces||{};
       if(d.state.face){                                       // her own face, for the mannequin
-        state.face=d.state.face; await readFace();
+        const met=!!faceImg; state.face=d.state.face; await readFace();
         if(!faceImg){ delete state.face; throw new Error('no picture in the face'); }
         if(v3?.bodies.real){ v3.root.remove(v3.bodies.real); delete v3.bodies.real; }
         if(v3) v3.sig=''; wallPics.clear();
         if(!(d.state.items||[]).length){ state.figure='real'; buildUI(); renderAll(); renderLooks(); save(); return toast('Your face is on the mannequin. You can switch back under Mannequin.',7000); }
+        if(!met) state.figure=FIGURES[d.state.figure] ? d.state.figure : 'real';
         buildUI();
       }
       const have=new Set(state.items.map(i=>i.id));
@@ -3633,8 +3570,9 @@ $('#restoreFile').onchange = e => {
         state.items.push(it); added++;
       }
       const haveL=new Set(state.looks.map(l=>l.id));
+      let fits=0;
       for(const lk of d.state.looks||[])
-        if(lk.id && !haveL.has(lk.id)) state.looks.push(lk);
+        if(lk.id && !haveL.has(lk.id)){ state.looks.push(lk); fits++; }
       // a corrected file says which older pieces and outfits it stands in for: {old id: new id, or null}
       const gone=before.items.filter(i=>i.id in fixes).length;
       if(gone || before.looks.some(l=>l.id in fixes)){
@@ -3646,7 +3584,9 @@ $('#restoreFile').onchange = e => {
         return toast(`${added} corrected pieces added, ${gone} older ones taken out`,9000,{label:'Undo',fn:()=>{ state.items=before.items; state.looks=before.looks; renderAll(); renderLooks(); save(); }});
       }
       renderAll(); renderLooks(); save(); evenAll();
-      toast(added ? added+' item'+(added>1?'s':'')+' restored' : 'Everything in that backup is already here');
+      const n=(k,w)=>k ? [k+' '+w+(k>1?'s':'')] : [], came=[...n(added,'piece'),...n(fits,'outfit')];
+      if(added && !state.welcomed){ toast(''); teach(0,added+fits>1 ? came.join(' and ') : ''); }
+      else toast(came.length ? came.join(' and ')+' added to your closet' : 'Everything in that file is already here',4000);
     }catch(err){
       console.warn(err);
       toast("That file isn't a closet backup");
@@ -4891,10 +4831,10 @@ function swapOthersOff(it){
 /* ============================================================
    THE FIRST VISIT: three lines, learnt by doing. Put something on,
    see it on her, then bring in your own. Once per closet
-   (state.welcomed), and again from More > How it works.
+   (state.welcomed), when it has something in it, and again from More > How it works.
    ============================================================ */
 let lesson = -1;                                             // -1: no lesson on
-function teach(n){
+function teach(n,came){                                      // came: what a file just brought, said here instead of in a toast on top
   const box=$('#coach'), [say,row]=box.children, mine=state.items.some(i=>!/^starter-/.test(i.id));
   $$('.thumb.here').forEach(d=>d.classList.remove('here'));
   let next=null;
@@ -4908,11 +4848,11 @@ function teach(n){
   if(n===0){
     const name=nameOf(state.items.find(i=>i.id===next.dataset.id));
     next.classList.add('here'); next.scrollIntoView({block:'nearest'});
-    say.textContent=`This is your closet: everything you own, on one page. Tap the ${name[0].toLowerCase()+name.slice(1)} to try it on.`;
+    say.textContent=`${came ? came+' are in your closet.' : 'This is your closet: everything you own, on one page.'} Tap the ${name[0].toLowerCase()+name.slice(1)} to try it on.`;
   }else if(n===1) say.textContent=`That’s it on ${onWho()}. Drag to see it from every side, and press Save outfit if you like the look.`;
   else say.textContent=mine
     ? 'Search finds a piece by name or colour, and View sorts them. Every look you save is under Outfits.'
-    : 'These pieces are only examples. Bring in your own: a photo of one thing, a photo of you in an outfit, or a link from a shop.';
+    : 'Bring in your clothes: a closet file, a photo of one thing, a photo of you in an outfit, or a link from a shop.';
   const go=(label,fn,main)=>{ const b=document.createElement('button'); b.textContent=label; if(main) b.className='btn go'; b.onclick=fn; return b; };
   row.replaceChildren(...n<2 ? [...n ? [go('Next',()=>teach(2),true)] : [], go('Skip',()=>teach(-1))]
     : mine ? [go('Got it',()=>teach(-1),true)]
@@ -5016,7 +4956,6 @@ async function enter(shut=true){                             // shut: the passco
   await readFace();
   if(!FIGURES[state.figure] || (state.figure==='real' && !faceImg)) state.figure='sophie';
   state.looks = state.looks || [];
-  seedStarterItems();
   for(const it of state.items){ await photoFirst(it); await matchShape(it); }     // closets from older versions
   save();
 
@@ -5025,7 +4964,7 @@ async function enter(shut=true){                             // shut: the passco
   buildUI(); renderLooks();
   renderCloset();
   await setView(state.view);
-  if(!state.welcomed && !$('.veil.on')) teach(0);
+  if(!state.welcomed && state.items.length && !$('.veil.on')) teach(0);
   evenAll();
 }
 

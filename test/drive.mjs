@@ -9,7 +9,10 @@ const ph = await browser.newContext({viewport:{width:390,height:844},isMobile:tr
 const pp = await ph.newPage();
 pp.on('pageerror', e => errs.push('phone pageerror: '+e.message));
 await pp.goto('http://localhost:8070/index.html');
-await pp.fill('#code','waterlady'); await pp.press('#code','Enter');
+await pp.fill('#code','lucyrules'); await pp.press('#code','Enter');
+await pp.waitForSelector('#closet .empty'); await pp.waitForTimeout(400); await pp.screenshot({path:D+'/shots/08a-phone-empty.png'});
+if(await pp.locator('#coach.on').count() || await pp.evaluate(()=>state.items.length+state.looks.length)) errs.push('phone: a new closet is not empty');
+await pp.setInputFiles('#restoreFile', D+'/four-pieces.json');
 await pp.waitForSelector('#coach.on'); await pp.waitForTimeout(700);
 await pp.screenshot({path:D+'/shots/08b-phone-welcome.png'});
 await pp.click('#coach .row button'); await pp.waitForTimeout(500);          // Skip
@@ -53,9 +56,15 @@ await page.screenshot({path:D+'/shots/01-gate.png'});
 await page.fill('#code','nope'); await page.press('#code','Enter');
 await page.waitForTimeout(300);
 if(await page.locator('#app.on').count()) errs.push('wrong passcode let us in!');
-await page.fill('#code','waterlady'); await page.press('#code','Enter');
+await page.fill('#code','lucyrules'); await page.press('#code','Enter');
 await page.waitForSelector('#app.on');
-// a new visitor learns by doing: put a piece on, see it on her, then bring in your own
+// a new closet is empty, and the first thing it offers is opening a file
+await page.waitForSelector('#closet .empty'); await page.waitForTimeout(400);
+await page.screenshot({path:D+'/shots/01b-empty.png'});
+if(await page.locator('#coach.on').count() || await page.evaluate(()=>state.items.length+state.looks.length)) errs.push('a new closet is not empty');
+const [picker]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.click('#closet .empty .btn.go')]);
+await picker.setFiles(D+'/four-pieces.json');
+// then a new visitor learns by doing: put a piece on, see it on her, then bring in your own
 await page.waitForSelector('#coach.on'); await page.waitForTimeout(600);
 await page.screenshot({path:D+'/shots/02-welcome.png'});
 const first=await page.locator('#closet .thumb.here').getAttribute('data-id');
@@ -69,10 +78,10 @@ if(!await page.locator('#add.on').isVisible() || await page.locator('#coach.on')
 await page.click('#addClose');
 await page.waitForTimeout(300);
 await page.screenshot({path:D+'/shots/02c-first-visit.png'});
-await page.waitForFunction(()=>document.querySelectorAll('#closet .thumb').length===4,null,{timeout:15000});   // the starters
-const base = await page.locator('#closet .thumb').count();   // starter pieces ship with the app
+await page.waitForFunction(()=>document.querySelectorAll('#closet .thumb').length===4,null,{timeout:15000});   // the four pieces in that file
+const base = await page.locator('#closet .thumb').count();
 if(await page.evaluate(()=>$$('.rack').map(r=>r.dataset.rack+$$(`[data-rack=${r.dataset.rack}] .thumb`).length).join())!=='top2,bottom1,shoes1') errs.push('pieces are not on their own rails');
-// the examples can be cleared away in one go, and put back
+// closets from before came with these as examples, which can be cleared away in one go, and put back
 await page.click('#sampleOff');
 if(await page.locator('#closet .thumb').count() || !await page.locator('#closet .empty').isVisible()) errs.push('examples were not removed');
 await page.click('#toast button');

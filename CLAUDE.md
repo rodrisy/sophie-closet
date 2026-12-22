@@ -8,7 +8,7 @@ comes first; the mannequin stands beside it. Built for one person; not a product
 ## Running it
 
 It is one static file. Open `index.html` in a browser — no build, no server, no
-dependencies. The passcode is `waterlady`.
+dependencies. The passcode is `lucyrules`.
 
 For link import to work the page needs a real origin (`file://` is fine for
 everything else):
@@ -103,8 +103,9 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   Playwright) then `test/face.py`; photos and results stay in `assets/`, which git ignores. The first photo gives skin, eyes and lips,
   the rest only the shape. Only use photos where she's wearing makeup. The plain head is fitted to her
   face to about 2 mm: if it is changed, check her jaw from the side, or a crease comes back.
-- *Starter pieces* (`starterGarments`) are seeded once per closet
-  (`state.starterSeeded`), so deleting one sticks.
+- *A new closet is empty*: nothing of ours is put in it. The empty page offers "Open a closet file" first, because that is how
+  Sophie's clothes arrive, and the welcome (`teach`) starts once there is something to tap. Closets from before may still hold
+  four drawn examples (ids `starter-…`); the tests open the same four from `test/fixtures/four-pieces.json`.
 
 **Collage view** lays the photos themselves out like a flat-lay. The Photos / 3D models switch
 (`state.pics`) swaps every piece for a render of its 3D garment; one item can also be set to its
@@ -147,7 +148,7 @@ the picture's own shape decide the rest, so coats are big and belts long and thi
 - A coat worn open is cut out as two strips. `torn` spots those (the cut-out covers under 61% of its own
   outline) and starts them on their 3D picture (`it.pic`); "Use your photo" in the sheet puts the photo back.
   Of her 62 cut-outs it picks 7, all shredded; the nearest whole one scores .62, so don't raise it.
-- While only starter pieces are there, a note says they're examples and offers to remove them.
+- In older closets where only the drawn examples are left, a note says so and offers to remove them.
 
 **Outfits** (`renderLooks`, `drawFits`). Every saved outfit as photo, figure and pieces. The last two
 are drawn by `figurePicture` and `drawBoard` from what the outfit saved (`lookItems`), never by putting
