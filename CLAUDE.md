@@ -97,12 +97,15 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   and body so there's no seam). Her colours are `FOX`. Keep her our own; don't restyle her into a film's fox (no yellow
   apple dress, no amber eyes). Hats sit `lift` higher on her, and her ears stand up behind them.
   A new figure is a line in `FIGURES` and a function in `HEADS`.
-- *You, for real* (`realHead`, `state.face`): her own face from her photos, wrapped onto a plain head. The face is NOT in the
-  repo or on the site, which are public: it comes in a closet file (`{state:{face}}`), stays in her browser, and travels in
-  her backups. The mannequin is only offered once a face is there (`faceImg`). Made with `test/face.mjs` (finds the face,
-  Playwright) then `test/face.py`; photos and results stay in `assets/`, which git ignores. The first photo gives skin, eyes and lips,
-  the rest only the shape. Only use photos where she's wearing makeup. The plain head is fitted to her
-  face to about 2 mm: if it is changed, check her jaw from the side, or a crease comes back.
+- *Her own face* (`realHead`, `state.face`, `who`): ten photos of her face, wrapped onto a plain head, a new one every half second,
+  shuffled (`nextFace`; it holds still if the device asks for less motion). It belongs to "You": the Face setting (`#faceOpts`,
+  `state.faceOff`) swaps between Photos of you and Drawn, and the photos stay saved either way. The faces are NOT in the repo or on
+  the site, which are public: they come in a closet file (`{state:{face}}`), stay in her browser, and travel in her backups. The
+  setting only shows once they are there. Made with `test/face.mjs` (finds the face, Playwright) then `test/face.py`; photos and
+  results stay in `assets/`, which git ignores. All ten share one head shape, so only the picture is swapped; the first
+  photo should be straight on, and gives the others their eye colour and lipstick. Only use photos where she's wearing makeup, and
+  check that lashes and lips still show afterwards. The plain head is fitted to her face to about 2 mm: if it is changed, check
+  her jaw from the side, or a crease comes back.
 - *A new closet is empty*: nothing of ours is put in it. The empty page offers "Open a closet file" first, because that is how
   Sophie's clothes arrive, and the welcome (`teach`) starts once there is something to tap. Closets from before may still hold
   four drawn examples (ids `starter-…`); the tests open the same four from `test/fixtures/four-pieces.json`.

@@ -440,6 +440,7 @@
           <button class="word" id="mirrorX">Close</button>
           <div class="pop" id="scene">
             <div class="grp only3d"><h3>Mannequin</h3><div class="seg" id="figures" role="group" aria-label="Mannequin"></div></div>
+            <div class="grp only3d" id="faceRow" hidden><h3>Face</h3><div class="seg" id="faceOpts" role="group" aria-label="Face"></div></div>
             <div class="grp only3d"><h3>Pose</h3><div class="seg" id="poses" role="group" aria-label="Pose"></div></div>
             <div class="grp gTheme"><h3>Theme</h3><div class="themes" id="themes" role="group" aria-label="Theme"></div></div>
             <div class="grp gBack"><h3>Background</h3><div class="swatches" id="backdrops" role="group" aria-label="Background"></div></div>
@@ -590,7 +591,7 @@
 const PASSCODE = 'lucyrules';
 
 const POSES = {stand:'Standing', hip:'Hip', walk:'Walking'};     // joints are in POSE3
-const FIGURES = {sophie:'You', real:'You, for real', fox:'Nieve the fox'};   // heads are in HEADS; `real` is only there once a file has brought state.face
+const FIGURES = {sophie:'You', fox:'Nieve the fox'};                     // heads are in HEADS; `who` says which one is on
 const onWho = () => state.figure!=='fox' ? 'you' : FIGURES[state.figure].split(' ')[0];      // the app talks to her: "see it on you"
 
 /* ---------- CATEGORIES ----------
@@ -3222,13 +3223,20 @@ function buildUI(){
   const fg = $('#figures');
   fg.innerHTML = '';
   Object.entries(FIGURES).forEach(([k,label])=>{
-    if(k==='real' && !faceImg) return;
     const b = document.createElement('button');
     b.className = 'btn' + (state.figure===k ? ' on':'');
     b.textContent = label; b.setAttribute('aria-pressed',state.figure===k);
     b.onclick = () => { state.figure=k; buildUI(); renderAll(); save(); if(tab==='looks') drawFits(); };
     fg.append(b);
   });
+  // her own face, once a file has brought it, can be taken off and put back
+  $('#faceRow').hidden = !faces.length || state.figure!=='sophie';
+  $('#faceOpts').replaceChildren(...[['Photos of you',false],['Drawn',true]].map(([label,off])=>{
+    const b=document.createElement('button'), on=!!state.faceOff===off;
+    b.className='btn'+(on ? ' on':''); b.textContent=label; b.setAttribute('aria-pressed',on);
+    b.onclick=()=>{ state.faceOff=off; buildUI(); renderAll(); save(); if(tab==='looks') drawFits(); };
+    return b;
+  }));
 
   const bd = $('#backdrops');
   bd.innerHTML = '';
@@ -3350,7 +3358,7 @@ $('#shuffle').onclick = () => {
 const wallPics = new Map();
 let wallRun = 0, wallLook = null;                            // the outfit that's open
 const lookItems = lk => state.items.flatMap(it=>{ const sv=lk.items.find(x=>x.id===it.id); return sv ? [{...it,...asSaved(sv,it)}] : []; });      // in closet order: it decides what goes over what
-const lookKey = (lk,worn) => JSON.stringify([lk.pose,state.figure,worn.map(i=>[i.id,modelKey(i),i.cat,i.dx,i.dy,i.scale,i.rot,i.pic,i.src.length,i.base])]);
+const lookKey = (lk,worn) => JSON.stringify([lk.pose,who(),worn.map(i=>[i.id,modelKey(i),i.cat,i.dx,i.dy,i.scale,i.rot,i.pic,i.src.length,i.base])]);
 const cardOf = lk => lk && $(`#looks [data-id="${CSS.escape(lk.id)}"]`);
 const markFit = () => $$('#looks .look').forEach(c=>{ const on=c.dataset.id===wallLook?.id; c.classList.toggle('on',on); c.querySelector('.open').setAttribute('aria-pressed',on); });
 
@@ -3419,6 +3427,7 @@ async function drawFits(){
     try{
       if(solid){
         for(const it of worn) if(wantsModel(it) && !modelPics.has(modelKey(it))){ const m=cleanPicture(it); if(m) modelPics.set(modelKey(it),m); }
+        if(who()==='real') nextFace();                       // not the same look on her in every outfit
         pics.solid=figurePicture(worn, POSES[lk.pose] ? lk.pose : 'stand', 400, 600);
       }
       const cv=document.createElement('canvas'); cv.width=400; cv.height=600;
@@ -3553,13 +3562,15 @@ $('#restoreFile').onchange = e => {
       const d=JSON.parse(ev.target.result);
       if(d.app!=='sophie-closet' || !d.state) throw new Error('wrong file');
       const before={items:[...state.items],looks:state.looks.map(l=>({...l}))}, fixes=d.replaces||{};
+      let newFace=false;
       if(d.state.face){                                       // her own face, for the mannequin
-        const met=!!faceImg; state.face=d.state.face; await readFace();
-        if(!faceImg){ delete state.face; throw new Error('no picture in the face'); }
+        const met=faces.length, was=state.face; state.face=d.state.face; await readFace();
+        newFace=JSON.stringify(was)!==JSON.stringify(state.face);
+        if(!faces.length){ state.face=was; await readFace(); throw new Error('no picture in the face'); }
         if(v3?.bodies.real){ v3.root.remove(v3.bodies.real); delete v3.bodies.real; }
         if(v3) v3.sig=''; wallPics.clear();
-        if(!(d.state.items||[]).length){ state.figure='real'; buildUI(); renderAll(); renderLooks(); save(); return toast('Your face is on the mannequin. You can switch back under Mannequin.',7000); }
-        if(!met) state.figure=FIGURES[d.state.figure] ? d.state.figure : 'real';
+        if(!(d.state.items||[]).length){ state.figure='sophie'; state.faceOff=false; buildUI(); renderAll(); renderLooks(); save(); return toast('Your face is on the mannequin. To take it off, look under Face.',7000); }
+        if(!met){ state.figure=FIGURES[d.state.figure] ? d.state.figure : 'sophie'; state.faceOff=!!d.state.faceOff; }
         buildUI();
       }
       const have=new Set(state.items.map(i=>i.id));
@@ -3586,7 +3597,7 @@ $('#restoreFile').onchange = e => {
       renderAll(); renderLooks(); save(); evenAll();
       const n=(k,w)=>k ? [k+' '+w+(k>1?'s':'')] : [], came=[...n(added,'piece'),...n(fits,'outfit')];
       if(added && !state.welcomed){ toast(''); teach(0,added+fits>1 ? came.join(' and ') : ''); }
-      else toast(came.length ? came.join(' and ')+' added to your closet' : 'Everything in that file is already here',4000);
+      else toast(came.length ? came.join(' and ')+' added to your closet' : newFace ? 'Your face photos are updated' : 'Everything in that file is already here',4000);
     }catch(err){
       console.warn(err);
       toast("That file isn't a closet backup");
@@ -4179,15 +4190,26 @@ function foxTail(){                                          // enormous
   b.limb(pts,t=>ramp(t,[[0,.024],[.15,.056],[.42,.100],[.66,.106],[.86,.074],[1,.026]]),.02,18);
   return [b.mesh(furry(),(x,y,z)=>{ const t=L.t(x,y,z)+Math.sin(x*90+y*60)*.012; return mix('fur','pale',step01(.70,.84,t)); })];
 }
-/* You, for real: her own face, from her photos. It is never in this file or on the site: a closet file brings it
-   (state.face, made by test/face.py) and it stays in the browser. The face is a picture wrapped round a cylinder
-   (`tex`) and how far out it comes at each spot (`r`, `w` = how much to follow it): the head is a plain one, pulled
-   out to that shape, with the picture laid on. */
-let faceImg=null;                                            // decoded once, so a head can be built without waiting
+/* Her own face, from her photos. It is never in this file or on the site: a closet file brings it (state.face, made by
+   test/face.py) and it stays in the browser. A face is a picture wrapped round a cylinder (`tex`, one or several) and how
+   far out it comes at each spot (`r`, `w` = how much to follow it): the head is a plain one, pulled out to that shape,
+   with a picture laid on. With several, a new one comes up every half second, shuffled, so she never just stares. */
+let faces=[], deck=[];                                       // decoded once, so a head can be built without waiting
+const who = () => state.figure==='sophie' && faces.length && !state.faceOff ? 'real' : state.figure;
 async function readFace(){
-  faceImg=null; if(!state.face) return;
-  try{ const im=new Image(); im.src=state.face.tex; await im.decode(); faceImg=im; }catch(e){ console.warn(e); }
+  faces=[]; deck=[]; if(!state.face) return;
+  try{ faces=await Promise.all([].concat(state.face.tex).map(async src=>{ const im=new Image(); im.src=src; await im.decode(); return im; })); }catch(e){ console.warn(e); }
 }
+function nextFace(){                                         // all of them once before any comes back, and never the same twice running
+  const m=v3?.faceMat; if(!m || faces.length<2) return false;
+  if(!deck.length){ deck=faces.map((_,i)=>i).sort(()=>Math.random()-.5); if(deck[deck.length-1]===m.userData.now) deck.unshift(deck.pop()); }
+  m.userData.now=deck.pop(); m.map=m.userData.all[m.userData.now];
+  return true;
+}
+setInterval(()=>{
+  if(document.hidden || !is3D() || !v3.size || who()!=='real' || !v3.renderer.domElement.clientWidth || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(nextFace()) draw3D();
+},500);
 function realHead(){
   const F=state.face, n=F.n, bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), far=new Uint16Array(bytes(F.r).buffer), how=bytes(F.w), [top,bot]=F.eye;
   const b=neckTo(blob([-.11,1.45,-.12],[.11,1.80,.135],.0028));
@@ -4207,8 +4229,9 @@ function realHead(){
   g.computeVertexNormals();
   const src=g.index.array, idx=[]; for(let i=0;i<src.length;i+=3) if(on[src[i]]&&on[src[i+1]]&&on[src[i+2]]) idx.push(src[i],src[i+1],src[i+2]);
   const f=new T.BufferGeometry(); f.setAttribute('position',p); f.setAttribute('normal',g.attributes.normal); f.setAttribute('uv',new T.BufferAttribute(uv,2)); f.setIndex(idx);
-  const tex=new T.Texture(faceImg); tex.colorSpace=T.SRGBColorSpace; tex.anisotropy=8; tex.needsUpdate=true;
-  const face=new T.Mesh(f,new T.MeshStandardMaterial({map:tex, roughness:.62, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4}));
+  const all=faces.map(im=>{ const t=new T.Texture(im); t.colorSpace=T.SRGBColorSpace; t.anisotropy=8; t.needsUpdate=true; v3.renderer.initTexture(t); return t; });
+  const face=new T.Mesh(f,v3.faceMat=new T.MeshStandardMaterial({map:all[0], roughness:.62, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4}));
+  v3.faceMat.userData={all,now:0};
   return [head, face, sophieHair(.0670), ...sophieHoops()];
 }
 const HEADS = {sophie:sophieHead, real:realHead, fox:foxHead};
@@ -4670,14 +4693,14 @@ function snug(cv){                                            // without the emp
 }
 function dress3D(on=wornItems(), pose=state.pose){
   const worn=on.filter(i=>G[i.shape]);
-  const sig=JSON.stringify([pose, state.figure, worn.map(i=>[i.shape,i.color,i.accent,i.accent2,i.pattern])]);
+  const sig=JSON.stringify([pose, who(), worn.map(i=>[i.shape,i.color,i.accent,i.accent2,i.pattern])]);
   if(sig===v3.sig) return;
   v3.sig=sig;
   Object.values(v3.bodies).forEach(b=>b.visible=false);
   v3.made.forEach(g=>g.visible=false);
-  const who=state.figure, kept=(key,make)=>{ const g=v3.bodies[key]??=lengthen(new T.Group().add(...make())); if(!g.parent) v3.root.add(g); g.visible=true; };
-  kept(who+pose, ()=>buildBody(POSE3[pose],who==='fox'));
-  kept(who, HEADS[who]);
+  const me=who(), kept=(key,make)=>{ const g=v3.bodies[key]??=lengthen(new T.Group().add(...make())); if(!g.parent) v3.root.add(g); g.visible=true; };
+  kept(me+pose, ()=>buildBody(POSE3[pose],me==='fox'));
+  kept(me, HEADS[me]);
 
   const wears=(...k)=>worn.some(i=>k.includes(i.shape)), oneBit=worn.some(isDress), has=c=>worn.some(i=>i.cat===c);
   cover.legs.value = worn.reduce((m,i)=>Math.max(m,PANTS[i.shape]||SKIRTS[i.shape]||-1),-1)-.03;
@@ -4688,7 +4711,7 @@ function dress3D(on=wornItems(), pose=state.pose){
   if(!oneBit && !has('top'))    garment('tank','#f1eeec',-1,0,null,pose);
   if(!oneBit && !has('bottom')) garment('base','#f1eeec',-1,0,null,pose);
 
-  const lift=who==='fox' ? .014 : 0;                         // hats sit higher on her, clear of her eyes
+  const lift=me==='fox' ? .014 : 0;                         // hats sit higher on her, clear of her eyes
   const layer={}, under=Math.max(0,...worn.map(i=>UNTUCKED[i.shape]||0));
   for(const it of worn){
     const n=layer[it.cat]=(layer[it.cat] ?? -1)+1;    // a second top goes over the first
@@ -4954,7 +4977,7 @@ async function enter(shut=true){                             // shut: the passco
   state.rack = {by:'type',size:'m',pics:'photo',...state.rack};
   if(!POSES[state.pose]) state.pose='stand';
   await readFace();
-  if(!FIGURES[state.figure] || (state.figure==='real' && !faceImg)) state.figure='sophie';
+  if(!FIGURES[state.figure]) state.figure='sophie';
   state.looks = state.looks || [];
   for(const it of state.items){ await photoFirst(it); await matchShape(it); }     // closets from older versions
   save();
