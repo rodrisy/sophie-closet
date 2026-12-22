@@ -1,0 +1,331 @@
+{
+"tank": [
+"a sleeveless tank top",
+"a sleeveless top with bare shoulders",
+"a camisole with thin straps",
+"a halter top",
+"a vest top"
+],
+"tee": [
+"a short-sleeved t-shirt",
+"a t-shirt with short sleeves",
+"a short sleeve crop top"
+],
+"long": [
+"a long-sleeved top",
+"a sweater with long sleeves",
+"a knitted jumper"
+],
+"shirt": [
+"a button-up shirt with a collar",
+"a checked shirt with buttons",
+"an oxford shirt"
+],
+"blouse": [
+"a ruffled blouse with buttons",
+"a white lace blouse",
+"a peplum blouse"
+],
+"plaintop": [
+"a plain fitted top",
+"a plain t-shirt",
+"a tank top"
+],
+"sweater": [
+"a knitted sweater",
+"a wool jumper",
+"a knit pullover"
+],
+"hoodie": [
+"a hoodie",
+"a hooded sweatshirt"
+],
+"tanktop": [
+"a ribbed tank top",
+"a sleeveless crew neck top",
+"a high neck sleeveless top"
+],
+"cami": [
+"a camisole with thin spaghetti straps",
+"a lace cami top",
+"a bustier top with thin straps"
+],
+"halter": [
+"a halter neck top",
+"a cowl neck halter top tied behind the neck"
+],
+"jacketed": [
+"an open jacket over a top",
+"an open coat over a top",
+"a jacket",
+"a long coat"
+],
+"justtop": [
+"a top and no jacket",
+"a t-shirt",
+"a tank top",
+"a sweater"
+],
+"coat": [
+"a long wool coat",
+"a trench coat"
+],
+"jacket": [
+"a short jacket",
+"a cropped jacket"
+],
+"blazer": [
+"a blazer",
+"a tailored suit jacket"
+],
+"denimjacket": [
+"a denim jacket"
+],
+"leatherjacket": [
+"a black leather jacket"
+],
+"cardigan": [
+"a knitted cardigan"
+],
+"dress": [
+"a dress",
+"a slip dress"
+],
+"skirt": [
+"a skirt",
+"a mini skirt"
+],
+"shorts": [
+"shorts",
+"denim shorts"
+],
+"minidress": [
+"a short mini dress above the knee"
+],
+"mididress": [
+"a long midi dress below the knee",
+"a maxi dress"
+],
+"miniskirt": [
+"a mini skirt"
+],
+"longskirt": [
+"a long skirt below the knee"
+],
+"wideleg": [
+"wide leg trousers",
+"baggy wide jeans",
+"palazzo pants"
+],
+"straightleg": [
+"straight leg trousers",
+"straight jeans",
+"bootcut jeans"
+],
+"skinnyleg": [
+"skinny jeans",
+"tight leggings"
+],
+"sweatpants": [
+"sweatpants with a drawstring",
+"jogging bottoms"
+],
+"flatshoes": [
+"flat ballet shoes",
+"ballerina flats"
+],
+"trainers": [
+"trainers",
+"sneakers"
+],
+"striped": [
+"a breton striped top",
+"clothing with horizontal stripes",
+"a striped top"
+],
+"floral": [
+"a floral print top",
+"a patterned top",
+"a lace top"
+],
+"trousers": [
+"trousers",
+"jeans",
+"wide leg pants",
+"sweatpants with a drawstring",
+"tracksuit bottoms"
+],
+"jeans": [
+"jeans",
+"dark denim jeans",
+"plain jeans"
+],
+"smart": [
+"linen trousers",
+"loose cotton trousers",
+"tailored trousers",
+"plain trousers"
+],
+"plaintrousers": [
+"plain trousers",
+"plain black trousers",
+"plain white trousers",
+"jeans",
+"dark denim jeans"
+],
+"pinstriped": [
+"pinstripe trousers",
+"trousers with thin vertical stripes",
+"striped trousers"
+],
+"plainskirt": [
+"a plain skirt",
+"a plain black skirt"
+],
+"checkedskirt": [
+"a checked skirt",
+"a plaid tweed mini skirt"
+],
+"printskirt": [
+"a colourful patterned skirt",
+"a floral skirt"
+],
+"plaintop2": [
+"a plain top",
+"a plain sweater",
+"a plain t-shirt"
+],
+"checked": [
+"a checked shirt",
+"plaid checked clothing"
+],
+"sequin": [
+"a sequin top",
+"a sparkly mesh top"
+],
+"plaincoat": [
+"a plain wool coat",
+"a trench coat",
+"a plain jacket",
+"a black jacket"
+],
+"tweed": [
+"a herringbone tweed coat",
+"a grey wool coat"
+],
+"furry": [
+"a fur coat",
+"a faux fur jacket"
+],
+"animal": [
+"animal print fur",
+"leopard print clothing",
+"a cow print fur coat"
+],
+"belt": [
+"a leather belt with a buckle",
+"a belt around a waist"
+],
+"notbelt": [
+"the waistband of jeans",
+"trousers laced at the waist",
+"a pocket",
+"a bare stomach"
+],
+"bag": [
+"a handbag",
+"a shoulder bag",
+"a tote bag"
+],
+"notbag": [
+"a piece of cloth",
+"a strap",
+"an arm",
+"clothes",
+"a blurry background"
+],
+"c_white": [
+"white clothes",
+"a white garment"
+],
+"c_cream": [
+"cream clothes",
+"a cream garment"
+],
+"c_beige": [
+"beige clothes",
+"a beige garment"
+],
+"c_brown": [
+"brown clothes",
+"a brown garment"
+],
+"c_black": [
+"black clothes",
+"a black garment"
+],
+"c_grey": [
+"grey clothes",
+"a grey garment"
+],
+"c_navy": [
+"navy blue clothes",
+"a navy blue garment"
+],
+"c_blue": [
+"blue clothes",
+"a blue garment"
+],
+"c_sky": [
+"light blue clothes",
+"a light blue garment"
+],
+"c_denim": [
+"dark blue denim clothes",
+"a dark blue denim garment"
+],
+"c_green": [
+"green clothes",
+"a green garment"
+],
+"c_red": [
+"red clothes",
+"a red garment"
+],
+"c_burgundy": [
+"burgundy clothes",
+"a burgundy garment"
+],
+"c_pink": [
+"pink clothes",
+"a pink garment"
+],
+"c_yellow": [
+"yellow clothes",
+"a yellow garment"
+],
+"c_orange": [
+"orange clothes",
+"a orange garment"
+],
+"c_purple": [
+"purple clothes",
+"a purple garment"
+],
+"c_teal": [
+"teal clothes",
+"a teal garment"
+],
+"shoe": [
+"a shoe",
+"shoes",
+"leather boots",
+"trainers"
+],
+"notshoe": [
+"the ground",
+"a trouser leg",
+"a blurry dark shape",
+"bare feet"
+]
+}

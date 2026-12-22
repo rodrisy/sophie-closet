@@ -2,6 +2,27 @@ import { chromium } from 'playwright';
 const D = new URL('.', import.meta.url).pathname + 'fixtures';
 const errs = [];
 const browser = await chromium.launch();
+// ---- phone pass, at the same time as the desktop one ----
+const phone = (async()=>{
+const ph = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+const pp = await ph.newPage();
+pp.on('pageerror', e => errs.push('phone pageerror: '+e.message));
+await pp.goto('http://localhost:8070/index.html');
+await pp.fill('#code','waterlady'); await pp.press('#code','Enter');
+await pp.waitForSelector('#app.on'); await pp.waitForTimeout(500);
+await pp.screenshot({path:D+'/shots/09-phone.png'});
+await pp.setInputFiles('#file', D+'/garments/coat.png');
+await pp.waitForSelector('#modal.on',{timeout:8000}); await pp.waitForTimeout(600);
+await pp.screenshot({path:D+'/shots/10-phone-review.png'});
+await pp.click('#askNo'); await pp.waitForTimeout(500);
+await pp.screenshot({path:D+'/shots/11-phone-editor.png'});
+await pp.click('#finDone'); await pp.waitForTimeout(400);
+await pp.click('#views [data-view="flat"]'); await pp.waitForTimeout(300);
+await pp.screenshot({path:D+'/shots/12-phone-collage.png'});
+if(await pp.evaluate(()=>{ const b=[...document.querySelectorAll('.over.tl > *')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect()); return b.some(q=>q.right>innerWidth-4||q.left<4) || b.some((q,i)=>b.some((o,j)=>j>i && q.left<o.right&&o.left<q.right&&q.top<o.bottom&&o.top<q.bottom)); })) errs.push('phone: the collage buttons overlap or run off the screen');
+await ph.close();
+})().catch(e=>errs.push('phone: '+e.message));
+
 const ctx = await browser.newContext({viewport:{width:1440,height:900}});
 const page = await ctx.newPage();
 page.on('console', m => { if(m.type()==='error') errs.push('console: '+m.text()); });
@@ -82,6 +103,15 @@ await page.mouse.move(b0.x+b0.width/2+50, b0.y+b0.height/2+20, {steps:4}); await
 const b1 = await page.locator('#stage .item').last().boundingBox();
 if(Math.abs(b1.x-b0.x-50)>2) errs.push('collage drag moved '+(b1.x-b0.x)+'px, not 50');
 await page.screenshot({path:D+'/shots/06b-collage.png'});
+// it shows her photos, until she asks for the 3D models; the closet keeps the photos either way
+const pics = () => page.evaluate(()=>[...document.querySelectorAll('#stage .item')].map(e=>e.src===state.items.find(i=>i.id===e.dataset.id).src));
+if((await pics()).includes(false)) errs.push('collage is not showing the photos');
+await page.click('#pics [data-pics="model"]');
+await page.waitForFunction(()=>[...document.querySelectorAll('#stage .item')].every(e=>e.src!==state.items.find(i=>i.id===e.dataset.id).src),null,{timeout:15000}).catch(()=>errs.push('collage did not switch to 3D models'));
+await page.screenshot({path:D+'/shots/06b2-collage-models.png'});
+if(await page.evaluate(()=>[...document.querySelectorAll('#closet .thumb img')].some((e,n)=>e.src!==state.items[n].src))) errs.push('closet tiles lost their photos');
+await page.click('#pics [data-pics="photo"]');
+if((await pics()).includes(false)) errs.push('collage did not go back to photos');
 await page.click('#views [data-view="3d"]');
 
 // dragging right on her turns her, without tilting
@@ -92,6 +122,12 @@ await page.mouse.move(cx+150,cy+30,{steps:8}); await page.waitForTimeout(250); a
 await page.waitForTimeout(400);
 const y1 = await yaw();
 if(Math.abs(y1[0]-y0[0]-1.575)>.1 || Math.abs(y1[1]-y0[1])>.01) errs.push('drag turned her '+(y1[0]-y0[0])+', tilt '+(y1[1]-y0[1]));
+
+// the other mannequin, and back
+await page.click('#figures .btn:nth-child(2)'); await page.waitForTimeout(900);
+if(await page.evaluate(()=>state.figure+Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join())!=='foxfoxwalk,fox') errs.push('Juno the fox did not come: '+await page.evaluate(()=>Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join()));
+await page.screenshot({path:D+'/shots/06b3-fox.png'});
+await page.click('#figures .btn:nth-child(1)');
 
 // themes
 if(await page.locator('#sceneBtn').isVisible()) await page.click('#sceneBtn');   // wide screens keep the settings open beside her
@@ -110,7 +146,7 @@ await page.click('#grab');
 await page.waitForSelector('#blocked:not([hidden])',{timeout:8000}).catch(()=>errs.push('blocked shop was not explained'));
 await page.click('#addClose');
 
-// an outfit photo: pieces reviewed, one left out, one already owned (the models are stubbed: 80 MB)
+// an outfit photo: pieces reviewed, one left out, one already owned (the models are stubbed: 100 MB)
 await page.evaluate(()=>{
   window.realFind = findOutfit;
   const own = state.items.find(i=>i.shape && i.color), src = own.src;
@@ -171,6 +207,16 @@ await page.waitForTimeout(800);
 const n = await page.locator('#closet .thumb').count();
 if(n!==base+2) errs.push('restore-merge duplicated items: closet has '+n);
 
+// a corrected file takes the place of older pieces, keeps outfits working, and can be undone
+await page.evaluate(()=>{ window.b4=[state.items.map(i=>i.id).join(),JSON.stringify(state.looks)]; const old=state.items.at(-1);
+  const f=new File([JSON.stringify({app:'sophie-closet',v:1,replaces:{[old.id]:'fixed-1'},state:{items:[{...old,id:'fixed-1',title:'Corrected',cutSrc:old.src,src:'data:image/gif;base64,R0lGODlhAQABAAAAACw=',clean:true}],looks:[]}})],'x.json');
+  const t=new DataTransfer(); t.items.add(f); const i=document.querySelector('#restoreFile'); i.files=t.files; i.dispatchEvent(new Event('change')); window.oldSrc=old.src; window.oldId=old.id; });
+await page.waitForSelector('#toast.act');
+const fixed = await page.evaluate(()=>{ const n=state.items.find(i=>i.id==='fixed-1'); return [!!n, n?.src===oldSrc, !n?.cutSrc, state.items.some(i=>i.id===oldId), state.looks.some(l=>l.items.some(x=>x.id===oldId))].join(); });
+if(fixed!=='true,true,true,false,false') errs.push('corrected file: '+fixed);
+await page.click('#toast button');
+if(await page.evaluate(()=>b4[0]!==state.items.map(i=>i.id).join() || b4[1]!==JSON.stringify(state.looks))) errs.push('undoing a corrected file did not put things back');
+
 // apply the saved look
 await page.click('#looks .look .open');
 await page.waitForTimeout(800);
@@ -193,20 +239,7 @@ if(persist.items!==base+2||persist.looks!==1) errs.push('persistence broken: '+J
 await page.screenshot({path:D+'/shots/08-reloaded.png'});
 await ctx.close();
 
-// ---- phone pass ----
-const ph = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
-const pp = await ph.newPage();
-pp.on('pageerror', e => errs.push('phone pageerror: '+e.message));
-await pp.goto('http://localhost:8070/index.html');
-await pp.fill('#code','waterlady'); await pp.press('#code','Enter');
-await pp.waitForSelector('#app.on'); await pp.waitForTimeout(500);
-await pp.screenshot({path:D+'/shots/09-phone.png'});
-await pp.setInputFiles('#file', D+'/garments/coat.png');
-await pp.waitForSelector('#modal.on',{timeout:8000}); await pp.waitForTimeout(600);
-await pp.screenshot({path:D+'/shots/10-phone-review.png'});
-await pp.click('#askNo'); await pp.waitForTimeout(500);
-await pp.screenshot({path:D+'/shots/11-phone-editor.png'});
-await ph.close();
+await phone;
 await browser.close();
 
 console.log(errs.length ? 'ISSUES:\n'+errs.join('\n') : 'ALL CLEAN');

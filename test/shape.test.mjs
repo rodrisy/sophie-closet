@@ -5,8 +5,9 @@ const grab = re => { const m = src.match(re); if(!m) throw new Error('not found 
 const fn = name => grab(new RegExp('function '+name+'\\([\\s\\S]*?\\n\\}'));
 const lib = new Function([
   grab(/const SHAPES = \{[\s\S]*?\n\};/), grab(/const words = .*/),
-  fn('shapeFromName'), fn('classifySilhouette'), fn('dominantColor'), fn('pageTitle'),
-  'return {SHAPES, shapeFromName, classifySilhouette, dominantColor, pageTitle};'].join('\n'))();
+  grab(/const LIN = .*/), grab(/const rgbOf = .*/), grab(/const hexOf = .*/), grab(/const labOf = .*/), grab(/const COLOURS = \{[\s\S]*?\};/), 'let named=null;',
+  ...['shapeFromName','classifySilhouette','toLab','labHex','apart','coloursIn','trueTone','agree','dominantColor','lightOn','colorName','pageTitle'].map(fn),
+  'return {SHAPES, LIN, shapeFromName, classifySilhouette, dominantColor, coloursIn, lightOn, apart, colorName, pageTitle};'].join('\n'))();
 
 let bad = 0;
 const is = (label, got, want) => {
@@ -18,7 +19,8 @@ for(const [name,want] of Object.entries({
   'Denim Jacket':'jacket', 'Wide Leg Jeans':'wide', 'Bootcut jeans':'wide', 'black_skinny-jeans.png':'skinny',
   'jeans.png':'straight', 'coat.png':'coat', 'Short Sleeve T-Shirt':'tee', 'Linen Shorts':'shorts',
   'Dress Shirt':'shirt', 'Shirt Dress':'dress', 'Cropped Hoodie':'hoodie', 'Pleated Mini Skirt':'mini',
-  'Pleated Skirt':'midi', 'Baggy Jeans':'wide', 'Leather ankle boots':'boots', 'Ribbed Tank Top':'tank',
+  'Pleated Skirt':'midi', 'Baggy Jeans':'wide', 'Leather ankle boots':'boots', 'Ribbed Tank Top':'tank', 'Satin Cami Top':'cami', 'Halter Neck Top':'halter', 'Vest Top':'tank', 'Satin Slip Dress':'slip', 'Mini Dress':'minidress',
+  'Peplum Blouse':'blouse',
   'Crew Neck Sweater':'long', 'WhatsApp Image 2026.jpg':null, 'IMG_2041.HEIC':null, 'landscape.png':null
 })) is('words: '+name, lib.shapeFromName(name), want);
 
@@ -55,6 +57,23 @@ is('colour from a cut-out', lib.dominantColor(...tee), '#b42832');
 const uncut = new Uint8ClampedArray(tee[0]);
 for(let i=0;i<uncut.length;i+=4) if(!uncut[i+3]) uncut.set([250,250,250,255],i);
 is('colour ignores an uncut backdrop', lib.dominantColor(uncut,tee[1],tee[2]), '#b42832');
+
+// close enough: colours that an eye would call the same
+const near = (label, got, want, most=6) => { const d=lib.apart(got,want); is(`${label} (${got}, off by ${d.toFixed(1)})`, d<=most, true); };
+near('the same cloth, half of it in shade, is one colour', (()=>{
+  const [p,w,h]=tee, q=new Uint8ClampedArray(p);
+  for(let i=0;i<w*h;i++) if(q[i*4+3] && i%w<45) for(let c=0;c<3;c++) q[i*4+c]*=.62;
+  return lib.dominantColor(q,w,h);
+})(), '#b42832', 7);
+// a warm bulb: skin says how far off the light is, and the cloth is corrected by as much
+{
+  const lamp=[1.0,.70,.38], srgb=v=>Math.round(255*(v<=.0031308 ? 12.92*v : 1.055*v**(1/2.4)-.055)), through=c=>c.map((v,k)=>srgb(lib.LIN[v]*lamp[k]*.7));
+  const n=4000, face=new Float32Array(n).fill(1), skin=new Uint8ClampedArray(n*4), s=through([214,164,138]); for(let i=0;i<n;i++) skin.set([...s,255],i*4);
+  const light=lib.lightOn(skin,face,face), cloth=new Uint8ClampedArray(tee[0]), c=through([70,96,150]); for(let i=0;i<cloth.length;i+=4) if(cloth[i+3]) cloth.set(c,i);
+  const raw=lib.dominantColor(cloth,tee[1],tee[2]), put=lib.dominantColor(cloth,tee[1],tee[2],light);
+  is('light: blue cloth under a warm bulb gets closer to blue', lib.apart(put,'#466096') < lib.apart(raw,'#466096')*.6, true);
+}
+for(const [hex,want] of Object.entries({'#0b0b0c':'Black','#1f232f':'Navy','#f5efe0':'Cream','#ffffff':'White','#b42832':'Red','#2852a1':'Blue','#54382b':'Brown'})) is('colour name: '+hex, lib.colorName(hex), want);
 
 is('title: og wins, shop tail dropped',
   lib.pageTitle(`<meta property="og:title" content="Women's Wide Leg Jeans | Dresses & more">`,'https://s.com/p/1'), "Women's Wide Leg Jeans");

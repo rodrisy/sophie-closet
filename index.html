@@ -323,7 +323,7 @@
     .pane{padding:12px 16px 24px}
     #filters{margin:0 -16px 12px;padding:2px 16px}
     #closet,#looks{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:14px 8px}
-    .over{left:10px;right:10px} .over.tl{top:10px}
+    .over{left:10px;right:10px} .over.tl{top:10px;flex-wrap:wrap;gap:6px} #pics{order:1}
     #tray{bottom:10px;padding:6px;gap:8px;max-width:calc(100% - 20px)}
     #worn button{width:40px;height:40px}
     #nameRow .field{width:130px}
@@ -393,13 +393,17 @@
         <button class="btn" data-view="3d">3D</button>
         <button class="btn" data-view="flat">Collage</button>
       </div>
+      <div class="card seg flatOnly" id="pics" role="group" aria-label="What the collage shows">
+        <button class="btn" data-pics="photo">Photos</button>
+        <button class="btn" data-pics="model">3D models</button>
+      </div>
       <div class="card tools">
         <button class="icon" id="shuffle" title="Shuffle an outfit" aria-label="Shuffle an outfit"><svg class="i"><use href="#i-shuffle"/></svg></button>
         <button class="icon" id="sceneBtn" title="Theme, pose and background" aria-label="Theme, pose and background" aria-expanded="false"><svg class="i"><use href="#i-scene"/></svg></button>
         <button class="icon" id="export" title="Save as picture" aria-label="Save as picture"><svg class="i"><use href="#i-down"/></svg></button>
         <div class="pop" id="scene">
           <h3>Theme</h3><div class="themes" id="themes" role="group" aria-label="Theme"></div>
-          <div class="only3d"><h3>Pose</h3><div class="seg" id="poses"></div></div>
+          <div class="only3d"><h3>Mannequin</h3><div class="seg" id="figures" role="group" aria-label="Mannequin"></div><h3>Pose</h3><div class="seg" id="poses"></div></div>
           <h3>Background</h3><div class="swatches" id="backdrops"></div>
         </div>
       </div>
@@ -505,8 +509,7 @@
         <div class="ctrl" style="margin:0"><label for="shapeCol">Colour</label><input type="color" id="shapeCol"></div>
       </div>
       <div class="two ctrl only3d">
-        <div class="ctrl" style="margin:0"><label for="itemPat">Pattern in 3D</label><select class="field" id="itemPat">
-          <option value="plain">Plain</option><option value="stripes">Stripes</option><option value="spots">Animal print</option><option value="trim">Trim, soles and laces</option></select></div>
+        <div class="ctrl" style="margin:0"><label for="itemPat">Pattern in 3D</label><select class="field" id="itemPat"></select></div>
         <div class="ctrl" style="margin:0"><label for="shapeAcc">Accent</label><input type="color" id="shapeAcc"> <input type="color" id="shapeAcc2" title="Second accent, for prints" aria-label="Second accent"></div>
       </div>
 
@@ -517,7 +520,7 @@
         <div class="ctrl"><label for="rTol">Background removal <span id="vTol">32</span></label><input type="range" id="rTol" min="8" max="90" value="32"></div>
         <div class="row">
           <button class="btn sm" id="cutAI">Remove with AI</button>
-          <button class="btn sm" id="cleanPic">Use clean picture</button>
+          <button class="btn sm" id="cleanPic">Use 3D picture</button>
           <button class="btn sm" id="cutUndo">Use original</button>
           <button class="btn sm flatOnly" id="reset">Reset position</button>
         </div>
@@ -541,6 +544,7 @@
 const PASSCODE = 'waterlady';
 
 const POSES = {stand:'Standing', hip:'Hip', walk:'Walking'};     // joints are in POSE3
+const FIGURES = {sophie:'Sophie', fox:'Juno the fox'};                  // heads are in HEADS
 
 /* ---------- CATEGORIES ----------
    z    = paint order on the collage
@@ -666,7 +670,7 @@ function applyTheme(){
 }
 
 /* ---------- STATE ---------- */
-let state = { theme:'cheetah', pose:'stand', backdrop:0, view:'3d', items:[], looks:[] };
+let state = { theme:'cheetah', pose:'stand', backdrop:0, view:'3d', figure:'sophie', pics:'photo', items:[], looks:[] };
 
 /* Starter pieces, drawn rather than photographed, so a new closet has
    something to try on.                                             */
@@ -1017,6 +1021,8 @@ const SHAPES = {
   beanie:   {cat:'hat',       label:'Beanie',        re:/\b(beanie|beret|hats?)\b/},
   belt:     {cat:'accessory', label:'Belt',          re:/\bbelts?\b/},
   bag:      {cat:'accessory', label:'Bag',           re:/\b(bag|handbag|tote|purse|backpack|clutch)\b/},
+  minidress:{cat:'top',       label:'Mini dress',    re:/\b(mini\w* (\w+ )?dress|minidress|playsuit|romper)\b/},
+  slip:     {cat:'top',       label:'Strappy dress', re:/\b((slip|cami|strappy|sleeveless|bodycon|halter|tank|sun) (\w+ )?dress|sundress)\b/},
   dress:    {cat:'top',       label:'Dress',         re:/\b(dress(?! (shirt|pants|trousers))|gown|jumpsuit)\b/},
   coat:     {cat:'outerwear', label:'Long coat',     re:/\b(coat|overcoat|trench|parka)\b/},
   jacket:   {cat:'outerwear', label:'Jacket',        re:/\b(jacket|blazer|cardigan|bomber|puffer|overshirt|shacket|gilet)\b/},
@@ -1027,14 +1033,20 @@ const SHAPES = {
   wide:     {cat:'bottom',    label:'Wide trousers', re:/\b(wide|flared?|bootcut|baggy|palazzo)\b.*\b(jeans?|trousers?|pants?)\b|\bculottes\b/},
   skinny:   {cat:'bottom',    label:'Skinny', re:/\b(leggings?|jeggings|(skinny|slim)\b.*\b(jeans?|trousers?|pants?))\b/},
   straight: {cat:'bottom',    label:'Straight trousers', re:/\b(jeans?|trousers?|pants?|sweatpants|joggers?|chinos?|slacks)\b/},
-  tank:     {cat:'top',       label:'Tank',          re:/\b(tank|cami|camisole|sleeveless|vest|halter|bralette|corset)\b/},
+  cami:     {cat:'top',       label:'Cami',          re:/\b(cami|camisole|bralette|corset|bustier|strappy|spaghetti)\b/},
+  halter:   {cat:'top',       label:'Halter top',    re:/\b(halter|halterneck)\b/},
+  tank:     {cat:'top',       label:'Tank top',      re:/\b(tank|sleeveless|vest|singlet|racerback)\b/},
   crop:     {cat:'top',       label:'Crop top',      re:/\b(crop|cropped)\b/},
   tee:      {cat:'top',       label:'T-shirt',       re:/\b(t ?shirt|tshirt|tee|polo|short sleeved?)\b/},
   long:     {cat:'top',       label:'Long sleeve',   re:/\b(sweater|sweatshirt|jumper|pullover|knit|turtleneck|long sleeved?)\b/},
-  shirt:    {cat:'top',       label:'Shirt',         re:/\b(shirt|blouse|button (up|down))\b/}
+  blouse:   {cat:'top',       label:'Blouse',        re:/\b(blouse|peplum)\b/},
+  shirt:    {cat:'top',       label:'Shirt',         re:/\b(shirt|button (up|down))\b/}
 };
 const SHAPE_DEFAULT = {top:'tee', bottom:'straight', outerwear:'jacket',
                        shoes:'shoes', accessory:'bag', hat:'beanie'};   // face has none
+
+const isDress = it => ['dress','slip','minidress'].includes(it.shape);
+const PATTERNS = {plain:'Plain', stripes:'Stripes', pinstripes:'Pinstripes', check:'Checks', spots:'Animal or floral print', trim:'Trim, soles and laces'};
 
 const words = s => ' ' + (s||'').toLowerCase().replace(/[^a-z]+/g,' ') + ' ';
 
@@ -1106,92 +1118,119 @@ function classifySilhouette(p, w, h){
   return null;
 }
 
-/* The most common colour, not the average: the average of a red
-   and white stripe is a pink nobody is wearing.                  */
-function dominantColor(p, w, h){
-  const hex = c => '#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
-  const N = w*h, bins = new Uint32Array(4096);
-  // not cut out? then the corner colour is backdrop, so ignore it
-  const bg = p[3]>200 && p[(N-1)*4+3]>200 ? [p[0],p[1],p[2]] : null;
-  const near = (i,c,d) => Math.abs(p[i]-c[0])+Math.abs(p[i+1]-c[1])+Math.abs(p[i+2]-c[2]) < d;
-  const use = i => p[i+3]>200 && !(bg && near(i,bg,48));
-  let best=-1;
-  for(let j=0;j<N;j++){
-    const i=j*4; if(!use(i)) continue;
-    const b=(p[i]>>4)<<8 | (p[i+1]>>4)<<4 | p[i+2]>>4;
-    bins[b]++;
-    if(best<0 || bins[b]>bins[best]) best=b;
-  }
-  if(best<0) return bg ? hex(bg) : '#b9aa98';
-  const c=[(best>>8)*16+8, (best>>4&15)*16+8, (best&15)*16+8], sum=[0,0,0];
-  // a photo is full of shade and folds, so the average of a white garment is grey: take the lit half
-  const lum=i=>p[i]*.3+p[i+1]*.59+p[i+2]*.11, hist=new Uint32Array(256);
-  let n=0;
-  for(let j=0;j<N;j++){ const i=j*4; if(use(i) && near(i,c,60)){ hist[lum(i)|0]++; n++; } }
-  let cut=0, seen=0; while(cut<255 && seen+hist[cut]<n*.5){ seen+=hist[cut]; cut++; }
-  n=0;
-  for(let j=0;j<N;j++){
-    const i=j*4; if(!use(i) || !near(i,c,60) || lum(i)<cut) continue;
-    sum[0]+=p[i]; sum[1]+=p[i+1]; sum[2]+=p[i+2]; n++;
-  }
-  return hex(sum.map(v=>v/n));
+/* ---------- COLOUR ----------
+   Colours are compared in Lab, where distance is roughly what an eye sees.
+   Light adds up in linear RGB, so correcting it happens there.           */
+const LIN = Float32Array.from({length:256},(_,i)=>{ const v=i/255; return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4; });
+const rgbOf = hex => [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+const hexOf = c => '#'+c.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+function toLab(r,g,b){                                       // linear in
+  const f=t=>t>.008856 ? Math.cbrt(t) : 7.787*t+16/116;
+  const x=f((.4124*r+.3576*g+.1805*b)/.95047), y=f(.2126*r+.7152*g+.0722*b), z=f((.0193*r+.1192*g+.9505*b)/1.08883);
+  return [116*y-16, 500*(x-y), 200*(y-z)];
+}
+function labHex([L,A,B]){
+  const y=(L+16)/116, f=t=>t>.206893 ? t*t*t : (t-16/116)/7.787;
+  const X=f(y+A/500)*.95047, Y=f(y), Z=f(y-B/200)*1.08883;
+  return hexOf([3.2406*X-1.5372*Y-.4986*Z, -.9689*X+1.8758*Y+.0415*Z, .0557*X-.204*Y+1.057*Z]
+    .map(v=>255*(v<=.0031308 ? 12.92*v : 1.055*Math.max(0,v)**(1/2.4)-.055)));
+}
+const labOf = hex => toLab(...rgbOf(hex).map(v=>LIN[v]));
+/* How different two colours look (CIE94): under 5 is hard to tell, over 15 is another colour. */
+function apart(a,b){
+  const [L,A,B]=labOf(a), [M,C,D]=labOf(b), c1=Math.sqrt(A*A+B*B), c2=Math.sqrt(C*C+D*D), dc=c1-c2;
+  const dh=Math.max(0,(A-C)**2+(B-D)**2-dc*dc);
+  return Math.sqrt((L-M)**2+(dc/(1+.045*c1))**2+dh/(1+.015*c1)**2);
 }
 
-/* A second colour on a piece: stripes, laces, a trim. Needs to be a different
-   hue or a strong light/dark contrast, so shadows and folds don't count.   */
-function accentOf3(p,w,h,mainHex,printOK=false){
-  const N=w*h, bins=new Uint32Array(4096), sum=new Float64Array(4096*3); let n=0;
-  for(let j=0;j<N;j++){
-    const i=j*4; if(p[i+3]<200) continue;
-    const b=(p[i]>>4)<<8|(p[i+1]>>4)<<4|p[i+2]>>4; bins[b]++; n++;
-    sum[b*3]+=p[i]; sum[b*3+1]+=p[i+1]; sum[b*3+2]+=p[i+2];
+/* What colours a cut-out is made of: [{lab, share, at}], biggest first. at is which
+   pixel belongs to which. Folds and shade change how light cloth is far more than its
+   hue, so lightness counts for less when grouping. light: see lightOn().          */
+function coloursIn(p, w, h, light=[1,1,1]){
+  const N=w*h, bg = p[3]>200 && p[(N-1)*4+3]>200 ? [p[0],p[1],p[2]] : null;       // not cut out? the corner is backdrop
+  const solid = i => p[i*4+3]>200 && !(bg && Math.abs(p[i*4]-bg[0])+Math.abs(p[i*4+1]-bg[1])+Math.abs(p[i*4+2]-bg[2])<48);
+  const inset = Math.max(1,Math.round(Math.min(w,h)*.012)), step=Math.max(1,Math.floor(Math.sqrt(N/24000))), pts=[];
+  const gather = edge => { pts.length=0; for(let y=0;y<h;y+=step) for(let x=0;x<w;x+=step){
+    const i=y*w+x; if(!solid(i)) continue;                   // the rim is half background, so stay off it
+    if(edge && (x<edge||y<edge||x>=w-edge||y>=h-edge||!solid(i-edge)||!solid(i+edge)||!solid(i-edge*w)||!solid(i+edge*w))) continue;
+    pts.push([...toLab(...[0,1,2].map(c=>Math.min(1,LIN[p[i*4+c]]*light[c]))),i]);
+  } };
+  gather(inset); if(pts.length<60) gather(0);
+  if(!pts.length) return [];
+  const W=.4, far=(q,c)=>((q[0]-c[0])*W)**2+(q[1]-c[1])**2+(q[2]-c[2])**2;
+  // k-means, starting from points far from each other
+  const mid=[0,1,2].map(c=>pts.map(q=>q[c]).sort((a,b)=>a-b)[pts.length>>1]), seeds=[mid];
+  const sample=pts.filter((_,i)=>i%Math.ceil(pts.length/1500)===0);
+  while(seeds.length<6){
+    // a far point only counts with company, or one highlight becomes a colour
+    const by=sample.map(q=>[Math.min(...seeds.map(c=>far(q,c))),q]).sort((a,b)=>b[0]-a[0]), q=by[Math.floor(by.length*.03)];
+    if(!q || q[0]<20) break;
+    seeds.push(q[1].slice(0,3));
   }
-  if(n<200) return null;
-  const hsl=c=>{ const [r,g,b]=c.map(v=>v/255), mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/2, d=mx-mn;
-    const s=d===0?0:d/(1-Math.abs(2*l-1)); let hh=0; if(d){ hh=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; hh*=60; if(hh<0) hh+=360; } return {h:hh,s,l}; };
-  const main=hsl([1,3,5].map(i=>parseInt(mainHex.slice(i,i+2),16)));
-  // A print (cheetah, cow, grey fur): dark patches and a wide spread of lightness on a low-colour piece.
-  // Fur shades spread over too many colour bins to count, so this goes by lightness instead.
-  {
-    const ys=new Float32Array(N); let m=0, sat=0, k=0;
-    for(let j=0;j<N;j++){
-      const i=j*4; if(p[i+3]<200) continue;
-      const r=p[i],g=p[i+1],bl=p[i+2], mx=Math.max(r,g,bl), mn=Math.min(r,g,bl);
-      ys[k++]=(.2126*r+.7152*g+.0722*bl)/255; sat+=mx?(mx-mn)/mx:0;
-    }
-    for(let j=0;j<k;j++) m+=ys[j]; m/=k;
-    let v=0; for(let j=0;j<k;j++) v+=(ys[j]-m)**2; const sd=Math.sqrt(v/k);
-    if(printOK && sd>.17 && sat/k<.22){
-      const sorted=ys.subarray(0,k).slice().sort(), lo=sorted[Math.floor(k*.2)], hi=sorted[Math.floor(k*.78)];
-      let nd=0,nl=0,sdk=[0,0,0],slt=[0,0,0];
-      for(let j=0,q=0;j<N;j++){
-        const i=j*4; if(p[i+3]<200) continue;
-        const y=ys[q++];
-        if(y<=lo){ nd++; sdk[0]+=p[i]; sdk[1]+=p[i+1]; sdk[2]+=p[i+2]; }
-        else if(y>=hi){ nl++; slt[0]+=p[i]; slt[1]+=p[i+1]; slt[2]+=p[i+2]; }
-      }
-      const dk=sdk.map(x=>x/nd), lt=slt.map(x=>x/nl), yl=c=>(.2126*c[0]+.7152*c[1]+.0722*c[2])/255;
-      // Only fur-like outerwear: on tuned photos, trench coats and plain tops have the same lightness spread, so the bar is high.
-      if(yl(lt)-yl(dk)>.5 && sd>.185 && sat/k<.16){
-        const hex=c=>'#'+c.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
-        return {hex:hex(dk), share:nd/k, hex2:hex(lt.map(x=>x+(255-x)*.4)), share2:nl/k};
-      }
-    }
+  const at=new Int8Array(pts.length);
+  for(let round=0;round<9;round++){
+    const s=seeds.map(()=>[0,0,0,0]);
+    pts.forEach((q,n)=>{ let b=0; for(let k=1;k<seeds.length;k++) if(far(q,seeds[k])<far(q,seeds[b])) b=k; at[n]=b; const t=s[b]; t[0]+=q[0]; t[1]+=q[1]; t[2]+=q[2]; t[3]++; });
+    s.forEach((t,k)=>{ if(t[3]) seeds[k]=[t[0]/t[3],t[1]/t[3],t[2]/t[3]]; });
   }
-  const found=[];
-  for(let b=0;b<4096;b++){
-    if(bins[b]<.03*n) continue;
-    const c=[sum[b*3],sum[b*3+1],sum[b*3+2]].map(v=>v/bins[b]), a=hsl(c);
-    let dh=Math.abs(a.h-main.h); dh=Math.min(dh,360-dh);
-    const hue=a.s>.28 && (dh>35 || main.s<.2) && Math.abs(a.l-main.l)>.08, contrast=Math.abs(a.l-main.l)>.3;
-    if(hue||contrast||Math.abs(a.l-main.l)>.2) found.push({n:bins[b],c,l:a.l,strong:hue||contrast});
+  // the same cloth in light and in shade is one colour
+  let groups=seeds.map((c,k)=>({c,n:at.reduce((s,v)=>s+(v===k),0),ks:[k]})).filter(g=>g.n);
+  for(;;){
+    let best=null, d=81;
+    for(let i=0;i<groups.length;i++) for(let j=i+1;j<groups.length;j++){ const q=far(groups[i].c,groups[j].c); if(q<d){ d=q; best=[i,j]; } }
+    if(!best) break;
+    const [a,b]=best.map(i=>groups[i]), n=a.n+b.n;
+    groups=groups.filter(g=>g!==a&&g!==b); groups.push({c:a.c.map((v,i)=>(v*a.n+b.c[i]*b.n)/n),n,ks:[...a.ks,...b.ks]});
   }
-  found.sort((u,v)=>v.n-u.n);
-  const best=found.find(f=>f.strong); if(!best) return null;
-  const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
-  // a second one on the other side of the main colour (dark and light on grey fur) makes it a print
-  const other=found.find(f=>f!==best && Math.abs(f.l-best.l)>.5 && (f.l-main.l)*(best.l-main.l)<0);
-  return {hex:hex(best.c), share:best.n/n, hex2:other&&hex(other.c), share2:other?other.n/n:0};
+  groups.sort((a,b)=>b.n-a.n);
+  return groups.map(g=>{
+    const mine=[]; pts.forEach((q,n)=>{ if(g.ks.includes(at[n])) mine.push(q); });
+    mine.sort((a,b)=>a[0]-b[0]);
+    // cloth is the colour of its lit side; the very brightest is shine
+    const lit=mine.slice(Math.floor(mine.length*.45),Math.max(1,Math.ceil(mine.length*.9))), m=c=>lit.map(q=>q[c]).sort((a,b)=>a-b)[lit.length>>1];
+    return {lab:[m(0),m(1),m(2)], share:g.n/pts.length, px:mine.map(q=>q[3])};
+  });
+}
+/* Black cloth photographs as dark grey and white cloth as pale grey: put both back. */
+function trueTone([L,A,B]){
+  const c=Math.sqrt(A*A+B*B);
+  if(L<30) L*=.72+.28*L/30;
+  if(L>74 && c<16) L+=(97-L)*Math.min(1,(L-74)/14)*.62;
+  if(L<16){ const k=.45+.55*L/16; A*=k; B*=k; }              // noise, not colour
+  return [L,A,B];
+}
+/* What each colour word can look like: lightness, strength, hue. Only the ones light gets
+   wrong: dark blue denim reads as grey indoors, and white, cream and grey swap places. */
+const TONES = {c_black:[4,13,0,3], c_denim:[15,32,9,18,258,282], c_navy:[12,28,10,30,258,292], c_white:[91,97,0,4], c_cream:[86,94,6,14,75,100],
+  c_beige:[64,84,10,22,65,90], c_grey:[26,76,0,5], c_brown:[17,46,10,30,35,70], c_sky:[], c_blue:[], c_green:[], c_red:[], c_burgundy:[], c_pink:[], c_yellow:[], c_orange:[], c_purple:[], c_teal:[]};
+function agree(lab, e){                                      // two readings of one colour: the pixels' and the look model's
+  if(!e) return lab;
+  const k=looksLike(e,Object.keys(TONES)), pale=k.c_white+k.c_cream+k.c_beige;
+  let [n,p]=Object.entries(k).sort((a,b)=>b[1]-a[1])[0]; if(pale>.7 && k[n]<=Math.max(k.c_white,k.c_cream,k.c_beige)) p=pale;
+  const blue=k.c_blue+k.c_sky+k.c_denim+k.c_navy; if(blue>.7 && lab[0]>30 && lab[0]<62){                 // blue under a warm bulb looks grey
+    const c=Math.sqrt(lab[1]**2+lab[2]**2), h=Math.atan2(lab[2],lab[1])*180/Math.PI; if(c<14 && (h<-60||c<6)) return [lab[0],lab[1]*.3,Math.min(lab[2],-14)];
+  }
+  const t=TONES[n], w=Math.max(0,Math.min(1,(p-.5)/.4))*.85, [L,A,B]=lab;
+  if(!t.length || !w) return lab;
+  if(t[0]>60 && L<t[0]-24 || (n==='c_denim'||n==='c_navy'||n==='c_black') && L>48) return lab;     // too far apart: trust the pixels
+  const c=Math.sqrt(A*A+B*B), into=(v,a,b)=>Math.max(a,Math.min(b,v)); let h=(Math.atan2(B,A)*180/Math.PI+360)%360;
+  if(t.length>4){ const m=(t[4]+t[5])/2, d=((h-m+540)%360)-180, r=(t[5]-t[4])/2; h=m+into(d,-r,r); }
+  const l2=into(L,t[0],t[1]), c2=into(c,t[2],t[3]), to=[l2,c2*Math.cos(h*Math.PI/180),c2*Math.sin(h*Math.PI/180)];
+  return lab.map((v,i)=>v+(to[i]-v)*w);
+}
+/* The colour of a cut-out: the cloth there is most of. In a photo of her (light given), a piece half in
+   the sun and half in shade is somewhere between the two.                                          */
+function dominantColor(p,w,h,light,e,plain){
+  const g=coloursIn(p,w,h,light);
+  if(!g.length) return p[3]>200 ? hexOf([p[0],p[1],p[2]]) : '#b9aa98';
+  let lab=g[0].lab;
+  if(!light) return labHex(lab);
+  if(plain){
+    const hue=l=>Math.atan2(l[2],l[1]), c=l=>Math.sqrt(l[1]**2+l[2]**2);
+    const twin=g.slice(1).find(q=>q.share>.22 && c(q.lab)>5 && c(lab)>5 && Math.abs(Math.atan2(Math.sin(hue(q.lab)-hue(lab)),Math.cos(hue(q.lab)-hue(lab))))<.5);
+    if(twin){ const s=twin.share/(twin.share+g[0].share); lab=lab.map((v,i)=>v+(twin.lab[i]-v)*s); }
+  }
+  return labHex(agree(trueTone(lab),e));
 }
 
 async function pixelsOf(src){
@@ -1215,7 +1254,8 @@ async function matchShape(it, {src=it.src, outline=true, freeCat=false}={}){
     if(needShape){
       const ok = k => k && (freeCat || SHAPES[k].cat===it.cat);
       const named = shapeFromName(it.name);
-      const seen  = outline ? classifySilhouette(p,w,h) : null;
+      let seen = outline ? classifySilhouette(p,w,h) : null;
+      if(!ok(named) && it.cat==='top') seen = await topByLook(p,w,h,seen);
       it.shape = ok(named) ? named : ok(seen) ? seen : SHAPE_DEFAULT[it.cat] || null;
       if(it.shape) it.cat = SHAPES[it.shape].cat;
     }
@@ -1226,26 +1266,31 @@ async function matchShape(it, {src=it.src, outline=true, freeCat=false}={}){
   }
 }
 
+/* A tank top and a T-shirt have much the same outline once an arm or a hanger is in the
+   way. Only asks when the clothes finder is already on this device: not worth a download. */
+async function topByLook(p,w,h,seen){
+  if(seen && SHAPES[seen].cat!=='top' || !await modelsSaved()) return seen;
+  try{
+    const cv=pictureOf({rgba:p,w,h}), e=(await askAI('look',square(cv,[0,0,cv.width,cv.height]),256,256)).logits;
+    const k=looksLike(e,['tank','tee','long','shirt','blouse','hoodie','dress']), n=Object.keys(k).sort((a,b)=>k[b]-k[a])[0];
+    if(k[n]<.6) return seen;
+    if(n==='tank'){ const t=looksLike(e,['tanktop','cami','halter']); return t.tanktop>.12 ? 'tank' : t.halter>t.cami ? 'halter' : 'cami'; }
+    return n;
+  }catch(err){ console.warn(err); return seen; }
+}
+
 /* ---------- NAMES ----------
    "IMG_2041.png" is no name for a hoodie. Use the product title when there
    is one, otherwise say what it looks like: "Green hoodie".            */
+const COLOURS = {Black:'#0b0b0c #151516 #1c1a1a', Charcoal:'#2e2d30 #3b3b3e #4a4a4d', Grey:'#6d6d70 #8f8f92 #b0b0b2 #98938f', White:'#ffffff #f6f5f3 #ebeef2 #e8e6e3 #dfe6ee',
+  Cream:'#f7eedd #f1e6cf #ece0c4 #f3ead8 #f6eae0', Beige:'#dcc8a8 #c9b08c #d5bda4 #c4ab93 #e3c9b0 #9d8d7c #b3a490', Tan:'#af8b71 #b98a5e #a87f5f #cea586', Brown:'#3b2620 #54382b #70492f #8a6040 #5b4a42 #7a6a5c #2c1c18', Navy:'#1a2440 #202c50 #1b2233 #2b3c63',
+  Blue:'#2852a1 #0a3fbb #3f6cc4 #4a6590 #3d5270 #5d7490 #2f5f8a', 'Light blue':'#a9c6e8 #c3daf0 #8fb4dc', Teal:'#1f5f68 #2c7a80 #33576b #7fc4c8 #bdeeef #163b39', Green:'#2f6b3f #4d8a55 #1f4a30 #7da673 #a9c9a0 #354236',
+  Olive:'#5c5a30 #7a7748 #8c8a5c', Yellow:'#e6cf3a #f2e27a #d9c22e #ecdc9a', Orange:'#dd7a2c #ef9a50', Red:'#b42832 #c8323a #d54b4f #9e1f26', Burgundy:'#511122 #4b262c #6b1f30 #5c1a24',
+  Pink:'#e58aa6 #f2bccb #d86a90 #f0cfd2 #c98a94', Purple:'#6a4a9c #8f6fc0 #4a2f6a #b9a4d8'};
+let named=null;                                              // the word an eye would use, nearest match in Lab
 function colorName(hex){
-  const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-  const hi=Math.max(r,g,b), lo=Math.min(r,g,b), c=hi-lo, l=(hi+lo)/2;
-  const s=c ? c/(1-Math.abs(2*l-1)) : 0;
-  let h=!c ? 0 : hi===r ? (g-b)/c : hi===g ? (b-r)/c+2 : (r-g)/c+4;
-  h=(h*60+360)%360;
-  if(l<.11) return 'Black';
-  if(l>.86 && h>25 && h<75 && s>.15) return 'Cream';
-  if(l>.93 || (l>.88 && s<.35)) return 'White';
-  if(s<.14) return l<.4 ? 'Charcoal' : l<.8 ? 'Grey' : 'White';
-  if(h<14 || h>=345) return l>.68 ? 'Pink' : s<.35 ? 'Brown' : l<.3 ? 'Burgundy' : 'Red';
-  if(h<45) return l>.6 && s<.6 ? 'Beige' : l<.42 || s<.4 ? 'Brown' : 'Orange';
-  if(h<68) return l<.45 ? 'Olive' : 'Yellow';
-  if(h<165) return 'Green';
-  if(h<192) return 'Teal';
-  if(h<252) return l<.3 ? 'Navy' : l>.7 ? 'Light blue' : 'Blue';
-  return h<290 ? 'Purple' : 'Pink';
+  named??=Object.entries(COLOURS).flatMap(([n,l])=>l.split(' ').map(h=>[n,h]));
+  return named.map(([n,h])=>[apart(hex,h),n]).sort((a,b)=>a[0]-b[0])[0][1];
 }
 const typeOf = it => (SHAPES[it.shape] || CATS[it.cat]).label;
 function nameOf(it){
@@ -1261,13 +1306,57 @@ const icon = id => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></sv
    share all of this, so what she adjusts is what she gets.
    ============================================================ */
 
+/* ---------- PICTURES ----------
+   it.src is always her photo. The collage shows photos, or, with the Photos / 3D models
+   switch, a picture of each piece's 3D garment. A piece can also be set to the 3D picture
+   for good (it.pic), for when the photo hides half of it. Those pictures are drawn when
+   first needed and kept only in memory.                                               */
+const modelPics = new Map();
+const modelKey = it => [it.shape,it.color,it.accent,it.accent2,it.pattern].join();
+const wantsModel = (it,board) => (it.pic==='model' || (board && state.pics==='model')) && !!SHAPES[it.shape];
+function picOf(it, board){
+  const m = wantsModel(it,board) && modelPics.get(modelKey(it));
+  return m || {src:it.src, w:it.natW, h:it.natH, base:it.base};
+}
+let picTimer=0, drawing=false;
+function drawPics(){                                         // then show them
+  const missing = () => state.items.filter(i=>wantsModel(i,i.worn&&!is3D()) && !modelPics.has(modelKey(i)));
+  if(!missing().length) return;
+  clearTimeout(picTimer);
+  picTimer=setTimeout(async()=>{
+    if(drawing) return drawPics();
+    drawing=true;
+    try{
+      if(!v3) await load3D();
+      for(const it of missing()){
+        const key=modelKey(it), pic=cleanPicture(it); if(!pic) throw new Error('nothing drawn');
+        if(modelPics.size>160) modelPics.delete(modelPics.keys().next().value);
+        modelPics.set(key,pic);
+        await new Promise(r=>setTimeout(r));                 // let the page breathe between pieces
+      }
+    }catch(err){
+      console.warn(err); drawing=false;
+      if(state.pics==='model'){ state.pics='photo'; toast("The 3D models couldn't load, so here are the photos",4200); renderAll(); }
+      return;
+    }
+    drawing=false; renderAll();
+  },modelPics.size?120:0);
+}
+/* Closets from when the 3D picture replaced the photo: put the photo back. */
+async function photoFirst(it){
+  if(!it.cutSrc) return;
+  const img=await loadImg(it.cutSrc).catch(()=>null);
+  if(img && it.clean){ it.src=it.cutSrc; it.natW=img.width; it.natH=img.height; it.cutMode='outfit'; await refit(it); }
+  delete it.clean; delete it.cutSrc;
+}
+
 /* Where each worn piece goes on the 400x600 collage board. Photos keep their
    sizes relative to each other (that's base), but never outgrow their spot.
    Items store an OFFSET from the spot, so a nudge survives outfit changes. */
 function boardSpot(it, worn){
   const has = c => worn.some(i=>i.cat===c);
   const coat = has('outerwear'), left = ['shoes','accessory','hat','face'].some(has) ? 158 : 200;
-  const alone = it.shape==='dress' && !has('bottom');
+  const alone = isDress(it) && !has('bottom');
   const [x,y,w,h] = {
     outerwear:[122,195,225,320],
     top:       coat ? [285,160,200,220] : alone ? [left,290,270,460] : [left,155,240,240],
@@ -1277,10 +1366,10 @@ function boardSpot(it, worn){
     hat:       [322,coat?40:78,105,85],
     face:      [322,coat?52:180,90,90]
   }[it.cat];
-  const raw = it.natW*it.base*2;
-  const k = Math.min(1, w/raw, h/(raw*it.natH/it.natW)) * it.scale;
+  const pic = picOf(it,true), raw = pic.w*pic.base*2, tall = pic.h/pic.w;
+  const k = Math.min(1, w/raw, h/(raw*tall)) * it.scale;
   const nth = worn.filter(i=>i.cat===it.cat).indexOf(it);      // layered pieces fan out
-  return {x:x+it.dx+nth*26, y:y+it.dy+nth*22, w:raw*k, h:raw*k*it.natH/it.natW};
+  return {x:x+it.dx+nth*26, y:y+it.dy+nth*22, w:raw*k, h:raw*k*tall};
 }
 
 const wornItems = () => state.items.filter(i=>i.worn);
@@ -1296,7 +1385,7 @@ function renderItemsInto(host, litId){
   const worn = wornItems();
   worn.forEach(it=>{
     const el = document.createElement('img');
-    el.src = it.src; el.alt = nameOf(it); el.draggable = false;
+    el.src = picOf(it,true).src; el.alt = nameOf(it); el.draggable = false;
     el.className = 'item' + (litId===it.id ? ' lit':'');
     el.dataset.id = it.id;
     placeEl(el,it,worn);
@@ -1312,9 +1401,12 @@ function renderAll(){
     renderItemsInto(stage.querySelector('.its'), null);
     if(editing) renderItemsInto($('#mstage .its'), editing.id);
   }
+  $$('#pics .btn').forEach(b=>{ const me=(b.dataset.pics==='model')===(state.pics==='model'); b.classList.toggle('on',me); b.setAttribute('aria-pressed',me); });
   renderTray();
   renderCloset();
+  drawPics();
 }
+$$('#pics .btn').forEach(b=>b.onclick=()=>{ state.pics=b.dataset.pics; renderAll(); save(); });
 
 function renderTray(){
   const worn = wornItems(), host = $('#worn');
@@ -1322,7 +1414,7 @@ function renderTray(){
   worn.sort((a,b)=>CATS[b.cat].z-CATS[a.cat].z).forEach(it=>{
     const b = document.createElement('button');
     b.title = 'Take off'; b.setAttribute('aria-label','Take off '+nameOf(it));
-    b.innerHTML = `<img src="${it.src}" alt=""><span class="x">${icon('x')}</span>`;
+    b.innerHTML = `<img src="${picOf(it).src}" alt=""><span class="x">${icon('x')}</span>`;
     b.onclick = () => { it.worn=false; renderAll(); save(); };
     host.append(b);
   });
@@ -1363,7 +1455,7 @@ function renderCloset(){
       <button class="icon edit" title="Edit">${icon('pen')}</button>
       <div class="cap"><b></b><span></span></div>`;
     const name = nameOf(it);
-    d.querySelector('img').src = it.src;
+    d.querySelector('img').src = picOf(it).src;
     d.querySelector('b').textContent = name;
     d.querySelector('.cap span').textContent = typeOf(it);
     d.querySelector('.wear').setAttribute('aria-label', name);
@@ -1476,7 +1568,7 @@ function syncSheet(){
   const it = editing; if(!it) return;
   $('#shapeSrc').src = it.src;
   $('#itemName').value = nameOf(it);
-  const cb=$('#cleanPic'); cb.hidden=!(v3 && G[it.shape]); cb.textContent=it.clean ? 'Use my photo cut-out' : 'Use clean picture';
+  const cb=$('#cleanPic'); cb.hidden=!SHAPES[it.shape] || !!it.noPhoto; cb.textContent=it.pic==='model' ? 'Use my photo' : 'Use 3D picture';
   const shots=looksOf(it), box=$('#itemShots'); box.hidden=!shots.length;
   box.querySelector('.shots').replaceChildren(...shots.map(lk=>{
     const b=document.createElement('button'); b.type='button'; b.title=lk.name; b.setAttribute('aria-label','Photo: '+lk.name);
@@ -1511,26 +1603,26 @@ $('#shape').onchange = async e => {
   const cat = face ? 'face' : SHAPES[it.shape].cat;
   if(cat!==it.cat){ it.cat=cat; it.dx=it.dy=0; await refit(it); }
   swapOthersOff(it);
-  renderAll(); syncSheet(); save(); refreshClean(it);
+  renderAll(); syncSheet(); save();
 };
 $('#shapeCol').oninput = e => {
   const it=editing; if(!it) return;
   it.color=e.target.value; it.colorSet=true;       // hers now: re-cutting won't change it
-  renderAll(); refreshClean(it);
+  renderAll();
 };
 $('#shapeCol').onchange = () => { syncSheet(); save(); };
 $('#itemPat').onchange = e => {
   const it=editing; if(!it) return;
   it.pattern=e.target.value; if(it.pattern!=='plain' && !it.accent) it.accent=$('#shapeAcc').value;
-  renderAll(); save(); refreshClean(it);
+  renderAll(); save();
 };
 $('#shapeAcc').oninput = e => {
   const it=editing; if(!it) return;
   it.accent=e.target.value; if(!it.pattern||it.pattern==='plain'){ it.pattern='trim'; $('#itemPat').value='trim'; }
-  renderAll(); refreshClean(it);
+  renderAll();
 };
 $('#shapeAcc').onchange = () => save();
-$('#shapeAcc2').oninput = e => { const it=editing; if(it){ it.accent2=e.target.value; renderAll(); refreshClean(it); } };
+$('#shapeAcc2').oninput = e => { const it=editing; if(it){ it.accent2=e.target.value; renderAll(); } };
 $('#shapeAcc2').onchange = () => save();
 
 $('#rScale').oninput = e => {
@@ -1572,16 +1664,17 @@ $('#cutAI').onclick = async e => {
   syncSheet();
 };
 
-$('#cleanPic').onclick = async () => {
+$('#cleanPic').onclick = () => {
   const it=editing; if(!it) return;
-  if(await setClean(it,!it.clean)){ renderAll(); syncSheet(); save(); }
+  it.pic = it.pic==='model' ? undefined : 'model';
+  renderAll(); syncSheet(); save();
 };
 $('#cutUndo').onclick = async () => {
   const it=editing; if(!it) return;
   const img = await loadImg(it.orig);
   it.src=it.orig; it.natW=img.width; it.natH=img.height;
   it.base=CATS[it.cat].w / img.width;
-  it.cutMode=null; it.clean=false;
+  it.cutMode=null; it.pic=undefined;
   renderAll(); syncSheet(); save();
 };
 
@@ -1689,37 +1782,39 @@ function ingest(dataURL, name){
    pieces plus a saved outfit. Two models, both run here in the
    browser (in a worker, so the page stays alive); the photo never
    leaves her device. One outlines clothing on a person, the other
-   names garments. About 80 MB the first time, then cached.
+   names garments. About 100 MB the first time, then cached.
    ============================================================ */
 
 const FIT_WORKER = `
-import {AutoModelForSemanticSegmentation,AutoModelForObjectDetection,Tensor,env}
+import {AutoModelForSemanticSegmentation,AutoModelForObjectDetection,CLIPVisionModelWithProjection,Tensor,env}
   from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 env.allowLocalModels=false;
 const got={}, done={};
 const progress=id=>p=>{
   if(p.status!=='progress'||!/onnx$/.test(p.file)) return;
-  done[id]=p.loaded; postMessage({progress:(done.outline||0)+(done.name||0)});
+  done[id]=p.loaded; postMessage({progress:(done.outline||0)+(done.name||0)+(done.look||0)});
 };
 const load={
   outline:()=>AutoModelForSemanticSegmentation.from_pretrained('Xenova/segformer_b2_clothes',{dtype:'q8',device:'wasm',progress_callback:progress('outline')}),
-  name:()=>AutoModelForObjectDetection.from_pretrained('onnx-community/yolos-fashionpedia-ONNX',{dtype:'q4',device:'wasm',progress_callback:progress('name')})
+  name:()=>AutoModelForObjectDetection.from_pretrained('onnx-community/yolos-fashionpedia-ONNX',{dtype:'q4',device:'wasm',progress_callback:progress('name')}),
+  look:()=>CLIPVisionModelWithProjection.from_pretrained('Xenova/mobileclip_s0',{dtype:'fp16',device:'wasm',progress_callback:progress('look')})     // the 8-bit one is no better than guessing
 };
 onmessage=async({data:{id,kind,px,w,h}})=>{
   try{
-    for(const k in load) (got[k]??=load[k]()).catch(()=>{ got[k]=undefined; });     // fetch both at once
+    for(const k in load) if(k===kind||kind==='outline') (got[k]??=load[k]()).catch(()=>{ got[k]=undefined; });     // the first question fetches all three
     const model=await got[kind];
-    const n=w*h, f=new Float32Array(n*3), M=[.485,.456,.406], D=[.229,.224,.225];
+    const n=w*h, f=new Float32Array(n*3), M=kind==='look'?[0,0,0]:[.485,.456,.406], D=kind==='look'?[1,1,1]:[.229,.224,.225];
     for(let i=0;i<n;i++) for(let c=0;c<3;c++) f[c*n+i]=(px[i*4+c]/255-M[c])/D[c];
     const out=await model({pixel_values:new Tensor('float32',f,[1,3,h,w])});
-    postMessage({id,logits:out.logits.data,dims:out.logits.dims,boxes:out.pred_boxes?.data});
+    const t=out.logits||out.image_embeds;
+    postMessage({id,logits:t.data,dims:t.dims,boxes:out.pred_boxes?.data});
   }catch(e){ got[kind]=undefined; postMessage({id,error:String(e&&e.message||e)}); }
 };`;
 
 async function modelsSaved(){
   try{
     const keys = await (await caches.open('transformers-cache')).keys();
-    return ['model_quantized.onnx','model_q4.onnx'].every(f=>keys.some(r=>r.url.includes(f)));
+    return ['model_quantized.onnx','model_q4.onnx','vision_model_fp16.onnx'].every(f=>keys.some(r=>r.url.includes(f)));
   }catch(_){ return false; }
 }
 const fitAI = {worker:null, calls:new Map(), n:0, idle:0, onProgress:null};
@@ -1787,18 +1882,19 @@ async function findOutfit(photo, say=()=>{}){
   const C=first.dims[1], g=first.dims[2], rough=new Uint8Array(g*g);
   for(let i=0;i<g*g;i++){
     let b=0; for(let c=1;c<C;c++) if(first.logits[c*g*g+i]>first.logits[b*g*g+i]) b=c;
-    rough[i]=b?1:0;
+    rough[i]=b;
   }
-  const {lab,size}=areas(rough,g,g), main=biggest(size);
+  const {lab,size}=areas(rough.map(v=>v?1:0),g,g), main=biggest(size);
   if(!main || size[main]<g*g*.01) return null;
-  let x0=g,y0=g,x1=0,y1=0;
+  let x0=g,y0=g,x1=0,y1=0,below=0;
   for(let i=0;i<g*g;i++) if(lab[i]===main){
-    const x=i%g, y=i/g|0;
+    const x=i%g, y=i/g|0; if([5,6,7,9,10,12,13].includes(rough[i])) below++;
     x0=Math.min(x0,x); x1=Math.max(x1,x+1); y0=Math.min(y0,y); y1=Math.max(y1,y+1);
   }
   const pad=.05*Math.max(x1-x0,y1-y0);
+  if(below<size[main]*.08) y1=g;                             // nothing seen below her waist: look all the way down
   x0=Math.max(0,x0-pad)/g*W; x1=Math.min(g,x1+pad)/g*W; y0=Math.max(0,y0-pad)/g*H; y1=Math.min(g,y1+pad)/g*H;
-  const her=cropOf(photo,[x0,y0,x1-x0,y1-y0]), w=her.width, h=her.height, N=w*h;
+  const her=cropOf(photo,[x0,y0,x1-x0,y1-y0]), w=her.width, h=her.height, N=w*h, toFloor=y1>H-3;
 
   const close=await askAI('outline',her,512,512);
   say('Loading… working out what each piece is');
@@ -1818,156 +1914,293 @@ async function findOutfit(photo, say=()=>{}){
       for(let c=0;c<C;c++) share[c][y*w+x]=v[c]/sum;
     }
   }
+  const px=her.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
   const mix=ids=>{ const m=new Float32Array(N); for(const c of ids) for(let i=0;i<N;i++) m[i]+=share[c][i]; return m; };
-  const sizeOf=m=>{ let n=0; for(let i=0;i<N;i++) if(m[i]>.5) n++; return n; };
+  const sizeOf=m=>{ let n=0; if(m) for(let i=0;i<N;i++) if(m[i]>.5) n++; return n; };
+  const boxOf=mask=>{
+    let x0=w,y0=h,x1=-1,y1=-1;
+    if(mask) for(let i=0;i<N;i++) if(mask[i]>.5){ const x=i%w, y=i/w|0; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+    return x1<0 ? null : [x0,y0,x1,y1];
+  };
+  const rowAt=(m,q)=>{ const n=sizeOf(m)*q; let s=0; for(let i=0;i<N;i++) if(m[i]>.5 && ++s>=n) return i/w|0; return 0; };       // the row this share of it lies above
+  const inBox=(i,b,p=0)=>{ const x=i%w, y=i/w|0; return x>=b[0]-p && x<=b[2]+p && y>=b[1]-p && y<=b[3]+p; };
   const sure=(name,min=.45)=>found.filter(f=>f.name===name&&f.score>min).sort((a,b)=>b.score-a.score)[0];
   const surest=(names,min)=>names.map(k=>sure(k,min)).filter(Boolean).sort((a,b)=>b.score-a.score)[0];
-  const person=N-sizeOf(share[0]), arms=sizeOf(mix([14,15])), legs=sizeOf(mix([12,13]));
-  if(sizeOf(mix([2,11,12,13,14,15])) < person*.02) return null;           // clothes, but no one in them
+  const skin=mix([11,12,13,14,15]), face=skinTone(px,share[11],skin), person=N-sizeOf(share[0]), arms=sizeOf(mix([14,15])), legs=sizeOf(mix([12,13]));
+  if(sizeOf(skin)+sizeOf(share[2]) < person*.02) return null;             // clothes, but no one in them
+  const light=lightOn(px,share[11],skin);
 
-  const m={}; for(const k in SEEN) m[k]=mix(SEEN[k]);
-  const outer=surest(['coat','jacket','cardigan','vest','cape']), inner=surest(['shirt','top','sweater'],.35), hood=sure('hood',.4);
-  // a dress is often seen as part dress, part top or skirt: give it all to one side
-  const a={top:sizeOf(m.top),skirt:sizeOf(m.skirt),dress:sizeOf(m.dress)};
-  if(a.dress<person*.01) m.dress=null;
-  else{
-    const asDress=surest(['dress','jumpsuit'],.6), two=surest(['skirt','pants','shorts']);
-    if(a.dress>.5*(a.top+a.skirt+a.dress) || (asDress&&!two)){
-      m.dress=mix(outer ? [5,7] : [4,5,7]); m.skirt=null; if(!outer) m.top=null;
-    }else{ m.top=mix([4,7]); m.dress=null; }
+  // third opinion, on pictures of just this part of her
+  const look=async box=>{ try{ return box ? (await askAI('look',square(her,box),256,256)).logits : null; }catch(e){ console.warn(e); return null; } };
+  const whole=await look([0,0,w,h]), upBox0=boxOf(mix([4,7])), up=await look(upBox0), down=await look(boxOf(mix([5,6])));
+
+  // ---- which cloth is which ----
+  const lowBox=surest(['pants','shorts','skirt'],.5), topBox=surest(['top','shirt','sweater'],.4), seen8=i=>(px[i*4]>>5)<<6|(px[i*4+1]>>5)<<3|px[i*4+2]>>5;
+  let outer=surest(['coat','jacket','cardigan','vest','cape']), dress=null, top=mix([4]), low=mix([5,6]);
+  const oneWord=looksLike(whole,['dress','trousers','skirt','shorts']), a={top:sizeOf(top),low:sizeOf(low),dress:sizeOf(share[7])};
+  if(a.dress>person*.01){
+    const all=mix([4,5,7]), split=midriff(all,skin,w,h), part=a.dress/(a.dress+a.top+sizeOf(share[5]));
+    if(split){                                               // bare all the way across: a top and something else
+      for(let i=0;i<N;i++) if(share[7][i]>.02) (i/w<split ? top : low)[i]+=share[7][i];
+    }else if(part>.5 || (part>.3 && (oneWord.dress>.6 || sure('dress',.6)))){
+      dress=outer ? mix([5,7]) : all; low=null; if(!outer) top=null;
+    }else top=mix([4,7]);
   }
-
-  // The outline model leaves loose, creased or soft cloth (linen trousers, a bag) hollow or in
-  // scraps. Given what it did find, learn that cloth's colours and fill the region with them.
-  const px=her.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
-  const skin=mix([2,11,12,13,14,15]), feet=mix([9,10]), bin=i=>(px[i*4]>>5)<<6|(px[i*4+1]>>5)<<3|px[i*4+2]>>5;
-  const boxOf=(mask,pad=0)=>{
-    let x0=w,y0=h,x1=-1,y1=-1;
-    for(let i=0;i<N;i++) if(mask[i]>.5){ const x=i%w, y=i/w|0; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
-    return x1<0 ? null : [Math.max(0,x0-pad),Math.max(0,y0-pad),Math.min(w-1,x1+pad),Math.min(h-1,y1+pad)];
-  };
-  const fillBox=(seed,[X0,Y0,X1,Y1],least=.28,have=0)=>{
-    const hist=new Float32Array(512); let ns=0;
-    for(let y=Y0;y<=Y1;y++) for(let x=X0;x<=X1;x++){ const i=y*w+x; if(seed[i]>.25){ hist[bin(i)]++; ns++; } }
-    if(ns<100 || have>=least*(X1-X0+1)*(Y1-Y0+1)) return null;
-    const fill=new Float32Array(N), floor=Math.max(2,ns*.006); let nf=0;
-    for(let y=Y0;y<=Y1;y++) for(let x=X0;x<=X1;x++){
-      const i=y*w+x;
-      if(skin[i]>.45||feet[i]>.45) continue;
-      if(hist[bin(i)]>=floor){ fill[i]=1; nf++; }
-    }
-    return nf>1.2*Math.max(have,ns*.5) ? fill : null;
-  };
-  const legBox=surest(['pants','shorts','skirt'],.5);
-  if(legBox && !m.dress){
-    const [bx0,by0,bx1,by1]=legBox.box.map(Math.round), box=[Math.max(0,bx0),Math.max(0,by0),Math.min(w-1,bx1),Math.min(h-1,by1)];
-    let have=0; for(let y=box[1];y<=box[3];y++) for(let x=box[0];x<=box[2];x++){ const i=y*w+x; if(m.pants?.[i]>.5||m.skirt?.[i]>.5) have++; }
-    // skirt and trousers classes are one thing when the namer says trousers
-    const asTrousers=legBox.name!=='skirt';
-    if(asTrousers){ const u=mix([5,6,8]); have=0; for(let y=box[1];y<=box[3];y++) for(let x=box[0];x<=box[2];x++) if(u[y*w+x]>.5) have++; m.pants=u; m.skirt=null; a.skirt=0; }
-    const f=fillBox(mix([5,6,8,16]),box,.75,have);
-    if(f){
-      m.pants=f; m.skirt=null; a.skirt=0;
-      const inBox=mask=>{ let n=0,t=0; for(let i=0;i<N;i++) if(mask[i]>.5){ t++; const x=i%w, y=i/w|0; if(x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3]) n++; } return t>0 && n>.2*t; };
-      if(m.bag && inBox(m.bag)) m.bag=null;                 // it was the same cloth
+  // cloth on the wrong side of her waist: the naming model's boxes know better where a skirt or a top is
+  if(low && top && lowBox){
+    const b=lowBox.box, line=topBox ? Math.max(b[1],topBox.box[3]-.02*h) : b[1]+.03*h; let have=0;
+    for(let i=0;i<N;i++) if(low[i]>.5 && inBox(i,b)) have++;
+    const thin=have<.45*(b[2]-b[0])*(b[3]-b[1]), coat=new Float32Array(512), own=new Float32Array(512); let nc=1, no=1;
+    if(thin && outer) for(let i=0;i<N;i++){ if(top[i]>.6 && !inBox(i,b)){ coat[seen8(i)]++; nc++; } else if(low[i]>.6 && inBox(i,b)){ own[seen8(i)]++; no++; } }
+    for(let i=0;i<N;i++){
+      const y=i/w;
+      if(thin && y>line && inBox(i,b) && !(outer && coat[seen8(i)]/nc>.004 && coat[seen8(i)]/nc>2*own[seen8(i)]/no)){ low[i]+=top[i]+share[7][i]; top[i]=0; }
+      else if(y<b[1]-.02*h && low[i]>.3 && topBox && inBox(i,topBox.box)){ top[i]+=low[i]; low[i]=0; }
     }
   }
-
-  // a skirt with no leg showing anywhere is far more likely trousers than a long skirt
-  if(m.skirt && !m.dress && legs<.02*sizeOf(m.skirt)){
-    const u=m.pants ? Float32Array.from(m.pants,(v,i)=>Math.min(1,v+m.skirt[i])) : m.skirt;
-    m.pants=u; m.skirt=null; a.skirt=0;
+  // Loose, creased cloth sometimes comes back hollow. Learn its colours from what was found, and fill the region.
+  if(low && lowBox){
+    const [X0,Y0,X1,Y1]=lowBox.box.map((v,i)=>Math.round(Math.max(0,Math.min((i%2?h:w)-1,v)))), bin=i=>(px[i*4]>>5)<<6|(px[i*4+1]>>5)<<3|px[i*4+2]>>5;
+    const hist=new Float32Array(512), feet=mix([9,10]); let ns=0, have=0;
+    for(let y=Y0;y<=Y1;y++) for(let x=X0;x<=X1;x++){ const i=y*w+x; if(low[i]>.25){ hist[bin(i)]++; ns++; } if(low[i]>.5) have++; }
+    if(ns>100 && have<.3*(X1-X0+1)*(Y1-Y0+1)){
+      const fill=Float32Array.from(low); let nf=0;
+      for(let y=Y0;y<=Y1;y++) for(let x=X0;x<=X1;x++){
+        const i=y*w+x; if(skin[i]>.45||feet[i]>.45||(top&&top[i]>.5)) continue;
+        if(hist[bin(i)]>=Math.max(2,ns*.006)){ fill[i]=1; nf++; }
+      }
+      if(nf>1.2*have) low=fill;
+    }
   }
   // a belt goes with whatever it's worn on, or it leaves a hole
-  const onto=m.dress||(a.skirt>sizeOf(m.pants) ? m.skirt : m.pants);
-  if(onto) for(let i=0;i<N;i++) onto[i]+=share[8][i];
+  const onto=dress||low; if(onto) for(let i=0;i<N;i++) onto[i]+=share[8][i];
+
+  // someone standing beside her can end up in her top
+  if(top && topBox && !outer && topBox.score>.6){
+    const p=.05*Math.max(w,h), b=topBox.box; let inn=0, all=0;
+    for(let i=0;i<N;i++) if(top[i]>.5){ all++; if(inBox(i,b,p)) inn++; }
+    if(inn>.5*all) for(let i=0;i<N;i++) if(!inBox(i,b,p)) top[i]=0;
+  }
 
   const out=[];
-  const add=(mask,least,info)=>{ const p=mask&&cutPiece(px,mask,w,h,person*least,mask===m.shoes); if(p && mask===m.shoes && p.w>3.2*p.h) return; if(p) out.push({...p,...info(p)}); };
+  const add=(mask,least,info,opt={})=>{ const p=mask&&cutPiece(px,mask,w,h,person*least,opt); if(p){ const i=info(p); if(i) out.push({...p,...i}); } return p; };
 
-  const SLEEVE={tank:'tank top',tee:'T-shirt',long:'long-sleeved top'};
-  const topInfo=p=>{
-    const bare=arms/Math.max(1,p.area), s=bare>.42 && !sure('sleeve',.6) ? 'tank' : bare>.13 ? 'tee' : 'long';
-    const [shape,word]= hood&&!outer ? ['hoodie','hoodie'] : inner?.name==='shirt' ? ['shirt','shirt']
-      : inner?.name==='sweater' ? ['long','sweater'] : outer ? ['tee','top'] : [s,SLEEVE[s]];
-    return {cat:'top',shape,word};
+  // ---- sleeves: is there one, and how far down does it come? ----
+  const sleeveBoxes=found.filter(f=>f.name==='sleeve'&&f.score>.55);
+  const sleeves=(e,area,covered)=>{
+    const p=looksLike(e,['tank','tee','long']), bare=arms/Math.max(1,area);
+    if(covered){ p.long*=.35; p.tank*=1.2; }                 // the sleeves belong to the jacket
+    else{
+      if(sleeveBoxes.length){
+        const b=boxOf(top)||[0,0,w,h], reach=Math.max(...sleeveBoxes.map(({box:q})=>Math.sqrt((q[2]-q[0])**2+(q[3]-q[1])**2)))/(b[3]-b[1]);
+        p.tank*=Math.max(...sleeveBoxes.map(f=>f.score))>.8 ? .2 : .6; if(bare>.3) p.tee*=2; if(reach>.85) p.long*=4; else if(reach<.5) p.tee*=2;
+      }else{ p.tank*=bare>.2 ? 5 : 2.5; p.long*=.5; }
+      if(bare>.42) p.long*=.15; else if(bare<.13) p.long*=4;
+    }
+    return ['tank','tee','long'].sort((a,b)=>p[b]-p[a])[0];
   };
+  const topInfo=(covered,e=up)=>p=>{
+    const s=sleeves(e,p.area,covered), k=looksLike(e,['shirt','blouse','plaintop','sweater','hoodie','sequin']);
+    if(!covered && sure('hood',.4) && k.hoodie>.2) return {cat:'top',shape:'hoodie',word:'hoodie'};
+    if((k.shirt>.5 && s!=='tank') || (sure('shirt',.5) && k.shirt+k.blouse>.3)) return s==='long' || (k.shirt>.5 && s!=='tank') ? {cat:'top',shape:'shirt',word:'shirt'} : {cat:'top',shape:'blouse',word:'blouse'};
+    if(k.blouse>.6 && s!=='long') return {cat:'top',shape:'blouse',word:'blouse'};
+    if(s==='tank'){
+      const t=looksLike(e,['tanktop','cami','halter']);      // thin straps only when it's sure
+      return t.tanktop>.12 || covered ? {cat:'top',shape:'tank',word:'tank top'} : t.halter>t.cami*.8 ? {cat:'top',shape:'halter',word:'halter top'} : {cat:'top',shape:'cami',word:'cami'};
+    }
+    return s==='tee' ? {cat:'top',shape:'tee',word:covered?'top':'T-shirt'} : {cat:'top',shape:'long',word:k.sweater>.5?'sweater':'long-sleeved top'};
+  };
+
+  // ---- a jacket, and what's under it ----
+  const worn=looksLike(up,['jacketed','furry','justtop']);
   const outerInfo=()=>{
-    const long=outer.box[3]-outer.box[1]>.5*h;               // only a long coat is a coat
-    return {cat:'outerwear',shape:outer.name==='coat'&&long?'coat':'jacket',word:outer.name==='coat'&&!long?'jacket':outer.name};
+    // a coat comes well down past her waist
+    const ob=boxOf(top), lb=boxOf(low||dress), waist=low&&lb ? lowBox?.box[1]??rowAt(low,.04) : ob[1]+(ob[3]-ob[1])*.5, long=(ob[3]-waist)>.8*(waist-ob[1]);
+    const k=looksLike(up,['coat','jacket','blazer','denimjacket','leatherjacket','cardigan','furry']), n=Object.keys(k).sort((a,b)=>k[b]-k[a])[0];
+    if(n==='furry' && k.furry>.5) return {cat:'outerwear',shape:long?'coat':'jacket',word:'fur jacket'};
+    return {cat:'outerwear',shape:long?'coat':'jacket',word:long?'coat':{blazer:'blazer',denimjacket:'denim jacket',leatherjacket:'leather jacket',cardigan:'cardigan'}[n]||'jacket'};
   };
-  // a coat the naming model missed (fur, say) over a top: split by colour from the area itself
-  const guess = m.top && !m.dress && !outer ? splitLayers(px,m.top,share[11],boxOf(m.top),null,w,h) : null;
-  // a shirt under a sweater shows at the hem (and often the collar) in a different colour
-  let under=null;
-  if(m.top && !m.dress && !outer && !guess){
-    const T=m.top; let y0=h,y1=-1; const hist=new Float32Array(512), sum=Array.from({length:512},()=>[0,0,0,0]);
-    for(let i=0;i<N;i++) if(T[i]>.5){ const y=i/w|0; y0=Math.min(y0,y); y1=Math.max(y1,y); const b=bin(i); hist[b]++; for(let c=0;c<3;c++) sum[b][c]+=px[i*4+c]; sum[b][3]++; }
-    if(y1-y0>20){
-      let mb=0; for(let b=1;b<512;b++) if(hist[b]>hist[mb]) mb=b;
-      const main=sum[mb].slice(0,3).map(v=>v/sum[mb][3]), far=i=>Math.abs(px[i*4]-main[0])+Math.abs(px[i*4+1]-main[1])+Math.abs(px[i*4+2]-main[2])>110;
-      const band=(ya,yb)=>{ let rows=0; const hit=[];
-        for(let y=ya;y<=yb;y++){ let n=0,c=0; const row=[]; for(let x=0;x<w;x++){ const i=y*w+x; if(T[i]>.5){ n++; if(far(i)){ c++; row.push(i); } } }
-          if(n>8 && c>.6*n){ rows++; hit.push(...row); } }
-        return {rows,hit}; };
-      const span=y1-y0, hem=band(Math.round(y1-.14*span),y1), neck=band(y0,Math.round(y0+.12*span));
-      if(hem.rows>=Math.max(3,.03*span)){
-        const cand=hem.hit, bh=new Map(), coarse=i=>(px[i*4]>>6)<<4|(px[i*4+1]>>6)<<2|px[i*4+2]>>6;
-        for(const i of cand) bh.set(coarse(i),(bh.get(coarse(i))||0)+1);
-        if(Math.max(...bh.values())>=.5*cand.length){
-          const t2=Float32Array.from(T), sc=[0,0,0], top=[...bh].sort((u,v)=>v[1]-u[1])[0][0]; let nc=0;
-          for(const i of cand){ t2[i]=0; if(coarse(i)===top){ nc++; for(let c=0;c<3;c++) sc[c]+=px[i*4+c]; } }
-          for(let c=0;c<3;c++) sc[c]/=nc;
-          const flat=new Uint8ClampedArray(px.length);
-          for(let i=0;i<N;i++){ flat[i*4]=sc[0]; flat[i*4+1]=sc[1]; flat[i*4+2]=sc[2]; flat[i*4+3]=255; }
-          under={mask:Float32Array.from(T),flat}; m.top=t2;
-        }
-      }
+  let hidden=null;
+  if(top && a.top>person*.015){
+    const jacketed=worn.jacketed+worn.furry, isOuter=outer ? jacketed>.15 || outer.score>.7 : jacketed>.9;
+    const layers=isOuter&&!dress ? splitLayers(px,top,share[11],outer?.box||boxOf(top),topBox?.box,w,h) : !outer&&!dress&&jacketed>.4 ? splitLayers(px,top,share[11],boxOf(top),null,w,h) : null;
+    if(layers){
+      add(layers[0],.015,outerInfo,{pair:true});
+      if(layers[1]){ const e=await look(boxOf(layers[1])); notSkin(px,layers[1],face,w,h); add(layers[1],.008,topInfo(true,e)); }
+    }else{
+      if(!isOuter && !dress){ offShoulders(px,top,w,h); hidden=hemLayer(px,top,skin,face,light,w,h); }
+      add(hidden ? hidden.top : top,.015,isOuter ? outerInfo : topInfo(false));
     }
   }
-  if(guess){
-    add(guess[0],.015,()=>({cat:'outerwear',shape:'jacket',word:'jacket'}));
-    if(guess[1]) add(guess[1],.008,topInfo);
-  }else if(m.top){
-    const layers=outer&&!m.dress ? splitLayers(px,m.top,share[11],outer.box,inner?.box,w,h) : null;
-    if(layers){ add(layers[0],.015,outerInfo); if(layers[1]) add(layers[1],.008,topInfo); }
-    else add(m.top,.015, outer && (m.dress || outer.score>(inner?.score||0)) ? outerInfo : topInfo);
-  }
-  if(under){                                   // the shirt hides behind the sweater: show it, flat, the same shape
-    const p=cutPiece(under.flat,under.mask,w,h,person*.004,false);
-    if(p) out.push({...p,cat:'top',shape:'shirt',word:'shirt'});
-  }
-  add(m.dress,.015,()=>({cat:'top',shape:'dress',word:sure('jumpsuit',.6)&&!sure('dress')?'jumpsuit':'dress'}));
-  add(m.skirt,.015,p=>({cat:'bottom',shape:legs>.45*p.area?'mini':'midi',word:'skirt'}));
-  add(m.pants,.015,p=>{
-    if((m.dress||a.skirt>person*.015) && sure('tights')) return {cat:'accessory',shape:null,word:'tights'};
-    const short=(sure('shorts')?.score||0)>(sure('pants')?.score||0) || legs>.6*p.area, s=classifySilhouette(p.rgba,p.w,p.h);
-    return {cat:'bottom',shape:short?'shorts':['skinny','wide'].includes(s)?s:'straight',word:short?'shorts':'trousers'};
-  });
-  // shoes sit at the foot of her: not a dark strip (letterbox bar) and not something high on the body
-  if(m.shoes){ let low=0; for(let i=0;i<N;i++) if(m.shoes[i]>.5) low=Math.max(low,i/w|0); if(low<.78*h) m.shoes=null; }
-  add(m.shoes,.002,p=>{ const tall=p.tallest>.12*h&&h>w*1.6; return {cat:'shoes',shape:tall?'boots':'shoes',word:tall?'boots':'shoes'}; });
-  // a bag only counts if it is on her: a dark heap on the bed behind her is not
-  const onHer=mask=>{
-    let x0=w,y0=h,x1=-1,y1=-1;
-    for(let i=0;i<N;i++) if(mask[i]>.5){ const x=i%w, y=i/w|0; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
-    if(x1<0) return false;
-    const pad=Math.round(.03*Math.max(w,h)), body=mix([2,4,5,6,7,11,12,13,14,15]); let n=0;
-    for(let y=Math.max(0,y0-pad);y<=Math.min(h-1,y1+pad);y++) for(let x=Math.max(0,x0-pad);x<=Math.min(w-1,x1+pad);x++) if(body[y*w+x]>.5) n++;
-    return n > .05*(x1-x0+1)*(y1-y0+1);
-  };
-  if(m.bag && !onHer(m.bag)) m.bag=null;
-  if(m.bag){ const bb=boxOf(m.bag,Math.round(.01*Math.max(w,h))), f=bb&&fillBox(m.bag,bb,.5); if(f && sizeOf(f)<5*sizeOf(m.bag)) m.bag=f; }
-  add(m.bag,.004,()=>({cat:'accessory',shape:'bag',word:'bag'}));
-  add(mix([8]),.0015,()=>({cat:'accessory',shape:'belt',word:'belt'}));
-  add(m.hat,.004,()=>({cat:'hat',shape:'beanie',word:'hat'}));
-  add(m.scarf,.015,()=>({cat:'accessory',shape:null,word:'scarf'}));
+  // the top under a sweater shows as a strip at the hem: enough for its colour, not for a picture
+  if(hidden) out.push({...cutPiece(hidden.flat,hidden.under,w,h,20,{}),cat:'top',shape:'tee',word:'T-shirt',hidden:true,color:hidden.color});
 
-  return out.length ? out.map(({src,rgba,w,h,cat,shape,word})=>{
-    const color=dominantColor(rgba,w,h), ac=cat==='accessory'&&!shape ? null : accentOf3(rgba,w,h,color,cat==='outerwear');
-    const print=ac&&ac.hex2&&ac.share+ac.share2>.2&&cat!=='shoes', pattern=!ac ? 'plain' : print ? 'spots' : cat==='shoes' ? (ac.share>.05?'trim':'plain') : ac.share>.14 ? 'stripes' : ac.share>.05 ? 'trim' : 'plain';
-    return {src,rgba,w,h,cat,shape,color,accent:ac?.hex,accent2:print?ac.hex2:undefined,pattern,title:colorName(color)+' '+word};
-  }) : null;
+  add(dress,.015,p=>{
+    const s=sleeves(up,p.area,false), lb=boxOf(dress), shins=boxOf(mix([12,13])), k=looksLike(whole,['minidress','mididress']);
+    const short=legs>.3*p.area || (legs>.14*p.area && k.minidress>.5);
+    return {cat:'top',shape:s==='tank' ? (short?'minidress':'slip') : 'dress',word:sure('jumpsuit',.6)&&!sure('dress')?'jumpsuit':'dress'};
+  });
+
+  // ---- skirt, shorts or trousers ----
+  const tights=low && sure('tights') && a.low && (()=>{ const s=boxOf(share[5]), t=boxOf(share[6]); return s && t && sizeOf(share[5])>person*.015 && t[1]>(s[1]+s[3])/2; })();
+  if(tights){
+    add(share[6],.015,()=>({cat:'accessory',shape:null,word:'tights'})); low=share[5];
+  }
+  add(low,.015,p=>{
+    const k=looksLike(down||whole,['trousers','skirt','shorts']), bare=legs/p.area, nm=lowBox?.name;
+    const says=n=>nm===n ? 20 : nm ? .3 : 1;
+    k.trousers*=(bare>.12 ? .2 : bare<.02 ? 30 : 6)*says('pants'); k.skirt*=says('skirt'); k.shorts*=says('shorts')*(bare>.25 ? 1 : .05);
+    const kind=Object.keys(k).sort((a,b)=>k[b]-k[a])[0];
+    if(kind==='skirt') return {cat:'bottom',shape:bare>.12?'mini':'midi',word:'skirt'};
+    if(kind==='shorts') return {cat:'bottom',shape:'shorts',word:'shorts'};
+    const cutAt=looksLike(down,['wideleg','straightleg','skinnyleg']), jeans=looksLike(down,['jeans','sweatpants','smart']);
+    return {cat:'bottom',shape:cutAt.wideleg>.75?'wide':cutAt.skinnyleg>.85&&classifySilhouette(p.rgba,p.w,p.h)==='skinny'?'skinny':'straight',word:jeans.jeans>.5?'jeans':jeans.sweatpants>.6?'joggers':'trousers'};
+  });
+
+  // ---- shoes, bag, belt, hat ----
+  const named=found.length>0;
+  const feet=mix([9,10]), shod=looksLike(await look(boxOf(feet)),['shoe','notshoe']).shoe;
+  add(feet,.002,p=>{
+    if(p.y1<.7*h || p.w>3.2*p.h || (named && !sure('shoe',.4)) || (shod<.05 && p.area<person*.01 && legs<person*.1)) return null;                   // a dark strip, or something high up
+    // cut off by the edge of the photo: a boot still shows its shaft, any other shoe is only a sliver
+    if(toFloor && p.y1>h-4) return p.area>person*.004 && legs>person*.03 ? {cat:'shoes',shape:'boots',word:'boots'} : null;
+    if(p.area<person*.0035) return null;
+    const tall=p.tallest>.12*h&&h>w*1.6;
+    return {cat:'shoes',shape:tall?'boots':'shoes',word:tall?'boots':'shoes'};
+  },{pair:true});
+  const bag=boxOf(share[16]), body=mix([2,4,5,6,7,11,12,13,14,15]);
+  if(bag){                                                   // only if it is on her: a dark heap on the bed behind her is not
+    const pad=Math.round(.03*Math.max(w,h)), room=(bag[2]-bag[0]+1)*(bag[3]-bag[1]+1), said=sure('bag',.45), k=looksLike(await look(bag),['bag','notbag']); let n=0;
+    for(let i=0;i<N;i++) if(body[i]>.5 && inBox(i,bag,pad)) n++;
+    if(n>.05*room && k.bag>(said ? .4 : .7)) add(share[16],.004,()=>({cat:'accessory',shape:'bag',word:'bag'}));
+  }
+  const strap=beltAt(px,share[8],found,onto,light,w,h);
+  if(strap && looksLike(await look(boxOf(strap)),['belt','notbelt']).belt>.1) add(strap,.0004,()=>({cat:'accessory',shape:'belt',word:'belt'}),{pair:true});
+  if(!named || surest(['hat','headband'],.4)) add(share[1],.004,()=>({cat:'hat',shape:'beanie',word:'hat'}));
+  add(share[17],.015,()=>({cat:'accessory',shape:null,word:'scarf'}));
+
+  if(!out.length) return null;
+  for(const p of out){
+    if(['top','bottom','outerwear'].includes(p.cat) && !p.hidden){ const pic=pictureOf(p); p.e=await askAI('look',square(pic,[0,0,pic.width,pic.height]),256,256).then(r=>r.logits).catch(()=>null); }
+    Object.assign(p,p.shape && !p.hidden && !['bag','belt','beanie'].includes(p.shape) ? patternOf(p,light) : {pattern:'plain'});
+    p.color??=dominantColor(p.rgba,p.w,p.h,light,['plain','pinstripes'].includes(p.pattern)?p.e:null,p.pattern==='plain');
+    // the picture gets the last nudge too, so it matches the colour beside it
+    let lamp=light;
+    if(!p.hidden && p.pattern==='plain'){ const was=rgbOf(dominantColor(p.rgba,p.w,p.h,light,null,true)), to=rgbOf(p.color); lamp=light.map((v,k)=>v*Math.max(.7,Math.min(1.35,(LIN[to[k]]+.02)/(LIN[was[k]]+.02)))); }
+    p.src=pictureOf(p,lamp).toDataURL('image/webp',.9);
+    p.title=(p.word==='jeans' ? colorName(p.color).replace('Navy','Dark blue') : colorName(p.color))+' '+p.word;
+  }
+  return out;
+}
+
+/* ---------- LIGHT ----------
+   A photo records the lamp as much as the cloth: jeans go grey in a dim hall and
+   everything goes red under a red bulb. Her skin is in every outfit photo and is
+   always the same colour, so it works like a photographer's grey card. Returns how
+   much to turn up red, green and blue (in linear light).                       */
+function lightOn(px, face, skin){
+  let pts=[]; const take=(m,min,step)=>{ for(let i=0;i<m.length;i+=step) if(m[i]>min) pts.push([LIN[px[i*4]],LIN[px[i*4+1]],LIN[px[i*4+2]]]); };
+  take(face,.9,3); if(pts.length<150) take(skin,.9,3);
+  if(pts.length<60) return [1,1,1];
+  const Y=c=>.2126*c[0]+.7152*c[1]+.0722*c[2];
+  pts.sort((a,b)=>Y(a)-Y(b)); pts=pts.slice(Math.floor(pts.length*.4),Math.ceil(pts.length*.9));     // past the shadows and the sunglasses
+  const seen=[0,1,2].map(c=>Math.max(.004,pts.map(q=>q[c]).sort((a,b)=>a-b)[pts.length>>1]));
+  // Red against green moves with her tan, so only an extreme says anything about the lamp. Blue against green doesn't.
+  const into=(v,a,b)=>Math.max(a,Math.min(b,v)), rg=seen[0]/seen[1], bg=seen[2]/seen[1];
+  const r=into((into(rg,1.75,3.3)/rg)**.9,.25,1.6), b=into((into(bg,.55,.7)/bg)**.9,.4,2);
+  const was=Y(seen), now=Y([seen[0]*r,seen[1],seen[2]*b]), up=into((.3/was)**.55,.92,2.1)*was/now;
+  return [r*up,up,b*up];
+}
+
+/* A square picture of one region on grey, which is how the look model wants it. */
+function square(cv,[x0,y0,x1,y1]){
+  const s=Math.max(x1-x0,y1-y0)*1.06, c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=256;
+  x.fillStyle='#808080'; x.fillRect(0,0,256,256); x.imageSmoothingQuality='high';
+  x.drawImage(cv,(x0+x1-s)/2,(y0+y1-s)/2,s,s,0,0,256,256);
+  return c;
+}
+
+/* The row where bare skin runs right across her middle, with cloth above and below; 0 if there isn't one. */
+function midriff(cloth,skin,w,h){
+  const on=[], bare=[]; let y0=h, y1=-1;
+  for(let y=0;y<h;y++){
+    let x0=w,x1=-1,c=0,s=0;
+    for(let x=0;x<w;x++) if(cloth[y*w+x]>.5){ c++; x0=Math.min(x0,x); x1=Math.max(x1,x); }
+    for(let x=0;x<w;x++) if(skin[y*w+x]>.5) s++;
+    on[y]=c; bare[y]=s; if(c>w*.02){ y0=Math.min(y0,y); y1=y; }
+  }
+  const mid=on.slice(y0,y1).sort((a,b)=>a-b)[(y1-y0)>>1]||0; let best=0, run=0, at=0;
+  for(let y=Math.round(y0+(y1-y0)*.15);y<y1-(y1-y0)*.12;y++){
+    if(on[y]<.35*mid && bare[y]>.3*mid){ if(++run>best){ best=run; at=y-(run>>1); } } else run=0;
+  }
+  return best>=Math.max(2,h*.006) ? at : 0;
+}
+
+/* Her skin in this photo's light, and whether a colour could be it. */
+function skinTone(px,face,skin){
+  const take=m=>{ const q=[]; for(let i=0;i<m.length;i+=5) if(m[i]>.9) q.push(toLab(LIN[px[i*4]],LIN[px[i*4+1]],LIN[px[i*4+2]])); return q; };
+  let q=take(face); if(q.length<60) q=take(skin);
+  return q.length<30 ? [68,16,22] : [0,1,2].map(c=>q.map(v=>v[c]).sort((a,b)=>a-b)[q.length>>1]);
+}
+function likeSkin([L,A,B],s){
+  const k=Math.max(.4,Math.min(1.5,L/s[0]));                 // darker skin is less colourful by about as much
+  return Math.sqrt(A*A+B*B)>7 && Math.sqrt((A-s[1]*k)**2+(B-s[2]*k)**2)<15 && Math.abs(L-s[0])<38;
+}
+function notSkin(px,m,face,w,h){                             // a top between two halves of a jacket often comes with some midriff
+  const lab=i=>toLab(LIN[px[i*4]],LIN[px[i*4+1]],LIN[px[i*4+2]]), q=[]; for(let i=0;i<w*h;i+=7) if(m[i]>.6) q.push(lab(i));
+  if(q.length<40) return;
+  const mid=[0,1,2].map(c=>q.map(v=>v[c]).sort((a,b)=>a-b)[q.length>>1]); if(likeSkin(mid,face)) return;
+  const bad=new Float32Array(w*h); for(let i=0;i<w*h;i++) if(m[i]>.05){ const v=lab(i); if(likeSkin(v,face) && Math.sqrt((v[0]-mid[0])**2+(v[1]-mid[1])**2+(v[2]-mid[2])**2)>17) bad[i]=1; }
+  const s=blur(bad,w,h,Math.max(2,Math.round(w*.006))); for(let i=0;i<w*h;i++) if(s[i]>.45) m[i]=0;
+}
+/* A jumper round her shoulders: patches of a very different colour, down the sides only. */
+function offShoulders(px,m,w,h){
+  const b=[w,-1]; let n=0; for(let i=0;i<w*h;i++) if(m[i]>.5){ const x=i%w; b[0]=Math.min(b[0],x); b[1]=Math.max(b[1],x); n++; }
+  const q=[], mid=(b[0]+b[1])/2, half=(b[1]-b[0])/2, lab=i=>toLab(LIN[px[i*4]],LIN[px[i*4+1]],LIN[px[i*4+2]]);
+  for(let i=0;i<w*h;i+=5) if(m[i]>.7 && Math.abs(i%w-mid)<half*.45) q.push(lab(i)); if(q.length<60) return;
+  const c=[0,1,2].map(k=>q.map(v=>v[k]).sort((a,b)=>a-b)[q.length>>1]), far=new Uint8Array(w*h);
+  if(q.filter(v=>Math.sqrt((v[0]-c[0])**2+(v[1]-c[1])**2+(v[2]-c[2])**2)>38).length>.12*q.length) return;           // the middle is patterned too
+  for(let i=0;i<w*h;i++) if(m[i]>.3){ const v=lab(i); if(Math.sqrt((v[0]-c[0])**2+(v[1]-c[1])**2+(v[2]-c[2])**2)>38) far[i]=1; }
+  const {lab:at,size}=areas(far,w,h), sx=size.map(()=>0); for(let i=0;i<w*h;i++) if(at[i]) sx[at[i]]+=Math.abs(i%w-mid);
+  for(let i=0;i<w*h;i++){ const k=at[i]; if(k && size[k]>.012*n && sx[k]/size[k]>half*.42) m[i]=0; }
+}
+
+/* A T-shirt under a sweater shows as a strip of another colour along the hem. */
+function hemLayer(px,T,skin,face,light,w,h){
+  const b=[w,h,-1,-1]; for(let i=0;i<w*h;i++) if(T[i]>.5){ const x=i%w, y=i/w|0; b[0]=Math.min(b[0],x); b[1]=Math.min(b[1],y); b[2]=Math.max(b[2],x); b[3]=Math.max(b[3],y); }
+  const span=b[3]-b[1]; if(span<20) return null;
+  const labs=new Map(), at=i=>{ const k=(px[i*4]>>3)<<10|(px[i*4+1]>>3)<<5|px[i*4+2]>>3; let v=labs.get(k); if(!v) labs.set(k,v=toLab(LIN[px[i*4]],LIN[px[i*4+1]],LIN[px[i*4+2]])); return v; };
+  const mid=(ya,yb)=>{ const q=[]; for(let y=ya;y<yb;y++) for(let x=0;x<w;x+=2) if(T[y*w+x]>.7) q.push(at(y*w+x)); return q.length<30 ? null : [0,1,2].map(c=>q.map(v=>v[c]).sort((a,b)=>a-b)[q.length>>1]); };
+  const main=mid(Math.round(b[1]+span*.3),Math.round(b[1]+span*.75)); if(!main) return null;
+  const far=i=>{ const v=at(i); return ((v[0]-main[0])*.8)**2+(v[1]-main[1])**2+(v[2]-main[2])**2>900; };
+  const hit=[]; let rows=0;
+  for(let y=Math.round(b[3]-.16*span);y<=b[3];y++){
+    let n=0; const row=[]; for(let x=0;x<w;x++){ const i=y*w+x; if(T[i]>.5 && skin[i]<.2){ n++; if(far(i)) row.push(i); } }
+    if(n>w*.05 && row.length>.6*n){ rows++; hit.push(...row); }
+  }
+  if(rows<Math.max(3,.025*span)) return null;
+  const c=[0,1,2].map(k=>hit.map(i=>px[i*4+k]).sort((a,b)=>a-b)[Math.floor(hit.length*.6)]), l=toLab(...c.map(v=>LIN[v]));
+  if(likeSkin(l,face)) return null;                            // that's her, not a shirt
+  const top=Float32Array.from(T), flat=new Uint8ClampedArray(px.length); for(const i of hit) top[i]=0;
+  for(let i=0;i<w*h;i++){ flat[i*4]=c[0]; flat[i*4+1]=c[1]; flat[i*4+2]=c[2]; flat[i*4+3]=255; }
+  // a thin strip takes its tint from the cloth beside it: pale means white
+  const q=trueTone(toLab(...c.map((v,k)=>Math.min(1,LIN[v]*light[k])))); return {top,under:Float32Array.from(T),flat,color:labHex(q[0]>74 ? [q[0]+3,q[1]*.2,q[2]*.2] : q)};
+}
+
+/* A belt is thin enough that the outline often misses it, but the naming model sees it. */
+function beltAt(px,seen,found,onto,light,w,h){
+  let n=0; for(let i=0;i<w*h;i++) if(seen[i]>.5) n++;
+  const boxes=found.filter(f=>f.name==='belt'&&f.score>.5).sort((a,b)=>(b.box[2]-b.box[0])-(a.box[2]-a.box[0])), b=boxes[0]?.box;
+  if(!b) return n>w*h*.0008 && !found.length ? seen : null;
+  const m=new Float32Array(w*h), X0=Math.max(0,b[0]|0), X1=Math.min(w-1,b[2]|0), Y0=Math.max(0,b[1]|0), Y1=Math.min(h-1,b[3]|0);
+  const lab=i=>toLab(...[0,1,2].map(c=>LIN[px[i*4+c]]));
+  // the middle of the box is belt; just below it is what she wears it with
+  const pick=(ya,yb,ok)=>{ const q=[]; for(let y=Math.max(0,ya|0);y<Math.min(h,yb);y++) for(let x=X0;x<=X1;x+=2){ const i=y*w+x; if(ok(i)) q.push(lab(i)); } return q.length<12 ? null : [0,1,2].map(c=>q.map(v=>v[c]).sort((a,b)=>a-b)[q.length>>1]); };
+  const H=Y1-Y0, inBelt=i=>seen[i]>.3||(onto&&onto[i]>.3), mine=n>40 ? pick(Y0,Y1+1,i=>seen[i]>.5) : pick(Y0+H*.3,Y0+H*.7,inBelt), cloth=onto&&pick(Y1+H*.4,Y1+H*1.6,i=>onto[i]>.6);
+  if(!mine) return null;
+  if(cloth && n<40 && boxes.length<2 && Math.sqrt((mine[0]-cloth[0])**2+(mine[1]-cloth[1])**2+(mine[2]-cloth[2])**2)<7) return null;   // only a waistband
+  for(let y=Y0;y<=Y1;y++) for(let x=X0;x<=X1;x++){ const i=y*w+x, q=lab(i); if((seen[i]>.5) || (inBelt(i) && Math.sqrt(((q[0]-mine[0])*.6)**2+(q[1]-mine[1])**2+(q[2]-mine[2])**2)<13)) m[i]=1; }
+  return m;
 }
 
 async function nameGarments(cv){
@@ -2036,17 +2269,162 @@ function blur(a,w,h,r){                                      // box blur, twice,
   return a;
 }
 
-/* Cut one garment out: drop stray specks, close pinholes, soften the edge. */
-function cutPiece(px,mask,w,h,least,pair){
+/* ---------- WHAT IT LOOKS LIKE ----------
+   A small picture-and-words model (MobileCLIP) turns a picture into 512 numbers, and
+   a description into 512 more; the closer they are, the better the words fit. Only
+   the picture half is downloaded. The words were done beforehand and are in WORDS,
+   made by test/words.mjs: change a description there, not here.                 */
+const WORDS = {
+tank:'/gME/Qf6Gv8B+v75AQYCABYABAT2/fv8+v8EAAMK/AIJAgkB/f7jAwD6BgAJAwEA/gQAAAb39/sBAgkG8wT/C/7w+/cGDwL7+wAEB/z++QD/AwD5/vn3DAz3BwECAwAIBAH9+f79AgMI+/8D+gUJ/gMABPj8BAD9//8G+gX++gIGAAgCAAH9/vr9/f/+/gUB/38CAgQC/v0J+wAH/gT0DAL6/fsABPYA/wz4/vgF/QQC/QEB//kG/fv3+v0D/QEE/QEEBfn6DAP7AO8A/QIA/QP7BP79/QL/BPgEAwH+BwL5BAr+/wAHBgz8+wH+BAUA+gAA+wEDBAD5+woB+v/4+AkA/wgF/Qn8/gIGA/f6AfkA+QEBBvIHAoEBCP/7Af7+BfYLAwL//QT/+/77Awv+Bvn9+v0E8xgA/v4AAgH++fv4+wT+BP8F/QLy9fsFA/L9APQB/AP+AwEABvsD/v7+Bh4ACwj0BPP0/vr+/QX8//8A/wICAwgBAAIDAwD++wf8AAUB/gER/fQI+/33/wIEAgn5/PkH/QAC8gUAAAf7AQMF/AH9/gEDAAb6A/n7Cv8JAvb/AQP3BQD+APgaAQcBAAn/9wD+/PsGAv4AAf32+/sC//779QUDAQkGAgL//v37/gIOBQj1//8ABAD6BAYBDAUHAQX7Bfr8CQn8AP/7BwM=',
+tee:'/QT9/gj+FvsB/AD7BwcBABP+AgMAA/7/+gYGCQUC/QAKBQkKAfzh/wEDAP4IAvz19wQA//7z9vYFAf8G8QEEBfv0/v0KE/36+wAGA/0CAQj6Af/4+vv7EQb7CQT7/v8CBAL//gQAAAIDAgAD/wIDAvj/AO7//f4CBwYA9gP8+QIF/wYE+QX6/v/+/wH//v0F/n/9/AECCgX/Av8FBPv5Av/+A/37Bfz/Av38//gGCP4AA/8F+/cD/v0B/wIA/QAA/gkB//D6CQYB//L/A/sBAgMB/vD+AAD6AfgC//4E/gb5/gkA+wAHBAv+/PwLDAQE+wUAAfsEBv/4/ggC/PwC+QAI/QIHCP7+A/z++vP1/v4F/AAB/vIDAIH/BAP3Af76Ae4HBgMHBAL7AvwACgcDAvoC+/r68Qz//wL6A/sD/QL9Agv/AAQGBv/89vz5Aff99/v7/wAACwX8AP/6AAYBDSL+Bv/8Ae74/ff8//4EAQX/AgX//wf/AAcA///+//4C/Qf9BAkN+/kCAQL1AAMDAQ30+PwK/gIH9gb6+wP+/wAB/gAB+wYGAAn6BP37/wMGBvn3BQT8A/8A+AQQ+v7/+AkF9f/9AAUEAfz9A/r4APv/Af/++wEI/gAI/gP3Avn8AwcE/wv6/gH/Af4C/AsFDwgHAAX9BvsFBQj7AAf4AgI=',
+long:'BAf8/xT+Gv4D+/z7//sC+gsFAQEA+P/2AAwD9AIB/gQP/wcI+//uBQQCBf8DBfn69v8G+gf4+PP+AQIG+v/+9/zzAPgDDPz7BP8D/PwHAgL8A/sB/AL9Dwj+Af7+AQL8/wT9AQL9BAD6/wED/Qf//vUBBff+AQAB+QcBCAj9+v3//AADAAD//wEAAQMAAwIABn/+//UCCg8E/QEHBPjuC/4FAgb7Af0ECAP6BPgACAcB/f7++/oBBvv++wL3AQH9+wUDAfQDCgIAAur///4AAwD9+/YE/wX6BAH3+wD/Bv/6+RIKBP0D/wb9/v4JAwD/+gUABQECAwbu/AIA+v38+gAD/AUNAwoD+gEB/vv6BAEF/fz6//MG+4EEBAb3BAH/AvYH/wL//gH9Av0FDwP+AQID/vv1+gX7AAH/APcD9gHzCf8JCPgA/QD0+An9/er7/fMBAgP6AwT6B/0F+/j/BSH8B/0BAfH6Avn/Af8AAAb7/AMA/wD6BQIAAwMD/wQAAP4E/gUEAgD8/f75/wMCBwT5/wUBAPkP/Q4D+fz8AgL4CPj9/QcD/wXzDP0BAfgB/vnzAAr9BPwE/PoU/QAE+QgC+/cD/wMC+/3+/wX/BP77BQH//v8E+AYB+vv0APz+AAUBCQkI+/79/vz/9xgFDQYKDgn8/gL/BgT6+wUA9QQ=',
+shirt:'AAD3AAj+GPj79/75BPgBAQcNAQgDAPz8/vsF/P8DAP4E+gcA/f3rAQD8AQACAf79+/7/Awj7/PMCBvoIAAIA+v7yBwMK/wMEBAMB+/z7/wECBQcJ/Af9Awb1C//7CP4B+AH8/v8A+fsE/QIC/gL++/sCBvf2A/399gUFABL8B/77+gT//QP6//X+/AEK//wABH8EBwIL/wUBBP8K/vn7Bv75+/n+BAAACPn18f0E9gQEAAQCAf8DA/sBAQL4BAH+/gAE+vj+BwL9Bef5AP0I+wEDBff+///zB/0A+AAEAgX/BRH/9Af8BAH8AgMHBQUBAQgA//7/AA769AEA+QAA9QMJAggIA/UVBPb8//H2APsD/wAD/vIG/YH/B/bz+//8DPoHCAQF+wD7+wL+EPwF/QQA/gD4+g0C/gP6/foA/PzyAQUD/AMD+wDxAPoBAfH/A/v5Awv7Avf8Avz7AwP/BRn7BQL+//UC+/P8/v0BAQcJBfr3+gT0AAMJA/sK/gX//wsCBAAE+gYE+wEDAgMKCgv49vr//wUG8Qj79v/7+/sCB/79//wC/gX1B/wBBPz+///0Awf+A/75/gUJ/wj99gQH+Pj3/wUQBfwH/Qz7AAD7+gD/+/wE/wYE+wD7+gUB/gkSAgb8+//8/fYEAwwFCAUOA/kFAAMEAgICBwD5B/8=',
+blouse:'BP759QACFvj5+AH2CQQGBggKBhT/+/vv+AX/+v4B+wIM+g0MAf7kAv8FA/cD/Pv19gcA/xAF6/QDAP4B9gT9BQHxCvwDCAMC+/0M+foE+gT7BP8B+AT5CwDrCQHuCf0DAwjz+AT++fz++QX7/wj68fT9DAT5D/z79ggEBAIH//z8/AcC/AT3AAL8+wAL/AD6/n8FAgoA/g75Bu8G/fr1EgT5/wEAAv38BQDzB/QC/QAC9gj5/foIAPz8/Q39CQUK+wAM+/T2CQr/AeMCBwEDBAIB+Pf9AQPuEAMCCfsQ/wv5Cxn9/gP6AQH+/vsH/wT//gQI/fkAAwf59RYG9fj/7AAP+gUOBQoU+vz/AvgACfsE//8E/fIC/oEBCAf3AAL/Cwf8BAcD/f/4+//6EgQIBwb89f/88xH/CPz///r5BfvzBQIJ/vsG+v/b/ff+Buv0/vH//wP3CAH+BwT0CQHzBzz7Bfn3AvD/BvQCA/z6Bf8GBv359wjv/QQIAf0B/QEJAwECARYH/PwCAf0C/fwBEQX29vwH9AsG7g75+QHt9wD7//j+/vsG+gL3CAP+Bf78+Pr+/Q7/CAb29gAL/gL4AQYJBfoD/P4PCPYMCxH8+Qf9CwT8APwH/AwJAggJ/AAGAQoNCA/3+Pz+//z+AhMDCf8JBgz9Af8BCgv2EQYDCf8=',
+plaintop:'AAf//gn6GfwC+v76BQUGAw8BBAX+/vz8+wIHAwUD+gEIAgYC+vznBQH7BAEEAQH8/QEAAQL7+PQAAwIF8wAEAv3x/foGEgL9AQEHBPsCAAP8AP/8+fr+Dgn7BQP8Av8GAAMB/AP/AwQD/QAA/QED/vv/Afj8AwD//QEB9gX8/P4C+wQEAP74+/f+AQD//gACAn/+/P4BBP0B/vwGAQD3BgEA//79BPcC/wT6/vgDCAH+APwB+v0E/v0A+wMC/gMAAAQBAfT6CwUBBvP+//8F/wL8A/cBAQL6AvUB//8AAgL7AAn//P4JBAj9+wICAwQG/QL/AQIBBAH0+wcB/P7++wQA/wECBAX+/wQB//P5Af4C+Pv/AfIH/4EBBwD4AP79BvIEBQUBAQIB///9CQUCAfwB+/3++QoDAAX+AgAA+//5AQf9Af8IAf4C+f39/fD3/wD/AP8BBgQBA/z+/v7/ARb/CAL6AfD4/fn9AP//AQADAAICAAYB/gYCAf/5/QT+AAX8AwAJ+vcJ/gH2/wIB/wr1+/sK/gQE8wT++wD7AQID/vz8/QMC/QT4AP/5A/8IAff5BQT9BfwB+/kV/AMC/QcC+gX+/AAF/v7+Bfj5/voAAQL8/QEG/wIG/QL9Af39AAMFAwb5AP0C//7//AkGCgYDAwj6BPwABgj9AAD5Af8=',
+sweater:'BAj6/xP6Gv4C+QD+/gAA/QYCBAAA/ALz/wYE8/8E/wIQ/ggIAgD1CAcCAQQBBfj7+/4E+gD69fP+AAIH/f7/+P7y/vX6Bfr/BP8D+v4E/wD+B/oC9gT9CwMI+vv7Av8CAAH6/ggC/gX5+gIC/gf5+/cABPj++wMB+AYDDAX9AP7+Af4BAv3/AQMDAgUGAf8BA3///vj9BhII/QMIA/zvCAAIBQf/AgEFBQX8CPj8AAQE//37/f4AB/r8//7zAgMA/QIBAvACCwUA/+r++vz9//32+/EC/gn9/wH2/P7/B/769w0NBvwEAwb9AfkJ/QL5/gMCAgH/BQjw+QL/+Pz4/AAA+QUO/w4D/AYA//v3AwYD+fz5/vQKAIEDBgb3BAAABfkK+gD5/gH6//wHEv7/AAMDBfj3+wL+/gT9/vcI9P/zC/oLBvgB+/vw+Qv6/+T4/fMEAgP/BgT7CP8L/fr6BR77BvoF+/H5AfsDAf4CAQn49foEAQP9Bgf/AgYJAQABAP8C/AEDAf71/f3z/wABCAL5AwkB/vwNAAoD//78AQfyCvT/+QkB/QfzCv7/BfcAAADw/g/6//kJ//oQBf8K9wQB/vMC/wP++AP8/gr+B/8ABAD8/wEC9gT/+P7z+/3/+wcBCQgJ/f/7/AH99xgFDQQJDQn4AQX8BQf+/QD89AQ=',
+hoodie:'BwQH+BT8DQQA9ff6A/8L/gMAAwAB+AX5/gID9f///gMHBAr/Af7u/AAC//4AB/P7+Qj7Bf35AvMDA/8C9AAC9gD0Av0M+/0DCgcCCAAGAgMGAwX7+gD/A/7///sE/wH+9AIFAPn7BAP+/P8B+wL/AfwCCf79/v4C+AEBAvz5APwC/Pv9BAr6+wMC+gL8Af4DBH/4+/sBCgMB+QAEBu3vCwX9CAUFBfz8Bf35BP4IDAL5/wEA9v38BPv9/ff/Avr//AYDBPH/DfMBAfX+9fgEAwAAA/r//wYBCPz4/QH/BAD7+QwEA/oF9v/99gUGCQEEAAj7+v79CP77/f0C//gFAQX8AAYMBgr8AgL7+vv1AAYB+f339vIDBIH5/gL4AgH8A/IIAv/5AgEDAf38Dv/9/fb6AgT3AP0BAwL6/AMC/Qb1BgQCAwEA/f4E9QL4/u8DAPD/Agv9AwH4/v33+vsD/iT/Bv/9Buzz//z8/QUH+////gcFAQUDAgP9/fsH/wP+/QMD/gEE/gYAAfwCAAb7BwH7+wD8A/4F9AADAf30BAD7AwH9/gIA/gXy/v75CP/5+/T3/wgBCwD7/fcR+f8C+wQD9Pv8Av/9/AT7BfwDA/74A/75A//+AAIA/wP+/AH9AQEBAwcI+/3yAP3//BX+AwAGCgX6/QABBwMH/f/8+QM=',
+tanktop:'AAP/+wz3HPoE+P7x/wkDARoEAgL3//n8+AUE/QMD+gUMAAn//f7f/QP6CAAGAwD9AwUDAQX49vL/BwUF9gIDBPny+fIGEAX7/QAE//sDAAT+AgL6+Pn5DQ32BQL/BQIIBgX78wED/wED/f8C+AUI/v4ABvj/AwP//gEJ9gn99QMI/AoG/wT9//n9BwABAAH/AH/+/gL9AQAJ/f4JAgL0CgD7/wD9A/gDAQn6AvgFAQQG/f/7//gI+vn29v7+/gH/AwEGA/j7Cgr7AeID/f79/AP5Avr8/v/5Bfb/BgEBDQL4/w0C/wMB/wz7+wUACgUA/gUC+/sDBP73/Qv++gL59QH9BggF/Qf6/gUIAvj5/vr+9wT9CPIIAIEDBwD7Avr9BPIKAgMC/gj7+/79BwgABPkD+vkB9BEB+gD8//3/+/z3AgP/A/4C/wDu9v4DAfT2AvIAAAD/BQP/BfoM/f3/AiH9DAX2APj1/Pj8/QUBAAH/+wICAAcC/wEBAgH9+gb9AQECAP8R/PcK/QD5/wIEAQ31/PkH/wEG9goA/AP4AgAB/vkD+QUF/gb3Av7/CQEJAvT6BQX5Cf0E/PsXAgUF/Av+//r+/fwF//v/BQH5Af0BAf/89AYHAAkG/wD4//73AAUHCwr2AQH/AP75BQgCEAUIAgr2BfcACgL1/gD6A/4=',
+cami:'AgIG/QEBGwAB/v75AgIAABgFCA3z+/j4+/wC/AgS+AIRAgoF+gDjAf/8BgIJAfv9+wb4/gEG8PsIAggF9AH5Dv7v//kCDv4E+AYHBPgB8/v7Af/9Afv2Dg34CgD6B/0IAAAA9wEDAAQL8gEF/AUF+QMAAvr7Bv/8+wAI/QICAQMCBQsCAf7//QX79wH7+gMFAX8GBQUE+wP/+v4M/AT1CwP8+vf8B/n9AQ37/PUB+wQKAgb+AvMFAPrz+wAEAAQO/f8FAPj2DQX+/uX7AAT+AgT+BgH9/Af3Av4ICfwBAwL5Cwr+AvsPEAr9//j8BAYA+f8D/P8JBQH3+QsG+fz79g4E+QcE+g8C//0DBvn/BPoA9/8AAfMKBYL/CgT4BQT/BwQD+gAA+Af/Afr+BQ4BCfz58/sJ6Bv9BfUBBwX/8vP8/QgDB/kK/gLk9/gCBvIA/u8G/QL5BwYCAvz9Bv/7Ci4DDAPzCPP9Avr//wH+Afv9AwAFAgv7+wAGCv75+wb+AgL+AQITAfUA9/v9+v8G/wP/9/sI+QUG9gn+CAbz9QgE+AP6/gQBAAL3Bfr8CgAJAv4D+wf4AwQD//YaAQP/BAYE+QMB/vgGBPwL+QXz8wMAAv789wIGAggJBAAJ/fz9/gQUBAvx/Pz/AQT4BQL+DgQIBAYABP/5Cg/9Bf/9Bgc=',
+halter:'AQAD+Ab3GPz/9/b3/gIE/hIEBwT4+vf2+QMF8wMC/wMM/g/9B/3dBQP4BwUGAvn++QP4/gX/+PcCBwgF9gUEDv7x+f7+A////AQJCvz/AAMFAP75+/v1CwzzCf8BB/wEAAX69/n//gQK+AEE+gUH/QMBAgMB/vv8/wEB+wL++v4IBggE+gf/+AP8AgP8APz9/H8E/QX8AP4H+foIAgXxBQT6/fT+APX/Bg79/fkF/wIG/QYF+u4GAPkD/PsJAv8D+voDCv36CgEG/uf++QMG+AH8+/cD+QkCBfQB//P9DQT4BhAH/wAL/wz6AQYFBgUB+AEB/AD/BPf+/wsEAf4C+wX9/Q0M/gj/AwgE+fb3BfoA+wT8CfIIBYEEBAP5AgD/CfkK+fr/AAX4+wH5AwkABvf8+v0G9Q4D/f8EAwD9+fv3/QT7BP8C/ATo8/gKBe0BAfcA/QD9CPf2Bv8J/Pr2By4CCAL3BvTz/fn7AAkAAQH7/QAFCgoDAwAH/gH5AAX+/QUG/vwTB/oM+vr4AQILCAP4/PkFAQcG8AL8/Qf6AQIC/gEC/QAGBP/7Af75CwQABPUB/gH5CwL//vgeBAYB/gX/APkA9/4FBvz+/wX78gQGAP/++AYD/QgB/gP+APb8BAkPCAnz+wIEAv0ABwsCCgIKAQr6Bv4FDQXxBf/3CP0=',
+jacketed:'AgAC/Qv+FPsC9gP3+v7++gX+AAD7AAT8+wMH9gEBAAIDAAcJAv71BgMCAwH/+/8D+wUH/gT/A/X/BP0F9AL99gXxDAQFCf0AB/wCAf8CAP4AAAAA/AX3Bf/4AAcC/fv99/7///7+AQD8/gEF+wYA+voBCPb+Bf3+/QX+CQQA+v/+AP77BAn9AP8D/QP//v/7Bn/5//UEBQcDAv8F//vzBAH/AQIBBv7/Bfr+AP3/AQD7/Qb9+f7/AQIF/f75/gH8/f8EAAD9C/36A/j///wI/v3/Av4D//4DC/r+//0DBQL9/BQAAv389/n3+QkB+PcB+vwBAQb/CQL5AAYC/vwD+wcF+gMHAgUFA//7/Pv5+v8HAgEC/PMIBIH8BgL9BP7+DPoB/PwDAQD/AAQAB/sDAfz7/QL7AQL6AQEDAPn//wPx/gQFBAAAAf8A/vwC/ekF+vD9/gH+AQP6AQH1+wAFBhb/BAb+Dez8BfoE//79/gL7AQP9AQcAB/UDBPwB/wP9//8C+wAA+wEIAv36AAEABQP+/v//AvoD7gAA/AP8Bf0AAf8F+/sH/gH5AQH6BPr3+vn8/Q7/BAH4/voUA/wA+wUI+vz7+wYDAgEAAggCBPz6/QD7+f7/AAT1A/3++wMFAwADAgoB/v7/BP0A/BMDEQIHCP8FAwMCBP37/gIEBQE=',
+justtop:'AAUC/gz5Fv0A+v/7AgME/QsAAAH9/P/8/AQIAAMD/gIIAQkBAf7vBQP/A/8DAf79+wEB/QD1+PYAAAMG9QAB//7yAfoHDf/9AQAGBP0D/QH9A//9+/7/DAb9AwP//wACAgIA/AP9AwL9/gIA/AMB/PsBBPf+/wP+/QQB/QP9+wAA+wMDAQP7//wBAAIBAAADAX/9//sAAQED/f8FAv70CAEDAQH/BPoCAQH5AfwCCAL5/gAA+/4BAf3//QH6/gH//QQAAPD9DP77A/b//v4D/wD9APgBAQT+BPz+/v//AwD7/QkC/v0DAwX8/P8F/AID+wH/AAP9BgH3/QYB+Pv9+wIA/QAHAgn//wIB/fj5AP4D+/7+//IE/4ECBgH4Av/7BfUIAgP/AAABAP/+CgQAAP4A//z8+gX+/AX/Af4C+ALzAgUAA/4F/wAD+f79/u/9//f+/wIABAT/BP4B/P/+Bhj8BgD9AvL4//j/AAAAAgP//wADAgYAAQIBAQEC/gL//AQA/wUG+/kC/v/3AQL/Awr5/f0DAP8G9wgA+v/9AwH/AfsA/QIC/Ab2BPv6BPwH//r3Awf9BP4A/vsSAQAC+wYE+AP9/QEE///9BPr8Avn8//7++gAF/QME/v/5Af7/AQIHBAf//v/9Af/+/Q8FCwb+BAT9A/8ABgf+/gL9AAM=',
+coat:'AwYD+xT8Dv4G9gP49vz9/QMB/wT9AQH79wAK6wAC/vv9AAYLAwP0/Qb9AwD6/AAFAwMG/wcFBvL/B/UC8gL69wfvEgoHAgABB/wEAAMCB/0BAwQF+Qj3+gH3AgYF/Pj58f3+/PsE+QAA/QAF/Af7+gAFB/T/CAP/9/z+Dwr/AvgAAgD4BQv/AQMCAgb/AAT5CH/1A/UBDAP+B/8E+vT4Bfr//v4BB/0DBfr/+QD9+wIE/AL3+f39AQUG/fP3+vv8/P4FAQP/DQEDAvX+/vkJAP/4A/wDAgD/BPv4/AMFCQMC/hEA/wT79vP49Q8C9PMC+AIFAAH+BAb7AgAD/PoB/f8D+gQAAgQJBQT+Afj4AQEGAP0E+vIKA4H4BQL/Bf3/DfwD/PcAAgQD/v8BCvcD+/v7/wb5/gL+BgAD//YCAQH2AvsIAwb/Bfv9//kA+u4G9u///wb/Bf37/gTzAAAIBRICCgkCCvf7A/kE/v0A/AP6+gP4/QIBC+7/BvgIBAL9Af4A9/kC/AgL/vv5//8GAQH9/Qf3+PsG8v/8/gL9Cf79A/wF+vgHAQL4BQX/A/zx9////Af+Agfz/PoUA/0EAAAA/fj2/gcE/P0BAxIAA/38/wL6+v0AAgf3Avv89AIHBAD8AQgE//39AgACARAAD/4MDPgJAgf7BQL8AvwDBP8=',
+jacket:'/P39/gwAGfb99gD7/AD9+Qf9/f78AAT8+gQHAgEBAQMIAgkKAwDrCwQD//8GAvv/+QcK+gX7AvL+A/4G9f8A+QHyBQEGCfwABvgHAwAE/f/////8/QP2C/sABQj8/f8D/Pz//wP/Af/3AAME+gYG/PcACvX/BP37Bg0DCgT/+QX8+gP//wb+AAAC/AcB9vr+CH/49/YD/ggEA/8FCfz1AwH6/gQBBAD+BPD9CfoGBwP5AgcB+QH9Af8CAAT9B/8A/gMFBv38CQLyBPT+/vsA/f4JAPsD/gP+CfgDAv7/BQX5AhMAAf369v33+gQD//7+/v39/gABDAD9AwcD+v0D9gkF9wAMAAIGAv38+fr1+f8KAgUF/PMKBYH5AgP5Af//CvgEA/8G/wD9AQX+Cv79BPz9/AD8/AX7/QD8Av4B+wL0AAcFBv/+BAL+/PkAA+sD9u/8+f76AQL2BgT4/wMHCBz5AQD+Cez+BfgI/f75/wD+AgAAAgr1B/0G/f0E/QT+/AUE/QIG+v4EAP73BAAABwT7+fsGAvoB7gP7/AL7//wEAP8F+gEJ/wL9/wP6CPr8/fr3/hD8AgD1/QENBPoB9QkN/vf7/AgGBQADAwsBBP75/vz+/v4AAgL4BvwC+f4AAwcIAQwAAf/7BPv/+xIDEQYI/v4EBwQDAgT9+goECAI=',
+blazer:'/QL4AhD3F/j4+gL6/fwC/wH//wEBBAMA/wcGAAL7/v35/gYH/gDtBv8BBgP9//8E+wYF/gYBBfD7CQMA+wD7+wLyCAT9BQP+BfcEAgEB+f4AAP8J/Qr7//z9Bf0BBAAF//8C/v0HBP37+ggD+QL98PgECP7+BQT6/wUCBwECAwH6/Qb9CAv7AP7/9v4B+AH9BX/9+vwE/wIDAvcEA/v/Cf/6/vv/A/8DB/QAAf7/AAH/Awf58gP9/gIA/wb3BPr89wf/BgUCCQHyA+39/wQJ/P4BA/8F+wX6Cfr8+/4FBAv6BRMD+gLy+fz6+woB+vgE/AH9A/wDCAT2Af4B9/gB9wUE9gEBAgUG/v73/PP8+v0QAAUHA/ME/oH/BAD+AP8BCPUFAfsCBAADAgACBPr5/////gb6/gcG/AsG/vsC9f/1/gEIBQD7B//8//4B++z+/PT++gcBAAT5APoB/AUHCw/4CQT9Cub6A/UJAAP7AP4BA/v6Agb3AvQFDPsE/gT/+gUH+QID/AIEAv76/vv/BAb++wIIBfz+7v/z+Pr9BfsBBgH//QcLBv3/A/76Bfz4/QH6+w79AgH0AfgPA/kC+gIK/vD89gUN//8CBBIDBf/6/gL++Pz7BAf/A/wF9/sH/wIKBA0BAvsB+P77/QoFB/0IA/8E/QkAAwb6/f8HD/w=',
+denimjacket:'+vT+ABQFEPcA9wbx/gD/+wQD8gD+CP7+8f0KAwIM9v8PAggBAwLvB/v6//0EAPYGCe4L/gb9/PwBBvIL/Pr6+wTyEff+9/0CB/P8CgMDBwIG/wECAAX6BgEAAAQIAvj5+f79CAkCCAv6CQgK9An8BPUACvP9A/Py/gQJAAX/Cgn98/v/AgID/PwF/gAG/P/+Bn/+/PAN/gL8AQcGC/f4Cfj8AvcJ+fz0Au70+wD7+AMKB//6BQz+/wH9BQD1A/7//xACCPYCCwX2Aer2AfkG/fcECA33A/v6+QAKAwL9CQIBAREGA/r5A/X6/wH4CRAFAwIH+wICBAn7+QL2+vcC/AYH9foMBP4MC/kCAfb29/oFAwMH+/IHAoH7A/r3/v77DfYJBwAEAPv5AAIBEfn/BgX9+v74DAP+/QIIAPsMA/ryAAcGBgf8BwH29AP5AvT+BOv5CAT2Agb3Bf/2AQILAx35/Ab/DecFCPUF/P3/AP8CBgAH+QDxBwH/Af0LABH5/gUG/f779QQK+P3+BAAACPr4//z6/v4C8QP/+gH69/AED/n4+PoE/wj0AAIABP/18wXs+w7+Cf36APcRAQMC/AUJAPv79gQEA/0EAQT/+ff2AvwE/wYB9vsFBP4GAAr+CQIKCP8KAwj0B/75BiUDCP4LA/kHBAb//gkD/wz+AgQ=',
+leatherjacket:'APwC+gsHC/wG8gL4+/YH/gn5/P/+A/ru+fsD8gALAAcIBAgLBAn99wAA+gIH+vsK/f0F/AcFAfD/AQIF8fn/9gL2CvwEBfUBB/oABf4BBv79AwgG/gr5DvgNAgn9+QH+/gEG9wEABv8FAAT++wIA+/YBFgABCQb9AQYDCg0BBP/8/vYI+RQH//8H/gf+AQcECH/5APED/gH//wX+/vUDF/YDCPoJAPkAAPD8CQkG/gD7/wf89wIB9wL+AQcNCfkB/wUIBgf2CgT0/9n6+/4A+PD9AgsB+vz3/v3++/sJBAb9BRMCCPz4CPD36wkCFvsEBP7/9gUJCgD9/fv++P8H/AX59/oFCP4HC/n+//v2/gUKA/gNAfMEBoH7APz3AP7/B+oC/QAAAAMA/wwCCvX9AAYDAQD0C/7+AQf4/gbt//32+woCAwL4DP8B+/wBBvb9+OwCAvvrDgb3CPnvAf7//iEG+/8ABej7BvQF/Ar+Bvr8AgEC9wv3Bf0ABwIK/wgA9AAD/On88/4L9gEFCwMD/wgI/wUKAPgC9gX8Bf3/+vsCBfz+AvwC+f8ACAb9Avr68gT8+AD/Cvz4CPoQBQMI9wkE/e8B/wUEBQT9CBf/6wLyB/YBA/kCB/wDBvgJBQUDAwX9BggH/wL5Df4C/CADF//2BQEFAAb/AAD7AQIAAQA=',
+cardigan:'/QjvBBj4GQL7+AwC+vz+9wcC+gP8+wTx//kE8Pn//vwR/wYKC/nvAgL+AQb9+/j79/sL+vv/9fT9A/0F+/397wLy/Pv9AvT4APv/+/f3Af0GCfwI+gYABgL9+fr7/vcF/AL8ARIA/gb+9gYLAwr8/P4GE+36+vzr+gABEhD8AgL+//kABwICAA38AQQN+wAFCH/5A/YEBBQLBgMSCvblC/kEAQQA9gcGAAL7BfX8+AcLAv7xAAP6Df7x//zu/AME+QMA/fr+CgP5/+T5+AAH/PX3/fAA+gX3/Qf7/gL/BQP8+RUIBwr+BAf+CPoL9/j7/AIEBgL/BBHv+AQG/vn2+AAK+AYOAwsF/gH7//ns/QAK+fr+/vQCAIEECv76BAP9BvILA/4BBAH3/vsDF/8HBAP//P7w8gP4/wT9BPoG8ALzCPsWCf32+fbjAgr8/OT5/PIHBf39BwP0Cf0N+v4ECSMCAQEHBfX0BfgS//sBBAz1+fsDAAn5EP4JCwsQ/Qb/AwkMAfgH/QH4/ff3+/cGAQL2BQn9BfMKBAsA/QD9BwT3A/T9+AgD+QL4CPoACPL3+/rs+xD49/8KAPsUB/QH/AMJ/usB9wcD8QX//Rn8Bvf4/wL0AAMI8wb8/f/2/QAD+fsEBg4O+QL/+/7/8xwBDQgTDwL0/gkCBfoJAAID+QU=',
+dress:'CwII+wX3EPwD/PcAAvn7/gj9Cwr6+f/8/f8F/wIM+/8CAAf/BAD8AgD9BP3/Av8F+wQA/wED9/YCAwMC+QH9BQHuCP4EFwT9AwT9BvsDAQH8BPz+/v73AgzxAQn/+v0CAAEB+v8E/gIN9wIE/gQB/gMIA/z+BQb7/v0B+/wE9v8EAAn/BgEF+Pf6/f/5Bwf/AH/7AgX9AgYD+wEB+AT4CP0FAf39Avr//g/68/T//gP9AwUB9wQE+wP5/Pz4/Ab++f8F+PQBEAcBCfUDBwcD/wUB/gUBAAUGCP/8AQID/fsBAAf8//sIBQH8///9+gAC+gIE/wEIBvzz/QgO+v4B/wf+/AMAAwcE/fwEBf7///v/+PwFAPL/AYL8BwEBAv3+CAQGAQAC//8H//wBBAoDAvL+//sE8hf/AvwEA/3/9P33+/wDAgUI/AD6+gEF/uf/+/QAAAQBAwT9+/wABwQCBSEBEQb/CPb8//sDAAP+/AUJAgL99wX++e8FCvz7+Qf+Bv77//wM/PoG/v7/+wYBAQz9/gIAAf0A7wgCAQD4BAAA+QACBP4E+wT3AQL1+v0DBPgE+wH9BQH/APgj+f39AQAA9f0HBwQGAgEABPv6AfX+AQD//AIJAQMFA/z5/Pz/AfoI/wL5Af77/QD/Ag4CDQADBAT+/wD7BAX9AgP9BQQ=',
+skirt:'DAMFAAH0GvkD/fv4/QH/+wr4AQX4/QIB+wEG/wUM+wIA/AYKAgTrDAIF/PkR+////gYCAQD6+PT9BQQJ9vz9Av3tBf0HCgIBB/wFBvoE9gT5A/77/fb8DAICDAH49Pv7AwD7+wgJA/3/AQH6BQUJAvP+CPP/CAH5CAIG/wQA+vgAAgD8Av0J+fj/A/kD/gX6AX///P8B9gMFAQEC/QP6Avv9/wT9/wT9AwL//vYEAgf6CAIE7vv++wj99wT0BQMD9gcI//YBDwv+Avn+CPvz/QAMBP4HCRAJBv35BP8E/AMAAf4BAPsCCAX7AQH9/gD+/wAEAf39CAP5/gYH+wMD+QwI8/sB/gz9+AQDAfj0//sABQcG/+8CBIL8BwP+Bgz/AAMJA/4GBP4B/v/9/wL7APv88wID+A8B+P74Bvv5+wPvAQECBAgA9wT/+QIG/+EF9uX2AAT+BAf4APz6AgENARv9C/3/Avr8AAAK+QP8AggI9wD6Awn2//f8B/8C+vz6/P78/QYLB/wM/wH8Af4J/gL4+QAO+gIA8gUG/AT6A/4FAv8B/QIF+wb3Bwn9AwL8BP77/QP4/gjv+f0V/QMF/QAGAf4DAQYDCAQFBQL8DP//BgAD9AEKCAX8B/359fv+BBAO9A35BPz5AwX5Bw//CgT3/wgCAwADBwUE/wf8BwA=',
+shorts:'BvwCAwUEFP8FA/f5BQD+/gj6AgD4BQAD/AEFAwUG+wAGAAMG/v/oB/f+APwQBAD5Bf4EAf3+Af0CBv0H+/v8B/zzBPwCBfn+//f/A/wH/wEAAvrx//gBBQMBCvr8+wH8Bvr2AQgIA/z7AAEA/gYFCPcBAvYIAf39Bv4J+QL+AAD99AL8A/sI/Aj8+/v8AQL8BH/3/wED9gIE/gUGCPz5//77+v39AgD4/PP8Cfr///0JDPz7AQIBAf/1BAD5AP0G+An7//AECwb9A/L2Cvz2BAMFA/j/AAX5AP0EAgEG/wf+Bf37//sBCQX79fwECQn8/QL9Avz+BQf+/gEBAP//+AYK+QECAAX6//3+APrx/PoABP8C+/EICoH6AAT4/P/8CfMTBAAHAP/2+QL/CAADAwH79wEB/RAAA/33//sB/P/5+QUBAwr+Av728gIBCukB+u78/wjzBQv7Bfv4BAUHChL5BP/7BPwAAvsG+gMFAQcF/gUF+gb1AwMEAv8E/fz6AwQC/wkQ+wEK+/r9Bv7/Avz3+AIK+P0E8gX6/Ab3APwIAgn7/QUF/hP7AwL9CAH9/wLyBA/4AAP7/QAM+QcC+gcK+QMAAAEABf//Avz1BPf+BPsE+AUJ/gEIBfj9/P34/goQ/AcDB/73//4ABxn9Cwf++fsIBQL+AgwGBAX5CwU=',
+minidress:'EwgQ+//7HfwFAP34AwL2AQ75C//2BQD5+wgCAQEK9gP//gUG+gLt/voD/vkKAwP7+v4DA/kF+fQFCPoA9AIABwHxCgAIEAsFAvz7BfYM/Ar6Bvv3+/X5BgXtBwD3/gAEAQb6+AcGAvoH/v8FCgQEBfYIB/z7AgP4/gMG/QEB8vsF+wj6AAoI9wH6AQPz/wT6C3/2//8ABAQC/gIE+QP3/QD8/gL9Cf/4/QL8+PT8AgL7AAL8/fb++AL19vv5BgL/AAMA+u0IDA4D/vIADP///gMF/AcF/gsEBvwACQAJ+AT/+gT//fkJAwL6+QH/BgL7/QMD+vgABAb8AAsJAwYF+wMI/Aj/CAkA/P8IAgTx/P3++wMA//IBBIH8AAP8BgcBCAcSAQEF/AL+/P8JBwkF//7/6vX/9xYHCPb9CPoD/QD3//4F/QwJBgft9AMABugC9en8BQb7AgL5APX/Cgr/ASkAFQkBBv8BAfkF/QEH/QgG9gv5/Q3w/fUDCAP78/38Bf37BfsMAP4G+wIC//8DBAH49Q0M/AQI5Az78gX4BwEC+gQG/QAK/QX+AAT2BPr9Bfn9/wb5/wTz9/ke+gIEAgUCBfkGCAICBvkBBgH5CfQBAwEC/AIHAQcFB/j++vf5CAcP+Qn4Afv4+AH6Awz9EAD+9wj8/AH7/gf8/Ab5Bf4=',
+mididress:'EAMG+wb2Ev0F//r8+vf7/hH8AwX4+fz8AwYC/gIE/gP5BQUEAwLs9g77BPr/APgE+/79/fwJ9/MACAAD9wH9B//wCQIGFgv+AgT+//QCBgb8AQIB+wL5AQzjBwgA/PgC+wX++wAJ+gUHAgICBAj+BwEDAP37DQH8/Pz5/f8B+v0HAgT+BwsF8gT4AP/7/gb7C3/4/QD5CAP6AvwJ//z9BvMAAgH6AvUDBBD+6vME+QgC/QYE+PQF/gUF9vn29gL3+v0K+f3/DgYKBvAD/wIFBQT8/QP9/QYIAv38/QAJBPgA/QoF/vgHBv/7BAb+AQAB/QUM+gT/AwP2/gsKBQAAA/4D/v8BBwQCAfoIAv78//z8/fgBAPL9+IL8BP8GA//+BQEH/QADDP8EA/gD/gX+CPH//wH/+QgDA/7/BfcF+/34AfcEBAYF/wbuAQMF/ewE+e8EAAMFB/j1/v0DAv8I/hj+CgwBD/35/P7+8wIB+w4F+wX6+AAD++UBEf39+wz8BwADAfwJ/wQM//8B+fkD+gb6AQAA/foC7wED+gz8BQHz/PoB/wEEAgT4BgT+9/0BBfYA+P0EAv74/v4g+Pz9B/74/PYDAgEF/wQBBwD+Cf39/vkB9QAJAgUDAPvuBPcA/wICAPr1/wD+/f4ABBL8GPv9+AUA+/r9AwH+AAUAAfo=',
+miniskirt:'DQQHAP72G/kE/v/2/wb9+A31AQP1/wIB9wAGAQYN+AIB/QUK/wXmDf4H+vcV+wT8/AYCAgD1+fT/BAEK9Pz7Bf3tBvwIBAEDBfoDCfkG8gX7BP34//D6DgADEP729/z8BAH8/AcIA/kA/gP8BgUKA+4BC/H/CAL2BwUL/gcA+vcB///8//8M+Pf/BfkA/Qb4A3///f0C9QII/wED/f/5Av39/gT9Awf6AAAAAPcFAQb4B/8C7ff99wn79wb4CAEE9wgFAfIEDg78APj/Cvny+wAOBv4LCRMHBfz7Cv4E+wX+//wAAPsGCQX7/gL+/wH7/gEFAfv7CAb8+wUG+QYD+hAK8PoB/wv6+QYDAvfxAPkBBgkFAO8CBIL7BgP9Bg7/AQQNAv8HA/8A/v//AAb9/f387P8C+BAD+fr4Cvz3+gbuAQMCAwcB+Qj89gQG/uED+OP1/gX7Bgr6Afb7BAMM/xr9EP7+APz9AQAL+QH8AwYI9QP8Bg3w//z8B/4C+/n3+//7/wUKBvwO/QL/AfsL/f749gMR+QUC8AcF+QT6Bf0KBAAA+AIJ+Qf4Bgr8BgD7BQD6/gT1/Qrv+PwR/wII/QEJAv0C/wcDCAIGBQH5Df7/BwIE9wIKCQf8C/v78/n+AxQR8hD6A/r3AQX3CQv9CgT4/woCA/8ACAkC/Aj6CAA=',
+longskirt:'DQUEAgH5HP8EAPn18/f+BQ38Agn4+/7//wkC8QQFBgP//gYKBgTr/wj/APkD/vwBAAEG/f4C+PH6CgcF/P4B//nvBwAJGQb+BP8HAPkH/QT0BwP9/QD+AwvxCAX29fj5/QX39wcLAQMACP/2CQsGBfn6/fsAC/78BP33/gEC9voCAgD8Bv0G+AD6A/IA/gL+An///AEB/Qj8BwAD/wb8BPX1AAT5/QD+DAv69vT+/ggFBgMH8PgCBwcC8/rv+gT89AUM+QQBDwkIA/j/AQD8CAEFAwX+BgcLB/78/QEJ//wD/QIHAfz+AAL5/Qb/B/3/AQEDAAH+BP74/wQEDAT+9QAF/P/+/QgD/AAIAvv3+f39Bv4DAPH9/oL7BQUDBQoAAAADA/4EBv8B//kA+f/8Bvj99QUA/wz7/v75APn7/wDzAPkBBQkA+f/yAAEGBOQG8ur4AgMCAf31AAH7/vwN/h/7CAQDCQH7/wAB9wf+/A0H9wj3/AT+/+f6CgP69gP/BP3+/QQLCwEJAf8E/v8F+v75/P4I+vz/7wAJ+wn7BAL4/gADAQcA/wj8BQT9+wb6APT8+AQB/wjw+AMk9AP8Cv/6BP8FBgECCAUEBwr9DgABBfsB8v4LCAL/Af7wAPv9BgwE+wf5Bv/5B//8CBv9EAL5/wgF+/sGAv0E/wf9APs=',
+wideleg:'BP8BBQX9FvkE/vv++PwDBAv+BQX4+fwDAQIC/Af9BQT//wcLBgDfAgX7BvsC+vgAAf8A9vcA+/L6CAIN/P7/BPryBf//Cf/9BvsH+vsABAD7+v32+gMBAwnwEPn6AP//Afz/BAEJ/AL9BgH7AAj/B/f2+fwICfr8AQD8//0A+gQBAAH+Cv0A/xH3+/8D+wH7DH8A9QH7/Af8//8GAvcBBfH4BAP4A/gCBgb2+PYG/AMIAgYF9/gECAIE+v/19v/9+gcD/Pr9CwYG++/9+/8AB//3BP/7AgT7//r8/gcECPj+BwUBAf37/Pn3+gIFBwD//v8CAAMDBAb1+P3/CPz8+wQJ/P8C+wgDAvsAAPj/Afz+BfsH/fEFAoL4Agj+//j6BPIF//oFDPwEAfkCAQIAC/sA/wwAAwT9A//6+PYI+v8BA/wDBgQB/APvAPwGAvL7+/IB/AEGBfr5AQT7+/4FBBb5+/7/Cf33//0D8wf6/A3///kE9wIHAu4AB/78AwgABwQH/AULAgQQ+vv7A/kH8wP5Afj9+vf+9wYDAAf+/wH1CAT/+ggDBgr9CP0CBgX++/b4/wUIBPz4+wUP+gb7Av39+v8D//0D/wUIBQIBCgQAAP7/8P4M/wQD/fz7APv9+g0KAAH6A/sFAv78AxoAE/wD/wAABPgD/AUHAQP9Afs=',
+straightleg:'AQUEBAb9EvsIAPn++v0CAwULAQL9AfsG+v4A/QkC/AMB/gMFA//nBQH7AAAE/PsAA/4C9/z9AfIBCfwHAvz8AfzyB/8BCfv/BfwE/fv/Bv/9+/7++QH9AwT2Cv38Bf7+APoCBgUGAgT6AwD9/AP+B/f5+foFA/4A+v3//v7/A//7/P/+BPr/+Af4APz9+wQAA38A/v0F/wH5/wAGBfkG//H8Af75//38//72/fsC/AILBPz//f4DCf8B/wL4/P0F/wb9/fv+CwT/++74/AMDA//4BAj9AQH2/vgB/wP+BP3/BQQCAvz3Avn59QIEBAT+AQAEAQT/Bwj8+vj4Bv37/QQE+vcBAAYDA//+Bvn9AfwBBfwEAfIMBYH6AgH2+vv8APQBA/wFBv//AwAHAQH/BgP//AsCAQoAAgP++vsG9/v9/f0ABAkCBwD5+PsCAe79/fQA/wL8AgL8A/z8/gAHAQv8/f4BBvb+A/wA/QcAAwIB//sI+wD/B/MABAL6/wb7Af8HAAIFAQUG/v38BvoD/P/2AP//+vgC8AP8/v4B+/n3Cv/9+wUCAgv7BwH+BAT9/vj2/wcEBAP9/gIN+gIAAgH+AP4G+v4E/QIE///8BgUA/fr/+/0J/f8D/v77Bvz9AAUGBAL9Af4B/QICAhQCDP4B+/n/BP8B/QX+/wL2Af4=',
+skinnyleg:'/w0JAAD+EwEIAfv79v4C/gcJ/QQABPoH9wAA/QkE/wYCAQQI/ADi/v3+BQQH+QUBBAsH+//5BfL8CfsB+vX6/vrxBP4FD//6AAABAvcDBwb7+wX1+v0CDAr+Cfj5Bf/3AfwC/QX/BgL99wL+/wL5BvMDAf4FA//89gP9/AL8+/v5+wECAv4G9Qj2CAP1AgMC/3/9AfwL/wL5/v8DAQQCAfX89wD6A/8BAfj8APYABQIFBPn8+gEAB/3//gb7/voD/QX5//0CDv7+/+z9/gL5CAH7BQcCAQPz/foB/QX8/AkCBQMFAfr9AP39+AMDBQMAAvwCBP0ACQv/+fcCCgX8/QEK+fb8BQYC/AX5BPv3AAAH//X+A+8AA4L9A/728wj9/u8I/wIGBgL8AAAG/wf4/wD99Q0BAAwAAAX6/P4C+/z8AQT8AgH6C/349foFBuf7+uoF/wT9Agv8BvYC/v8HABf6BAIBA/34AQL+/AYDCP0C+QMG+AP0AO0BBwD7+QX3/f7+AwIBAgIH/P0HBvYA+v76/QH+/fgL7QIA+fsDAPn8BQYBAQX8/wD5BwT6A/75APX2/gYFA/4D/f8W+fwGCAYBAwEC9v0A+gL8/vr6BP//A/j8/f4I+v4G/gL3Avz9BQX/BP/6AfkC/AL++xADBAT4A/4D/gUCAgP+/QP4/vs=',
+sweatpants:'AAUKAQn/Bgb7/fr+Af8MBA8GBP77+wEDAwEC8wj9CwMBBAoLBAPa/QT2BgMAAfb8AQsA+vX+BPX9BQIH+fv/AfXz+P8DAfwCAQUJAgEFBP/5AQj2+gP8AQv+Cfn//Pz9+v7+/gYEAPn9AQf5AwT9BQEA+QgIBf76+f0BAgD+/P39/fz9AwQC+Av7AAIC/QADBH//+Pz7+wny/QEHAfn//vj8BwP9BvoG/gD0AvMJBwALBPoD9Pj9C/7/Afr2+/f+/Qv7BPkEDPwI/fP9+fz+Awf2BPMBBwnzA/j0/wf/AAT7BgMEAAEA+v35+gEIEQIECQIA///+Cf75AwAIDf8A/AcG//0H+QgD/QH9/vj6AwH//vz/+vEFB4H4/Qj6AAH7BeUKBP4EB/v8/vMCBQT5B/T/AAn8/AUAA/v79AAE9AIBAAMBBAH4AAP68QEB/+//+/IC/Av8Av/3A/4ABgEG+xjy/gD+CfX5BP8H+wf++QQB/QcE/wUAAPf9BvoDBAYB/QIEAPwJBAT/+v3+A/P////7BAD9AfwB/wACBfn9CAL7BQn6Bw4BAwz8Bv3+BQX7+fD0+gUHAvwH+f0I+AcABgIC8wT5B/v69wv+A/v8Cv/4CP71AfwM8gINAAL8BQAH9wMBAvz8A/r8/f0B/xAACwP9Bvr69AAEAQMI//78BQA=',
+flatshoes:'AA8J/BDsCQX8/fgP9PT+AwoJ+xH/8v0DCvgCAQX/+gAAAATz7f/gA/4DAPsE/fz7BAUG8vX/APL8+/36Afvz/fruAQb/8fwI8wcD/fkEDAL39gj9AgX7CQcACu///f35/gX1CvsADvwGAAX9CQT5BAMAAAMFAPH2+Ab5+/4BAf8BE//4AQYE+grx/wMI+AD5AH8DBgsE+hUH/gD79//0Dfj9Af38+gYJBAD0/e7/Av0FBvoF7P4CAgkDA/8DCPgBAAMH/gkEDgr/A+8FAPsK+wX9DgMECAMEAwH++/gC/f76A/7v/f0Q+v367vQEBwQH/fUI//f3BQX7/QMGBAT3+QYM8v0ABAYF+wUAAPnzBAD+/P8FDfD3+4L7AAT8/wX+EAD7Af4QAfkM/gUH/QUL/QD4+goG8xf/DAYFCPoM/AX4A/j9/gLyBQfi+P4EBuT6Avn//QIG/v0CBf70Bv7/AST9Avn6AAj7BwH9+AECDfj9Cvr8/QTzAO8ADATw5wD9/vYI+fL7BfQM/P8BAAL8//r/+gUDAvwA+Qf+AwT8+f33AP8AEwUC/f8A/v/y/Aj99wIF9QX9+Q4B+fMM9/0AAgD9+/z8Cgf6Bvj4ARD8BPkC/wH+AQAA/wf+/wn8AAf9BAL6CP/yAfgJAv73Awf7AQf9AQAGAvf97gf+CwUCEwg=',
+trainers:'/wQFAAf9AwD7APoDA/wECAIG/Pz+AgMBBAMHBgP/AwL/AwL8AgP4Bf7++v4A/P8ABAX8//r3Cfr+Av0EAPz5/v3y/wEE/QAAAQf+AgEEBwX3/fz+/v/+Bwf8Bfv++v8D+v/8/voJC/v+AAj2BAH9/wr8AQMB9vv8/gEI/QADBQL4AAD3CQYCAwD/AP8F+wACAX/4AwIA+Qf9AQMB/vwBCPn9AP7/CP8D/P37BfUBBf75/vgE/wH7/gEBBAH4AvoD+wT/BPgGDAH+/fgD9wAFBAD6BQT9CgQEAP379gMB/fb8/v4EAvIIAPv59PAEEv8I/gL9/f4DCQb5AQQCA/wD+gAK+/oIAwwE+QT69/76AQUA+QIABO8FBIL1/AT8+gMBAv0GCAEF+P0CAf8D+wAE/AL9AwH5+hAAAv8H+v8E/QD9/gIC/wT8/AH4/Pj6CuMA/vkA+QAG/wL8BAADAwAFAQ4DAfsBBPz+Bf38AP8A/AEGDP/9//z4/vcAAQMB8gb/8wIC+/z9Avz/AAEEBAABAgP8Av74APr88AL//v7+Cfr+AP8EBQQA/QT+BAL6AAEB+P/6/AYF+wv/+/v7//gEBwIEAPv9Af7tAf/+A/b+Cvv9/Pj/AgMBAv0D//z8/P3+/v8CAQf9A/n9/f/9/Qn5Cv/49fwGAwgB/gQEBwP+AAQ=',
+striped:'+AP7AgD4EvgF+AT1AAAE+hgD8gb9/fsC/vsHBAz7AAARCAIIBAT0/gYBBQMBAf4A/gL5+gX99/D/AP37/AP/8/rx+vv3Cv37Bf0J/AT+AQYBBgT+/wX8+wb1AgL9CQT7AQkB+QD9+vQEAf0B/QcEAf8AAfr//AMF+QMC+gT9Bvz/BQn9AAP4/PYA+/r4+v8A/n/5AfwC9w0D/AgHBw3+BPwFCgr/CfkBAgIACPYCBPwHAQX/BQEAD/4K9gH7+wD8BAQDBPkECgEA/eP5BwIHAwD8/wL//QD9AvwBAAQFAfz0/wgFBfwICgj6E/0BCwT7AAT8+v0DCAYG9QcJ+Qb/7PwEFfwOAvoYAv8GBfj5//wCAgUAAfIG94IFAvz3AP74+gIDAgAACQj+/QT/DAMI/AYI+P7+9PsD/AH/BQH0/QTw/f4FBgj9+QLq9/v//+v0+f39//fzCvwAAwQAAAP+BBf4BvkF/PL6/vQCA/r5CQQBAv388gkC+/kKAAL//Q76AvwGAvcG/fb4Bfv9AQoFAQ30//wD8f0F9Qn78gL9+/gI8/0F7wMH/QDoAfsFAvwIAgrs/vj+/QL8+v4RBfz+9/8I+/76CP8AAvz++P/+AQcB+vgD+/4OAgcF9QHu+/4A/QYJAwcEAvr0+PwJ+BoGCf8OBQX++fv1A/r5B/z6CAY=',
+floral:'///1+gj8G/kC+gL1BQEA/AUG/wf+9/r1+AAECQIH+AQQ/wkMAP/2BQIFCwAB/vr48wT6AQoB9P4IAAAC8wP+CP/xAvn2Evv/+QEG/vgB9wX+Af78AAD7BwX5CAH0BP0HBAL3+f/8/wUC+wr9+wf4+Pv+BQD9BQMF/QgBCgIFCAIAAAUC/wP//v3/+wf8/gEBAX8A/foCAAj7+v4JAv76CAAD/gD5B/oGAwX6//YDBgAF/AgAC/YG/f4DAA37AwEHAwAE/fHzC/v9/eL7BQYG/QIA//kA/wf0AwYIAf0IAwT6AxL7+/oIEgoADfQD+AQJ9QUI/P8EBgj+9AwK9v79+v8QAP0LBA8I/v/8//sAA/0B/v0AAPP9/4H/Bgf4AQL/BgQG/gMDAQH6AAAACQQCAgcD8f4D9QgDCP8AAP8D+f75AwP/BPQE/QTi+f//CO4C+/UBAP8BCwj7AwH/AwLyCy0BAgL8BO8BAvj/AAAECAH+Avr/AAT0/f3/CP7/+wEC/wIBAhMI/P32/gIB+ggCARH++PwF+AkL9ggA/AL2+QP7/v76+gIEAAH/C/39Af/+9/gAAgj+B/oC/f4F/AAB/QUHAPEC+v8HB/wAAwX8/wT+AQT9+v8J/ggP/gQFAgb+AAgJAgX7+AH/+wMB+xUFEgb3BQkCAgH/Cgf8AAYCAgI=',
+trousers:'AgUEAwb+EP0A/fr+/fwGAwoDAwL8/v4F/gID+gcBBQT/AQcJBAHjAQL4BQEA/vn/AAMB+Pr9AvP+BgAI/Pz+AvnyAf8ACP4BA/8HAP0DBAD7/AP4+wD/Awj5Cvv9//7//vz/AAMEAvz9BAX6AAQABPv8+gIHB/7+/f///////f78/P7+BAIB+wv5AAEB/AEABn//+v3+/Af4/gIHAvoAAfb7AgH7BPoEAQH3/vYFAgEKBf8E+PoACgED//70+/sB/Qf+APoBDAEF/fD7+v8ABQP5A/v+Awf3Afn5/wUBAwD9BgUFAf37/vv49wIGCgICAwICAAEBBwT4+wAEB////AQG+vwD+gkG///8Avr8Af4BAfsE/fAHBoH4AAb6///7BO8GBf0EBvwAAPkDAgH+B/v/AAj+/wb+Af/89vwF+AAA/wEBAwX8/wL49/4CA+7/+/IB/AUAAwH4AgD/AQEIABT5//3/Bvj6Av0E+Qb9/gcBAP0G+wQBAvT/Bv4AAQkAAQMF/wEHBAIG+vz7BfcB/gH6Avz///gA+AMAAP//AQD7BwX+AgoDAg36B//+BQT++/b2/gUHAv4A/AAL+gT/AwEA+gP/APz//QcCAf79CQL8Avv6+v0J+gII//37Af/+/AUGAf/6Avz//v8CARQADP/+APv//gABAAQFAAL8A/8=',
+jeans:'AQUEBAQAEvkH/vz++/wCAP8FAgL+BfoE+P8A/wkK+QUFAAUB/wHuCPr7/wEE/vsDBPkE+voA//QCCPcF//n9Af7yCfn5BP7/A/oBAP7/BwL99wH6+f/+BQb6Bfr9Bv78/vwCBwkBCAf6AwH++QL5CfX++/sCBPf/+P0D+f4ABgH4+f7/A/f++Ab6BPwB/gIBAn8BAPoFAAL3/wgGB/wG/vcC/vv/+vr8APr9+vz9/QEMCfz+/AcCAv4AAAX6/QAG/gj6/fr+DAb//+v3/wEGB/v5Bwv+AgH49voE/wH9AAIDBgUEAPv9BPj79P0DCwsCAgMEAAL+Awz79vr3Afv7/wMF9vQBBAQFAwH8B/b8//3/AfsE/PAGBoH5AP/0+/38A/QCA/4EBfz8AAIIC/3/AwQC+An8CggDAQIA+fsJAPr8/gT8BAsCCf789f/8B+3yAfP9AgL+Awb8Bfr7AwEK+xH9/v4ABfH+BPwBAQL/BP8EAfoM9QL5Bvn/BwL8AAj7AAMEBAD//QQI+fv/Bf3//P/2AgAA+/sF9gH9/f7/+Pj+Dvz7+gEAAA7zAv7+AgP4+/70AAgCBP4BAf0K+QIBAQX/AgAE9/wD/AMC//v4AP8A/fwA/wED9/oJ/P/+CAH6AQUGAv0BAAD/AP4BABkGCP4A//0CBQb+/QgDAwP1Afw=',
+smart:'Agb5BgP6Fff+/fz9APsFBgsDBQcC+v0I/AIC+AcCBAT5/gULA/7mAQH0BQH//vf9AQEC+P4FA+36BwINAf79AfvzAgAAD/0CBfwD/fsCAwD6/wL5+QL+/w37DPrzAf7+//v/BAIGAP3+BAT4Agb///b69vwFB/////4AAgD+AQL7/QH/B//7AAX2AAEF+fsBBn/+/P/7BAX9AgAG/fz/Bfj7AAT2AfsGAgD4+/QE/gENAwIH/PgFCQAEAAHy/P8C+wT8AAEDCQsFAez6/gD8BQL8A/sBAQP2Afj6AgQHAQH8CAj9/gD3APv48gcGAQIDAgH+AAECBwX18/0EBP37/AID/P7+/wQK+wD7B/L+/QAEBPsE//IMBIH4BQj8/vr9BfMICPwGBQAEAPgHBP4ABwH/AQ4AAAQB/wH59/0L9v8AA/3/AgX9A/zw/QD/Bez/+PQC+wIFBP/7Av7+/wAFBhX3/v3/A/z///0E+QX8/gsB/vcG9ggFA/QCAv/+AQYBAAACAAUKBQAG+vz7BfgA/QT4//oG//j+9QX7/wD+AQH7BwQB/ggDAwwBCvz5BgP6/ff2BQcKAf38+gMQ+wH/AAD9/AAB/AAEAAMEAwgCBQX+Afz89/wGAAQH/vv8+vj9+gcIAAD2A/oD//4DARL+EAEJAfkDAv4EAQYFAgH6Bv0=',
+plaintrousers:'AQj/BQP/FfoB/vv9/vwDAwYDAQb///wF+QAA+QgF/QX9/wMHAQDqA/73AQID/vz/Av8D+vwDAu8ABvwH//v/AvvyBv7+Df0CBfwB//sCBQH7+gH7+f//Awj4CPr3BAH+AfwCBQQCBf/7AwL6/QP9Bff6+/0FCPwB/f4A+wD+AQH4+v8AA/v9/AP6Av8D/AABA38B/fkAAQP4AAMGAvwEA/j//gH7/fsC//v7/vgB/gAIBv4C+f8CBAADAQX7/v8E+wb7AAAACwoCAef5/v/+Bf/7AwcAAQX2/fn9AQIC/wL/BgoDAf35BPn57wMGCgYBBAEA/wL/BQn49fv+Bf/8/gQC+fn+AgMG/gL6CPb9/v8EAvkF//EJB4H5AwL4+//8BPIDBf0EBP8B//4GB/7+BAYB+wv/BQUB/wH6+f4B+/4A/wD9Agr+Bv36+gAACe35/fYB/wEDAwT9Bfv6AgAJABX8/vwBA/T9APsD/AP+AwUE//kI9gb+BfgBBAH9/wr9AgEAAwEEAwEE+vz+Bvz//AP3//0G//kB9QL9/v0A/v/8CAAA+wUB/w76B/39BAL7+/z3AwUGAv3+//8P/AEBAgP+AAID+v4E/QMEAgH7AAX+AP3++/4G/f4J///9AP37/QUCAf/6Af0CAfwDABcCCf///fwCAwMAAAkDAgH3A/0=',
+pinstriped:'/QT7Df32E/n9/f7x+vgEAxMJ+Af++/4P/f4A+A8BBQMCAgEPCQfu+gb5BgYC/f0DAwUA8gAGAej5BQIECP79+PXyAf77Dvr+BP0J+QL/AAL+AAn8/QIC9gn3Dfv5CAP4AwIF/AEE/PH8AQH9/AcHBvb39v8FBwMC+wD9+wIAAf76/Qb8CAb7AAD2BP75+PwBB3/1/vz99Qn7AgYKCAYIBvT8BAj5AfsGAwL7BfYBAAIMBwMFBgAAEgIJ9wLr9v3//gYC/wYJCgAG/tv2AAT9BwT4BAD5AQD7BPn4AQoIBPv1CAcICPv6CQD2CAkDDQH3BgP6+vwDCgj/9v4FAwf77/4CDvoB+AIZAf4ADPb9+fwGB/4GAfAJ/4L6AgL7//z4APgHAv0DCQcGAv0G/wECAgUH/AwG+/3/+QH59/339wH5/fsEBAv3+//s/AIAAev5+/AC/vz/B////wT++wgEBRby/foE/vn++vwE+QH6BQkCAfcE8g0E/usG/wIA/RP7APoJ//kLAv37/Pn6B/sF/gP2A/oG+fcA9Ab59wL8//78/wUI9QsFAQ3vCv0BAgQE/QDwAf8O/P/5/gcUAP0C+/z+/v/+BAEE+wIB+gkDBg39//AB+PoQAAcF+//v9vz99QUM/gX9Bvr7/AAG/Rj/Dv4IA/wB/fr7AwIEBPv5CgQ=',
+plainskirt:'Cwb/AAT0HvsD+vj5+/8BAAv5AAj7/AD8/gIE9QUG+wMD+QMQ/wLsBgMC/fkK//wC/QUBAv4I+er7BwMH9PwCA/vvAf0EFwQCB/8EAPkD/QH5//7++vn9CAcADAP19P38AAD6+wgMBP7/BAH4BwQLAfb6BPYADgD6CAEC+gL9/fv/BAH+BPwE+ff/AfgF/AP6BH8A+Pz+/gYABgAD/Qb9Avj9AQT9+gABBwIA/PUDAQX+CQYD5/4A9wYB+AP9BggB9gkJAAP8DhUBB+r9Cvz1//8KBQMGBg8GA/v6/f4F/AMCAgUBAQAFBwX5/Qb+CwMAAQAA/wD/Bf/x/AII/gAF9woA8//8/gn6+QYDBPX2/QACAwMH//EEBYL8CAT+BgoCAvkCBP8CBAAD/vz9BQD7AvwA9QEA/AkC+QD4A/zz/QLzBAD/BAkAAv7///8DAuj99e35AgEBAgP4AP30A/0L/h39Cv3/BPf/AP0J+QP8AQkH9/v3+Qj4Afb+CQD+9wEAAP/6/vsLC/sM/wD8AQQG+Az3+f8T/P/+9wEF/gT6AQEE/PwB/gQA/gf4BwcAAQT8AgT+///6/fzx+v0c+gMD/QEEBPwEAQcEBAMCCAf7AQL/BgEA8/8JCgH9A//9+Pv/Ag4B+Qn3A/r/Bf76AxX/DgT1/gkAAwEDBQMHAwL7Bf4=',
+checkedskirt:'CQf4/QfyIfoE9v32/gH9/BX+AQf6+wP9/f4EBggFAPsQAwMY+QHwAf/+AP8O/f7+/gP6Afv3+/H1CgcB/vn5+ADuCfn+AAj/CPgJ/P0D7/v/CBAE9/T3/gICC/3zAfr8/fv/+wQCAff/AAf8BwkH/+b8A/j7Dgj7/QQLDg/+BvYAAwD2AvwL//v/Av4E+/z6/3//AQT/6w4ABgkH/P0BAvn3/f0DBQUGCQj6/PkA8wwIEQMA/gIA/gf9+ATv/gD9+AgPA/MFDBD6Ad37Bf35+/wMAf8KBQ//BQL5A/UHBAgEAv0B+g4HBQn9DQD5BQMA/AYJAgH9AxD6/vwD8wf9+A4E/AEG/AUGAwv+BvXx9P0CAgEE/fAC+oH9B/j8CAMBBAkFAQcEBvj9+/4HC/39/P8H+P359QgF8/72/vX1/AHu/fUJAgwB+P/o/v8CBOr/9u7wCgkGAwD6Af4LAfwG/xv4Cgr8AAYH/AEJ9AIBBBEFAPDz/AvrAfUA/vcR+fr9+v4AAfwE//74BgP/AwcL8//69/4L8P8E7gUG9wD7+vMEAQH//f8C9RL7B/39CPz/Bwjx/Qv8+Pn1+gMP/gQJ7gIKDO77AwABCQD+ABUBDgIE/gAE9PoNAwn8AP719gD/BhQR9hD2AQD8+AL4BiUAB/0BAQcGAf/6BQkKBQP4BwE=',
+printskirt:'CwPp/wXyFPYE+v3xAPz7/P35AAT59///+/wGDP4IAQP//AkXBQT0/gkLAvkI/fn++gIAAgL9+Pj9CwMI+fv8CP7zBfz9Evz+Av8GAPr/9gD8BQAC//3//gf8Cf/48/v8BAP3/AEE/vr+Awb3BQ0J/fX4Bvr/CwYACQQDEQUDAvj+AP3+BgEM//v8AP4D/Qb4BH//9/v9+AH9AAcFAAT3BvP+/gH6/AQGBgMAAfIBAAkHBQ0EBfgA+AwD+wXvAgED+AkP/fX8DP0CAuP9CAL2/wENA/wDBw0CBA4B//8HAAMBAwP6/vsEEgcCFgIBBwEE+gQHAQAACgT8+QUN/f7/+QYQ/PsF/woB+gYCAvr5/vr+AwIG/vL8AoL3BwQDAgb6+wEDBfwDB/3+/f37+f75/wP88wcE9wYF+wL8//kE/QH2Afn7BQD88gjc+AcBDOcP8+r7AwYDCATxAAL3/voFAjv/BQEBAvz9+wQK+AX9AwgI+Pj6/gXz/PT8D/8F9wH9+/78+hINAf0I/wP8/ggF9g36+QAR9gAD9wAH/gj5Af7/APz+/wMD/wj+EAUA/QL2/vb9+wH8+Qfu9wER9wcE9/8DAeoDAQICCAf9BAIDEQP//wAB8wALCwUHAwL5+gMBARIH9AX6AgH+/wf9AR4BEQLz/gcD///+CgEHAwUDAv8=',
+plaintop2:'Agj6/w76HfwA/P77AwAHAwwDAgUC/P73/gYG/QUA+wEK/wcE/fvrB/7+A/8BAv77+f8A/wEC+fABAgEE9gEE//3w/fsCDgH+AwAGAfwDAwL8//3++P3/DQn9AgP5BQAB/wIA/gQAAwMA/QEAAQAB+/j+APf8Av3/+wEA+wT6AAEA/QIDAP/6+/cAAv4A/v4ABX//+/j+CgMAAP4HAvz5BAAEAgH8AfgBAwH8AfcECAH8AP3/9vsD//sB/QQCAQb+AAUAAPP8CwgDBvT+Af4EAP/8AfYEAQT+Afb++/0DAQH8/Q0FAP0KAwb++QEG/gQE/AT8AwMAAgXx+gQB+vz+/AL+/QIFBQP+/wUA/vL3AQME+fv+/fIH/4EBBAP3AQD/BvcEAQb/AQIB//7/DwMDAP8D+f36/gEDAQT9Av8C+wH3BQb+BAAGA/wE/P/+++z0/gT+AAACBAIAA/z9/f7+Ahb+B/3+Ae77/vj+Av7/AgID/wAD+wX/AwcAAQH4AAMAAAL+Bf4G/fkG/gD4AAQAAAr1/QAJ/QUJ8wX/+v/6/wP///v8+wcA/QP3A//7Af4E/vr5BAf/AfoE+vkV/AED+AUE/AP+/gQC+//+BPv9//7/AwT9/gAC/AAC+wH8//sA/gQFBAj9/v0B/vsA9wwGCQUGBwj5BAEABQf+AP75/v8=',
+checked:'/QL0/Aj8GvkE9P/5//n+AAsJ/wMD/QL/AfsGBQb9APoSBAMO9v78//f6AwUE/f0A/Pv7BPvt/fX7BP79BAD88wLyCv39BQb+CP8E9//99wIEBQ8F+//9/QX8BAD5Ef/8+P0H/gD3+/gA/gn/BAUFAfECAf/5BgQE8AMFBwv8Cvn8AAT8/wEBAfsA/AAG//j+/38EB/8I+A/+BAkKAfcIA/38/vsFCfsHBQH68/wD9QMICAIBDQcABfwF/AP4+Qb5/wILAfUFCQT5BeP9/wQH//wCAAID/gP1AAH++vMEBAYDBAgB9gkBBQT8Bv/7BQYB/QwBAQb+/RX9+Pr+9Ab9+wUHCgAKBP0OCwD5Bvb0+P0G+/r9//EC+YH/A/T0Afv7Bv4BBQr/Aff8/AEGEvn/+QEJAf32+v8C+gH4+Pr5/gDz/P4BAwYE/f70CPYBB+74/QX2AwwHA/sBA/wJAf/9Ag/6/wn+//oE+vX//AQAAQwDCfX49wPu//oG/vUO/QL9/gIDBP7/9gP3BgUBAQ8H/gj7/fv+9vwH7QUE9Pr/+fUBA//9/Pv99wf8Afr6B/cABAXyAwcF+vn6/gMM/QYB8AEGAPT6Av0BCfz7/AgCBwH+9f0C+PcH/AQB9/z0/Ab/BAgM/gL9/v/6+AAC/yIHAv8GBfsGBQD7/wYDBgH6BAE=',
+sequin:'/fgB/AoDHfn9/vzp+gH7+w8ECwIA7f/97AAFCgYO9QQOBwkR/QD0BPwDAwoEAP/68gD+/wnz9/4IAAMI9/n8A/nw/fTu/gD8/gQGCQIH8/4BAQP9/QL7FPkFBAL1B/0NBgXr8gADChIEBAD8+wHxAPX7DwYEBPwA/QwIEAUKAwYB/AID+Ab//fz2+gn9Bf8A/H/8+gYI/QP8/P0GAAb6Bv76/vf+CP0GAQv8DPgACAAPCP70A/4HAwQC9gf7AwAE/hAB/+XvDAn++s77BAYB/wL+9vf+/ggFDgMAA//+Bv//+hP5/wb+Dgn+B+4M//4E+AAGAPsECgPv+QkF7/oA/fwBAAkKBgIK+/r3//oF/foB+gEDAPADAoEFCAr4+Qb3AwsG8QQF/AD7AwAHDfoGBf8Q+PD+9Qz7BQX++/n3+vsCAAP9BQD6BQHxAff8++vzBO3+BvECEQX/CPb6///sDi8BCf36/f4A+/wDAQABBQj9//UB+QXvB/v/Bwb3+f0E9v0EAAUA9fru/f7+/foG+A76APzz9wMRAAQO/f33/gD2BPj1/ggGAA8CCgUC/vkFCgEC+Q35DPoI//wHBQEA//8H//QAAPoPBfcCAAP5Agj8CQn9B/sS/QYHBwACAAv/+QQJBhD3+QID9QoD+hsGBgXzCgj/AAYEBQf/AAAH/QU=',
+plaincoat:'AQP+/RH+FfsD9QH5/P3//AL//gH+AQP5+gAH8gAC/f4B/gYLAQH0AgT+AQD+/v8F/wQI/wYDBfD9BfoB8wH++ATxDQQECv8CCvwEAQECBP0BAQEE+gf4Af79AQb//f3/9f4B/gACAP/8/gEE+gX++vwDCfn/BwD+/AT/Cgb+AP39//78Agn9Af0CAAUC/P/6CX/4/vQBCQQABP8F//f4Bv8A/wADBP7/BfUBAP8BAgL9/gT78wD+/wID/vz+Af/+/QEGBAX/CwP6B+7+//wG/fz+BAAD/wL+Bfn9/QECBAb+ABQAAP/9+Pf49QsA/vkA/AD+/gP/BwP6AQAC+vsD+wQA+AECAwMHBAL8/vj4/gMJAP8D/PMLBYH6BAH8A///DPUBAPv//gIC/wIADPoB/f7+/AH5AAD+AgL/APv8/wD0AgEHBQP+CPwDAPv+/+4B+fIA/wL/AgD7AgL0AAAGAxb/BgUBCe38BPcG//79/gD9/gL9/gX9CPgCBfoHAQX/AAAA+vgB/QEI//z5AQICAgT9/QAB//sD8v/8/gD8BP4CAf0E/PwG/wH7AgT9BPr1+QD8/Qr/AwD1APoSBPoD+wIG//f6+wcG/f4ABA8B/v35AAH7/f3+AwP4AvwD+QAEAwL+AwgD/vz+BP3//BIBEAEHBvwFAwT8AwL9Af0CBQA=',
+tweed:'/wb4ARH6Ev4A8ALw+wf5ABD7BQj9AgPy+f0H8fsFBPwM+wYJ//vzAwj9CAb39f4FBP0E/wsOCOz4B/X+9//47wjwEAD7AQD/DPMF/gD9CPcECAUL7wP18v77/f/3/Pf+9/v7/Pz9/wf6+wAH9wj89vf+BPb7BAMA9wMBFxACDfz+A/v0CQoABwIGBwr//AP8An/w/vcBBwP9CwYH9/f1BfsB//0BAQADCvP/Bf/9+gMMAv74/QcCAgYE/ffx+vr++/0KAPv9Cwz+/ef4/PkM/f32/vcFAQL2A/v6/QADBxYB+xQGAgcB+vb4AQcB9/b/+wEEAvf8Awr8B/4B+vz9///7/AcCAQIRAgb8APP9+AYDAP4B9/MLBIH+CQL+AvoFD/kI9voBBP4B/gMJFu4H+QAEAALz/wICAwIFAO8E//z4AfMVAQ7/CvXx9wL49uz89ef9BgYHAwD3AgMBAPwHCBr8Bwv5BvMBAPoI/gAGAQj4BPL6/gT9C/IA//oXAgP8/wAB+vL6+AT1B/r4Av0BAPz5/wT29P0F+f4B/gH8Bv77B/gGAf0HCAH6B/kDAPTuAALv+Bf+Afv8+/cKBP0J8QQC/+b1/AMC8v38BCYCBvsCAQL7/f8C+gb2+wD88gYJAAUBAwMB/gEB+wH8Axv+Ev8NEgEE+Qv4BwL+/fcCAgI=',
+furry:'BAQE+goAFf0F+f/v+AIE8v8BCgb4AALz/PkP9v0LAAIC/gkG+P/+AQcCAwfxAAL//f8G+QUB/Pr09wEC9f75+QLxAP/2AvgD/vcA/f/7+v0BCfoA+AH4CfgG/vv8/fr29fkA+Ar+/Qb6+P0I/QYB/PoBC/79CvgD+REIFgMEBwME+/b3BhECAREIAAwBAv/7/3/9+fsB+woBBQcDBAL7Av39CgIABv4O/v37/gD38gIC+/v9/QAGBgL8/gb6BQAG+wAI+wsBDPz6AfYC/AAHBPr6AAIEAvoFA/z2+v4DAgIB/BMDAvn4+vX8+AgE8f38+wIA/wAE/RD6/wr79AEE/gUHAgP+9Q0KAv36/QT6+QAN/PgF9PQJAYH9CAH6BvQE/v8E9/X9BvYB/Qr2E/sFAAD/9wT3/wf9/QME/PQBCAP4AP0GBv0K//fyBwH/AOgB9fcE+v8CBgQFAvv1BfwG/y0H+wUBC/L0CPUQCwQECPr8AfkHBQT6BvkKAv3+Cv75+fwD/wUJ+ff7/f/9Cv4EAhAIBwb//QkH8PkN+wH8Bvv8AfP9+/j/+Qb/BgkB+/j7+gf9+g3+/AX2/vQOCgEC9PkK/u38/gb3BAYDBBb9BAX8CP//AgAI/QX/B/v7/AIIBAv7/AgI9/z1AAED+xsBDP8JCQACAwIDCfwBAAEF/Qo=',
+animal:'/QED//7/EvYF8wHwAPwDAQD+CgP6BAD89PsOAAIEAQIGAAgI/wYEAAYJDgDv/QEC+Af/Agb7+gUB+/4E9fv4/wHxBfnqC/wHAP8AAQT9/v/+Bv/9A/77//oD//jwAPz++f8C+Qv8+xD9APz9/Ab/+vYFAwcIBQMI+wwCEwEKDv4BAvz4B/oB/BAI/AP+AwX9+X8B9/oB/gj+AhALAPYEAv7/BwgCDfkK9AID+/348gEN+AEADQECCAH//wr7BggEA/sC9wT5Cv76/O/8/vsF/f0B+AMHAQb++wIGAgAEA/gE/REAAPYCDv75AQj/8fkK9v0B/v0I/Q0B9gL8+f8E/v0VBwIE+gsK/f35AwcF+/wD/PcN//QDAoH4A/v4BPYB+gb7+fj7CPT/+wX8FfoF+QsI+wX68gkDAwX++fr/BQECAfkG/gEGCPvqCgL/C+oB9wIEAQL5BgMCAvv8Bvv1ASwO+AgHCPT9BfUJCQMDBf38/vsF/P/9//QH/AX5CgQD+v8GAQQHBf3qAgH9BAv//REPBQEC/AwB8PkR+/r8AgD+/fH+9/cH+AUAB/0H/Pf5BQsBAAMAAPfx+ff+B/v8+fsEBe7/BAL7AwQEAxH5CQj8AAP8BvgK+QwKAQL7A/4AAAv++foI+AQA/AMG+iAKD/zuCAMCAgb7BQMDBAEJBgg=',
+belt:'AQYK/v0CHgADAP0G9/37/Q77BAX8/f/6AvgB+/8G/wMDCAgB/AXrCPoDAgUKAP8B/AIC9gH5+v4HAAIA+vv/AQHv+wQFBv8C/wYJAgAGBPv8+v3/B//6/QD6//n/Bvr1BgID+wAEBP4CAf0CAP8J+vj7AfoBC/0C/wL8AwED/fn8DfoE+/v5+/wD9wMF/foJBn/9/fwC9Qf5AvUC/wYC/vMB+gn/Avz/B////v/7AAMD/w0EBvn7BP4B/gX3BwEF9/gB////C/sCAPb9/v4AAf8ABAH9AAj4Bfr7+gAEAwgBBwgGBwQAAPf2CAD9DAL+/v0D/gkC/v35BAMDAgP9+wED8fsBAf8HAQAE/gH7//gG/gAF//AGBoH+/P7w/gIICP37BPoBAvr8/wX8AgIABP34Bfn/Ag4AAQT4Afz2/wIGAP0A/gH/BAb+7vsCAu4D8+wA/f/6A/35C/rz+/0G/BEI+wP+CP7+/vwC/wH3CQkAAPr/BQP9BwAAA/z/AP37/wAC//8M+f0P9v/+A/gJ/fz+Av0DBPsF+/wB/wb9/v8DBQMFBQAF/wf3CAQB/AUA/fT9Bf0D/A34/wALBQH/AAYD/wX//QUGAgIIARP7AwP9//3/B/v/BP/6AwXyA/3/CAkH+QP8BgL/+/wEAwL6EAP+/QAGBAf/AwT4BQn6BAA=',
+notbelt:'AgcGAv0HHP7///4B/vsBAwT9/gr8AvwDAgMB+wcEAwEKAwkEAQDrB/38BAQD/gEEAgIE+fj3/fgEB/8J/fz/AfzuAQD9CwABAgEJAf4C//n8/gL7/fv7AgX9AQH0B/v7Av4G/wUEAwT6AP/8+wP/APX4/fr/BPz//gMB/wH/+/76//wAAf7++/3/+wEB/vsCBn8C//8F9gL8Af4EAQL+/wD8+gb/APwAAv/3+voDB/8CCAMH/wD/Bv0A/gD0/P4D+wD8+/8CDgD+BPj5/QL/BAH/BP/+AQP3AfkB/QL9/Qb9BQQGA/76Av/6/v4A+gEA/f4EAgL+BAT5/gEBBAMA/AYD+PoA+wYG/gL/BPwC/vwIAvsC/u8ICIH6A/71AQL/Bfn9/voBA/wB/wL/BfsCBgL9AgMA+gkA/QT4/QD5/QD//wT+Awj//AID8/3/AeMA/PMA/wP///77Bv/5/wIE/xD5AAD+BfACAf0F/wL9AgcBAQEK/Qb/AvwBBf39/wP5AgMAAgIKAgAJ+/7/A/n/BgP7+f0BAgID8wEA/QT9/AIACwf8/wAEAgn6Bf38AAMC/PX2/gQBAgj5/P4N/gQBAAIDAQkC/gAOAAIG/gL/BAL///v8/v4D/v8DAf37/v4A/gcH/wf8AwH6/P4A/g7+BgL//gIABAX8AQT+AQT6CAE=',
+bag:'AAT3/wT3Dfj9/P8N+wAE/wX8Bgb+AQEA+PwEAgQI9wIBAwcOAP3ZBP3///sDA/gA//8AAf/1//z//AAA8Ab7CP7xAwUC+/7/CQIIB/0F//3/Afn7APz5CQEHAwD5AP79/wAA/Pn//v/+/wr/+gEFBv3/A/f+AAAABP4CCf3+BwAECQQCBv//AvkB/AIJ+v8EBH/+//z/AAUD/QMEAP74CPkD/wEC//0D/AL6+/kEBgH0AAoE+AD+9/4G/wP5/gACAwIABfT8DPsGAf0A//wBAwD8AwID/AIDBP8A9f8FA/n5Bvf7Bf0FAPz6/gACBPwE/f75/Pb7Bv8AAfv7+wH/+wT7+wADAQ8C/gAB+vr8BAX9//8CA/AE/YEBAAX2Avn7//X99v3+AP0FAP4ABwX/Av38Af4A/AIF///7BQUG/gICAf8DAwcCAQP3+AADAuoP++QH/v/4/gIF/wH6+wMD/RoE/v72AfP8Av0BAwP9AAIDBAX+CP8GAwL9/AAE/gD/AAT8/v8C+/sDAv8BAPgDBA4D/PwD+fv7BPwI//4A+QECAQID//0A/PgBBPv1APsD9/UJ/AYDAgX3A/oIAPz/AQIEAAkF/wIIAf0CBv4CA/8HAwMBAAEBAAX/BAPv+QD+/AYNBAj/Af3//wb+/RH/EAABAgMCAvwEBgEB/wH6BgY=',
+notbag:'AAAD/wL/FP0D//wH/v0BAwD+BQj9/gAA/QEDAQADAAAJ/wUDAP7zCQH/AQIC/v/++QED///y/fkA/QAA+gEAAwHu////CwMABQIBAf3/AQH8BP/+A//8AwH//AP+AQD9AgIA/v8BAQABAAP//wEA/PwBAf/7AAIB/wEA/gAAAAD+AQEAAvz//vcB/////v0AAH8A//0CAgcB//0DAAMBAP8CAgX+Bf39AAL9//f9CgH1AQUCBwIAAgAE/gL3AAcAAAAAAfn/EAH/AwH//QYD/wMCAQD/AgIDAPwB/QAA/wP9AAv9/v8AAgD6/f4B+QMC/QH+Af7+AP/9/wIA/QICAgQD+/8C/gEH//0AAvz+AP///f0DAO4BA4IAAQD5Avz+A/n+BwMAAf4EAQQABQACAvz/A/wA/AMBAAAB/gD4/gP5/f4AAQICBP0N/fkABOH8/PX+/QACAAb/BQD+/QEEAhT/BAT8Bvr/APoAAgD2AAEDBPv//wP7Af4DAwD+AP8BAAP+AAAFAfoC/v/+AAEAAwX9/QIB//wC9f8E/v7+AAMA/P4C/wAA/wT7AgL//wACAff9/gH+AgP+/v0T/QD7/f4BAgUE/QL+AgH/APsBA//+/gIA/wD//v8BAfz6/gAAAv8B/wH///7+/wEC/hAAAQL/AwEBAgIAAgEC/wX/Af0=',
+c_white:'AwT6AAgDCwH5AQT7DvwABQ4D+xb6+gH++P4C+AT9/Pz7AgT3BP3w/wj7AP8D/wb8+QMGAAIE8/wE//sG+AMEAQDyCgICEgAGBgH7CvgGAQH7B/8AAP37Bv3o+PnqAP0BBQIGAu0C+gT8AAP9/wYC+fj7BPz9AgMBAP///P8A+gP7+gIBA/z1/PAB9vwBAAD++n8BAPX+CAX8/vsG/v78DQkO+wP/A/r5+Pn6CvUAAf36APcB+v//AgEEAQYG/AkB9gD+AOr+DRX/B/gAAf37Afz+/v0BBAX0F/78AAAI+P76/x0CA//6Bfv74wQK/QQGBgYDBQX9Awbz/v4DBv//AgUA9QMLAOgB/gH4/v39AgEG/v8A//IDAoEABgD/Af/8BxABFAEHBAUA+QH/Efv7AQsA/w/9/wz9+wX9BAD6AAMAAgIFAQsE9PX8BPcIDuz2/v75AAMC/woCBwH/Avr//x/9AfgDBez8/fYA/Pz4/wgGAQME/gYG/fwG9QMDBAkBBAD3AAoF//ruBAIDAA3+BwL4+fwI/Pz78QQEAwL8/QT9/fgJ/QH/+gABBff8BP37/v76/AUFAxL///cWBv/2BP73/AkFAQD//gIFEvv3/AH5BAkBAAEGAPkPAQDy+wUA/wH9+/oAAv7+/QAI+xUCBvkNBgD9A/8ABgUC/AH+AgM=',
+c_cream:'/f/8+RD7FfsB/gD5CwP+AwsE+gsB/AQB+gQH/gT9AgQHBAv9Bvv1Cvr/CAf+//oB9/8H/wLy8/73//0C+f8ACAHwC//5CQQBBQP/Bv0JAf72Bfz6AwP3BQft/wbuBv4BAgEGAfgB+fwAAQD+/QYB8vwACgD/Cf7++v0C+gAF/f3//f8ECPr3AfP8//r+/wD9/X8C9+/7Cwf3Av/+9/v7BQwFAP//BQEEBPn7AvT/Av0BAf3/+wMDBQEG/QP/9wUG9gL5/fECCg76//n7/gL/Av3//fIEAwT9Evv/BP4KAf/3AgoB//r6APj86AsN8AAHBf/+AgT9APn4/wEQBwECAv8HAgIKDwH6/vwFBQgC/wIEBAgC/vMIBoH6BwYAAv38Bg/+BAQA+wT//wkHFvoB/wb7Agv89BL//vvsAfwH/AP5Bv4A/wQIA/77CPQFF+rz+QEEBwH/Aw74BAL6/PoE/xn9AfkE/PP/B/UF/wL6AP0G/QYBAA4EA/gF+QD7CAUBAP/7AwMH//v4+v0FAAwD/w/9BQD8AfwA9gj8Bf0E/QMI//sP+wP0/gT6Awr1Afv0AAD7/v4ACQkG+/wTBP32AQMBAAUGAAP8/QH/BQH6CwT+BQP//fv/Bf8EAvn6AAT++gL6AwIDAPr9/f0I+wIAD/oSBfz9BwL5BAQCAwgD+wU=',
+c_beige:'/gPu/wr/K/wE9wHyDPoB+xYA/QsC/QQD+fkLBAUD/AIVAwf5CwT5/AADDwEDAwL+/P4JAQQE+QH5+P37+QMDDQHwCgD7BAcDBAMBCfYIAQT8//j4/QX5Awf0/v7m/v8D//0A//8J/AYA//7+BAn++vwBBfn///z+9AD/+/wI/QMA+gEFAv76/PcB//wF9QX9An8D9/T0BwMABQP79wX+DAwFAgYAC/sBBPf++/UECvr6APz9/wIBBAUH/QT7+wj8+wb/AuYDCQv5DPz3/gEAA/n///4DA/v0C/QGAQQOAwv7BAv8//j3APr55BAN7f0D//8BBA78APf8AAcSBgD+A/0G/AgJCf3+/wD9BAAFAggH/gQA/vQHBoH9BQf7/P/7CBH8BQH9/wEC/AMMGvoA/wIBAw0A8xMHAPz4AP8PAgMBA/kAAgMFFP7y+PwABuUAAQD/BwADAwb7BAH+//gEBBb6A/sC/PoBA+4C/QX+/QID/QP8/goBAvIE8v7/BwcBCf0A/fkABvX4+vz7/gcG/BT9BP3/+PgC+Ar+BfkAAwUGA/4WBQb5/vn7Afn5A/n4/gD3AvwEAgD89vsYAf4DEAP5BQj/+wUC+/sBDBz9Dfz7BAL+Av0EBP4DAgL3+QH89wDzBAgFAP/2/wIG+gcAEvsZBwH/BgL2CAIF//4C9wQ=',
+c_brown:'BgD4AgMCKvsA8PvwAgEB/g39BwED+wT+AAAG/gQCAwQTAgcBBwEI/vwJCQP/Bf4A/AgF+gXx/Pv9BPz88P8IAgPvCAIACAIACQICBfMGBgP/+fz6/AP5BAMA/grw/gMCAAIE/AUB////BgL9Ag4G//cABQMB+/j6+/4E+P8G/f79+/4EA/75+/sH/v8J/v8F/H//+/jzBwMB/gP9/PkHCA8DAwkABPv8BgEE/vv/BP75/goF+wb9DwEJAgj4/AL79wn9/fICCv31Cfv8/w0ABfwA/f0C/gX5+/cA+AUH/An/AAL4/vv4C//17xIM8gD8AgYF/gT+CPoB/wgHCAED+P4H/f4DCAAA/v73Av7/AAUE+P3/APILCYH4AwbzAf/9BAv7AgP5/fsBAQMHEfoBAQMCAfwB9xT+/vwB/QEM/gP5BAH+AQYDGvr8/vj2A+UCAv/5Af0DAv/4Bv76Av0HBhD4/f4BBvH9Ae4CAQP3AQkB/P39BQX3+v4D+QH6/AMKBP7++vQIBAACAwD4AAgC/x8ABv8F+P4DAgQEB//+AwIC9QAPBgT++v/+BfnyB/v7CQD4CvICAfP4Afsi/vsFDgby/f8GAQME////BiT9BQH6/gj///8BBwH9Avr8/vv59P7wAQMHBAL5//wLAREEG/8OCwMCBvz4BP8G/AP8+v8=',
+c_black:'AQELAvwBFPwD9vsCBAAAA//5BQX8/wD+APsC7gT8/gMJ/QQO/v4ICAEFAQL9Af4F+AQA//73/O4AAPwE7v0H/AL0B/78HQQECgP+APoABgH9Afv8/wT5CAEIAwP3/gD//wQC/AYFBPz8BAT+/wID//wABP8BAwAI/wMB9P0B/gH6DgIDAgP5/////QAB/v4DAH/+/Pb8CgUBAfwA/QACBgQFAAIBBf4BA/0AAwEDCf77AgoA6wf8+gABAQELAAcA+wX/Agr+DBH3BOT8AwP+//wDAA3++wn7/f/++wAE/AH/AhT6/f8BCPvy8gUEFgf8/gH/+wf9BPfy/gECA/8I/AL++gIABwr/Afv+AQH/AgIG+voBBPEDBYH8BQL4/v78A+kAB/77/QAD/vwBDvsDAAMH/vH5AgL7/wP8/f3m/QH0BQgAAAIBEfoKAvL4DPL5/uwEAAEB/wj+Bvz0Av4AAhv6CP4AB+YCA/IDAAH+/QYCAP7/+wX8/vj9EwAF+QUHBAH7AfECBv8BBwD8AAn/ABb/+P8HAfcDAQUD//8ABAEB/P0I/P/9+QX9Af77/v0ABgr+B/wBAfj4AP0XAPz+AwEC/fQD/QAI+/v+AwL86//4AAD9+f8HA/4I//gC/f78AAD2BPwE/fwAA/sB/BsBFQXt/wX9BgD7BQUAAgD6AQE=',
+c_grey:'/v78BAT+EP377/ftAfwACRL0/Qr7/v/9/vkF+wMHAwsS+wP7+/jzEgH/BgP2+v4EAv0EBAYIBfP//QD++wID8v/xCv76Ff//CAEGAvkAFQv9Bfv59fz0CgT7AQPk//gDBgUF/AMFBQb8CgL9AQMK9vD/BP/2/QED9wP8A/0CBQP8AQYDBQT6AvIAAAEHAP4B/H///PL6Dfv/BgUA/P37BgcLBAD///n7AfD3/fcJDgD7AvwE/wkACQAK/voF+Af8+AIDAO7+Dh//A/z7/wYKA/YF/gf3AQLvB/j+AwED+hP+AxoH/f3/Bv3y9gEECgQAAgD8Bvb7/P78CwgDBQIH+gAA/gMDAAAC/gP+Bf4A/AQG+AID+vEJBYH+Awb6+/z9C/f+Af3/A/n8BwEAGPf/A/8GA//5BA0HAgMJAvj+/gIA/gEFBBEBEwMH8/b2/On0/e/7/wAE+hLzB/j9/AEOCBn/A/n7++kH/fT+/QL8/A8HC/YA9wgEAvgD+vkR//79CQD7AfP9+/31Cf3/+gr5Bgf0AfT5+/sABAICAQMACAf/APoLGAACBwH2BPH1Avz7A/jsBQz/BvUB9fsR/gQDAvzz8vgD/gL4+AL+DgP//Pn+Afz9/QYA+f0G+P32+AQI//8DBfL+APv+/AQABx//EQb8Cgn7BgL4Cfz8/gL+/QQ=',
+c_navy:'/QUKAQkAF/r+9gD3A/r/DvH79wcA/gH9/v8FAwcAAQEJ+Af1AP/wFwb9BAD9CfwDBv4G/f77/vQD/gEC8QEE+AL0Bv7rCwUEDf8C//r+CQT7BP0H9AX1Cwj4Av8GAPsI+gQCBAMJ/AT3Cf0B9QQFBf4I/v3+CQQL/fsB6QP++/36/AkAAAH1/vP++Pf+A/n6AX/7/e72AAT8BPj/9gAJBv0GB//9AfwGBf38APv+BPIcAg8E8gcA8wEAAPz3BQ0A7wL2AQ4FDBX9/fP4BPf7/AUE9gkBAQoA/vsMBwQF+/7+BRL//QD+/wL0B/8CHwv/AAIA//76BQD9/f8BAPsG+PwJ9QD/BAYEBPf+AQUABf3/+/8A/fIEBYEAAgb2/gD8/PX/Bf0DBwD6BQEAD/7/AAIC/On6DAf++QUJAwAHAP79BgcFAQUCIwD4+QbyC/L8BeoDA/8OAwb7BgD4/vwDABj5/vz+BNsDBPIBA/b7AAYLAwAF+A3///n7CAP++wwCAvoBAgb+Af8OBwEAAAMBCQn5+/oJAPT9+wT3//z9/wcAAfcD8/n+/Aj+Av0CBfX1AxP0AwABBPAA/AAiAfr+AQAEAgEI+AMT9/gA9vb59vb6+/IB+vwM/wIIAQD/+AD9Bfj8BP0CAf8EAQEI/i8BCwgK9vT+/wD7A/73CAP9Af0=',
+c_blue:'AQD4/wEBF/j79/rsDf4CBuH9/wP9/f8BAf4FFgP/Av4Q/gjoAfrvHP4BBwT9/wEA+wEE/Azz9/j++QAC8/0F8QP0Cfrt/QQDCgL/BfoC/QP8BP77+v78CwXz+QQM/fr+/AAD/AMIAgb5BgP9/gsCAvgABAD+BQEEAAEC6/3//QP79AH+//z6/ekC+gABAf/+/n8C/PX7Cf3///4B/v/5Cv8HBQIAA/oBAfj/APz+Bf0kAQz/BAX8/wAF/QDy/Qz/+QL9/A4EDxL6AwP/AgL8APkE+gT9Agb//QYD/QIE+AD9ABMIAQD9Avz8D/wCJQwAAAMHAwL8BgH3AgQEAv4E+wEG+wb/BAgFAAH7///+AfoE/vsA/u4DAIH+BAL3Bf/5AQP9CgH//f0BAP0BE/0CAgUD/eb6DAn+AAT/AwIU+wMBBAgGAAMEH/35AQ39Au0G/Ov+//4GAgr5BQD3AP8ICiP//f4BBd//APf+Af39/ggDBP0B/gf8/fv/AP75/QYCBAH8/w0CAv4YAQP9BP/9CgX9+/sG/PsA8wEABP/6AQL/+gAKBP79/PwBAPj7BPz6BwfuAgoBAf/9/fkxAvz/Bv0B+RQHAAAM/f8A+OL8+AL6/wMA+v0G/f8E/vkA+QD9AAAGAv8FAPz7/wQJ/z8EAwUc+/oBBfz9BAIAAgX+BAE=',
+c_sky:'AP30AQD+G/v4+fjkDAL+B/H9+gn8/f0E/vkHHAL/AwEX/gXj/fHjFvwLBQAD9AL/+QAFAgv99/z/9fgCAAUC9AH0Dfr0AQUJDf/5CAIGBv/9Bvz5+fz7EAPu+AT9/Pb/Av8A9gcQBQP2Bgj7/QcCAPP6AfoBBgQB/wYD7gD/AQv/7gEAAQH8+uICAAQGAQIA+n8D+O7+B/QCAvsD/Pf2DAYMC/cA//n9/+v9/PP7BwQh/QD+CwQAAwEGAgP4+gr+AgIA/v8HDhoABgX/BQUB//MHAPz1Av70BgEA/AL/+QD/AxoMAvr8CPv6B/4CHwoHCP8ABwD9AQn0AAQEDvsDAQEF/QwABPYG/wH9A/0C+v4H//0C/vAIA4H5Avr6APv4Bw77Dfv7+vwFAQACFvL7AAkC//f5BQ8EBf/6CAMX9gX//wMJAgX+GwPv/wsI/+wB+e39/QYF/Bb4A//8/v0GDSMC+vwHA+MB+/T+/P4B/wcDBvv//gT9APwH8/v4BAQABwf4/woAAAIKAgL9Avz+BQT3+/QF/Pr69QQAAv/7/f75+QILDQQBBuz9Afb9AggABQDvAg4FCQf89AAvAAYFCwH6+RQJBPsJ+/4BA+X0/QX/BgMA/gAB/vsH+/n//QMEBP/+BvYDAPYC+gb/CzQBAv0oAvoCBfv8AAP+Bv/+/wg=',
+c_denim:'/P8HAgQCE/UD9//2Av/9BfQB/wAACf0B8/sCBAQL9gAN+wb8AwPuFPv5AgIAAfUICvIF/Pz6+PUDBfML+Pj//QL0D/jt/QIFBvj8Bf//CQX+/wD++AH4Agf+AvsJBfkA+wEDCAoFAw/6CAED9Qb7B/cC+/v8BfYE+QAI7f8CBAP5+wAA//f7+/z9+voEAP0A/38A//QBAQH2AggCA/0G//cFBPgF/vb+Avf4+P/5//sgCQX/AAsA+gD/AP/3AQgD+gz7AAQBCxP7+Or1BvoDAvz//hL6AQT58f4JAgQBAP8CAw8F/v8BBPf3/Pz+HxQB/wUJ/P78AgX7+/73/vkD+gAH8/sDBgEKCPoBBf3/Av38/v8C+/EHBYH6AAH0//z6AvUECv4CBPz4AQEHE/z8AwcF9/P5Dwj//wQH/PgOA/r8AQr/Ag4GG/349grwDPf1COr7CwABBAX5B/r4BgALABn3/AL/CN4GBfUCCPz6/wUEBP0M9gn7Afz8CQT9/A39AgICAgH5+gUMAP8BBQL+AwX0Af0A/fkC+wX8/v//+fv/Dvf+9/r9AA3y/fkCBP3yAA7uAwj/CPYA//gb+wMDAAQCA/4I9v4M+/kD+Pj48/n9APoC+wEF9PoM/vkF/QP6BwABAvwKAgb5AwEBAzAFCgIK/PgCAgn8AAMBBAj1APg=',
+c_green:'/Qjo/gACHPsA+/vyA/4GBPj7Evb6/AP5/wEDGQQFBQQF/QgDA//3C///AQv+/wL/9gQG+RLy9+7+Af4A6/4GAAP0Bf72IgEBCgIGA/QDAQL4/AL+9v8BCwUM/APh+gb/BAMB+wwF/fz9BAH8Ag0EAAABAQAE/AIJA/0A/P7+9/74/wb7AAP8/+4F9wEI/Pz8A3////T8CgL/AP4A/gHeDA8DBAP8Bvv9BPv/A/UC/v8UAQ8DCQP/EP4DAQcEAAz99wP9/fP+C/77B/X6/gcAAPgAAQMB+wIGDAr9/QEJ/gD+/wIHAAABAfn7/BMIBQsCAgAHAwP7CO8DBv4CAgAG/QIE9f8DBw8HA/75/wH///kC+f79A/D//4H8Bvz8B/wCA/L9BgQBA/0BAQED/f8FBfn5Avr5AwX8/AP+/fr0+QbvAwsEAwL8FPv9A/n3BfL9+wz7+AgJAgn6AgH9/wAGBiP5+/cBBvz5Avv/Av3+/Ar8/v0D9gb+AfME+AMEAQQCAQL//+YF/wL6AwAABPv/BRL7/Pj9//YB7gYGBf/8A/4A/QQM/fz9+gL5APgBAv72E+wABfsF/BL9/PwRCf0FAwIB8gAEBP4DAQD///ED+f76Av0C/P8DBf7+//oD/v/4/QP5AQEB//z/AQAHASX8EAMfDgoBCfz9Bv/8AAECCQA=',
+c_red:'Avz1/wUEH/z+9/wPDPwHCgL6BgT3AP75+f8H8AT7Bf8P/AkRAPoB+v4E/f77/gD/+AP+AA/p++r4+P8B+QMB5wX2CwHxFwEABgIEBfgG/gj8Cf799wD6BgMI/AMA+QD6/gP//vEKBPb6Awf+AAsDA/oBAv4BAv4M/AMCDgL9BP/5/wIBAQH7/AD//AUE/f7/AH8A//j6+fX7/gcB+Qr7Bx8EAgcAAfb//fgHBPkG/P7zBQcE8gD7Ef0AAP8F/Q0A+gD6/ekDCfj1Dez8AAT7APf+AA8B/wH/AwgACQAE/AL8AAQQ/gL7+/z8Ag4ACQwFAAYIBgH9BwP9BAUDAAAK+QIF+QL/BQAE/wT8/fwG/AEEAvr+/fIFBYEACAD6B/73AxLzGgH7//79Af8G+gIFAvMH+/r66Pz+/gP9//sCAQUOBBQEBP8EDf78AAsA/+TxAhL8Af4HCQT6BfwABAEQCyMB9f7/Ce35/fEABAIC+wX6Av0B9Ab/ARb7APzw+/8HBPn3/AgC/fwcAwAFAgv+BggB+fj99v3/+gYGAPwBAwAA9wQIAfv6/gsEAPn9CQP2HfD7CRIC/AwDAPk3BfsFDQEA9ukFAfwBAAH/+wj9BwEA/QAD9P8P/wAT+/7y/P36+/3/Av8H/gEB/v8CBBYBHAMD//T/B/T/Av37AQL9EAA=',
+c_burgundy:'BQT6BAYJI/377voB/wD+ERP9BgX/BAH18wMF7/8ADgwZ9gr+BgT/AP0CBg4MDAAC9wQFAf35A+b4AwAD9v4A+QDyDAz/Dv4KAfv/DPgL/wf7C/T/6//xBgD/Afvt/wf++P4F+/P8+Pr5/Pb4/QoBAPH5BAb4AgcN+v0DChAF/vDzAg8CAvj5Bv4E9voH9vYGCn/4+v3tAf79AvgH9vgOCh4ACgwF+fkCAfkFBPT+CAH0/w4B7Qn4EQAEBgL/Ag397wH4+vICCfv0Duv6A/0CCPr5+goQ+wjyAwIE+wwIAPn7BAXz+AjwAv/1ABAJ/fn4+QMEAgf6Av8LBBAE+wMM6/sNAf73CPcE9wfxBQMHAwP8/u3yAfQE/4H+BwP6AwL8AhHrEAjxBfv6AAAGCPzzBe8K9O3/8Aj58v4I/fkF/wMG/gj/BgcJIPv1CAj6/+fnAAQCBPQGDAQADAYA+wAWCR/39/j/B+L4AOwJDPb++g4C+f4FBf/7/g78CAHx9PYEAvb7+fb5+vwP+AAD/P4JAQcGB/z88vEDBv4CAQUCAgH69PkD/fz5+gn+AvX/D/rwEPf9DAwE/fkG/vkr+/7/BQX29OUIA/8I9/gJ9h//AfQB9AYH8f4VCQIjAw3v8wQA8//r+wv79gL//wEIBhEBIQcAAvEI//gDBe32/gL2+AU=',
+c_pink:'A/b2+f8DHfj38//3Bvv/BAb2/wr4BwINAfoOCgAC/g4b+ggD9/r79PgKDvz88AYC//8HAQbr/O0A8QAEBQL9BPz2+vwGEQQDBwEHBgEA/wP9Bv/8/gT4DQP87gzo8AEE9/oD/f4HBe8CAgH7Bgr8/O3zA/sBAgYHBAwFD/oHAPP49gH/AQT5BP389///+AYBD38EAfr+Bf3/+f37+gH+/yUACesI//cEAwH+Cu4DEwDv+f4E/Av/AAADAAcEAhEG8v0C9voJCgPtEfTzBP38Avn+CPUEAwEDBggN8wn89/cACAn1+fv5/Pz5/QoDCBAG/wP0AQ77Cfz59/wFAPn+CfYO+wQECvwJ//n/Bv/7/fsFAPwM/vIA/IH+BgX79/v0DQrxDfQB9v38+Pz6DfgD+Pj8+/f49AAE+/fvAQ35/gr5CQQFAgT9CAP1BgH+A+DyBwgFBgMN/Qz2BP77APsA+yn7Cvz2AekB/vID+vwFBA369/0BBQgD9Q7+Bwfw9hQH/fr/8PUBAwMG/wTvAgL8+/0D//z8+fAG+QEE+fb+AgQD+/kCBQL6+/b4BPz1/f77BfH/ChUF9w/49Pkw/wL8Bv/56/AE+v76A/7/8vz3BPv8AgUA+vwiAv4W/gHx/fr5CAXuAQsG+QP6/P4CARH+Fv4HEvL+Bv7/Bf4ABPMA9QQ=',
+c_yellow:'+wXr/Pb8Kvn7+P74AfkFBvf87Qb7/gP6//QCBwf1CAYB/wUVCvX+9f37/gPm/Af7+gQGDQXk9PsA/f/9Af4AAf7zC/7dFAUF+/34Bv8F9gL7BggD/gf7FAj59/z3AgAD/vwK+g39AQ78APz5+RAACP3zCAAA/v8H/fcD9PkA9v38+ggB//39AvX9AQIIAQf8/H8F/fH0FP8C/v0D/Q/s//gLDAYE//wC/PkAAPcG9AAABf0F+Qb6+P0M/AAF/A399v0C9+0LCvL6Eu779QcAAPD/B/UGAwr0CQICCgsI+gb5CQD8A/4K/vz96BMGCAv9Bgf0DQH8A9wCAQQF/wAH+fwM/QUbCgkG/wX8+wEDAAD9/f759vL9AYH/AgD/AvjxDwf+Ev8A/AIB+wX/Af4A+AYFAQn78wP/AAL4/gH5AQb7AwILBv8QEAP18vgGC+gPAQ77A/0BBgXsBgTx/voO/yD1C/v9Av0GAPIA/fr+AAEA/QEJ9wv3AvkG+AL8Bfz7/QD0+/kAAPsE//3x/v8B+xT+AAD89vQG7wT9Cv78BwED/P8KAQb+AgUEDvEJ/f/1BgX6Cfb/BfwC9fsvCwH/Bv/3/P0F+AMCAgL//Qn9DgD+BAQCA/0PCP32+/wE/Af19wIJAgIGAgH1/vv/+xz9FAEiDfQBBPf6DQX//QUB/AY=',
+c_orange:'AP7zBf8AKPkC/wP4AQEGBfz4BP34+AH3BfUC9gMGAQQO/AURA/v/8v0OBgf0+ggAAgwB/xnf8/YA9wH3/v8A+/zz//jqDwIDDf4E+f4CBAP/8wH//gH7DgYE+wsA/QABAwP6/f4FAv/5BgD/Ag4HAPwACPsA/fb/AQL9BQEB+wYA/AH/AAH7/P78+QIAAf38/H8A/fH+BOz9/fr2/AX0Awb9CP0BAPYF+PcGCfgA/vv3/wMB+/3++AIDAP0C/AkD+wL7+en/CfL+BfL7AgUBAPj//gf9+An8AgECBgAB+Qj5BP8Q/vf8Cvv98Q8CBRIHBQQCB/75DPb1/gEHDfn+/f8J8AAS//wFBP34+gcAAv0IAv7++fEA+4H3AgX6AvnwAwkDEQEF+gD+9/8H//oE/goAAQYA5Pv7AP7+/gQF+AD0/wgH/goGDQL59fnyBN4LAA79AQYPBAfyBff6/gEC/xoC/QIB/vUB+fX4/fz4Agv8+vwA/AYE8wUA9vv1/wgB+QAA+gsABPwOA/78Awn3Ag/7/vwB+vj/AwYH/vkAAwMF8g0PBfwE9/4J/PsDAwL5Dfn4A/0B+vr9AwAw/Pb+Bfv88AEDBfoD/wP4AAz9EQP0/QYB/wAE///3APn+/vv39AH5A/YMA/n4/foHBRIAFf4UDwz8EO/1Af8E/gICCAE=',
+c_purple:'AATxCQUJFfn19ADp/wQAEfbzAgH3/wPy8v8ACAENBhMZ6wz5CA75CQb4CxT2CgQL+gAH/frp+eoE/gQI9foABfr0+QIACQUCBgAEAfcF+gv9/wEJ8vn3DQH5/v/uAAgK9QcM8vr9+QP2+fT7AQwB/uj3Dgf8/wUD/gEBAgcG8uzz+BD//fL1Bfj7APb++fj9Dn/++/r0Ef39A/sB+PcICQsACvkB/P7/+f37CvUADwgA9gf9+wfyAgMHAgMB/Qz76fv39gv9Dgf1Avv5BfkGBvD89vUO/hP+AwoH+gkD8wT5CA32/Az6/Pb6BgcKEwL79AH8Bwj3A/kECf0H9voO+vcV//wC/PwB9grzBgv+C/vw+fX7AfAB84EBBQX99/z3BwruCQgJ/vjy9gD5Dv78/PYD++0CCAT68vsC+v7+/v76+gT/BA0KHPn+CQb0/Oj6+/oCB/oO//79Dwby+wYH+yj2Af/x/N8ECPf7Av35/Br+Af4GBAoG8wMBCQH47wL39/gA9/YA+v4G+v3vBAb+DPgBAv4BAu4D+PoJBQf/Cwj/9/kJCP798wT6CvP4BPHx+/f0CxEGCfoBA/Yw/Pv1+Pv16PIEBQL8//sB8/sC/fj79w0C/wEaDAUbAgDz+PsA+AL6+g8B/fX9AQUR/iH4DwwHAvUJCvf0EPb//gL88gs=',
+c_teal:'BQP2/f8EIfoD+/7r/g0JB/P5DPb6/QAACQMIHwD6Bf8O/Anv//nnF/II/ggK9/b68wL/+Bj1+/f7AfsB9AIC+QD0DAH5EfwDC//9APwCAP3+/fz79Pv/DP3/+wP8/f/7Cf77+RMHA/37Bwj6BgcAAQEB+gQF/QoQAgcL/v7++gD/+v4CBRD/AOkG/AQK/wYC+n/99+/4Avb++/wLB/jwDBACC/j6Afb+A/H7/PX8AwInAQ8ACgECEgH+Bgr6/w0D/wQA+P8CEAz//wD8BAMD/fcAAP4A+QcFAwkA+P4C/Pv//wcIAPwACPr7DgkFGQQO//kDAAL/DgIBBgcCBPwB9QUF9v76DBMI/wXy/QMJ//0P/vb5BO4CCIH3BPz2Ef38B/f5AwX8+QAHAvwKCvQAAQD8AOv0CQD5AAX2B/4T8wbx/ggE///8Hfz2BgD//fT89vMB9gsJAxf2AQP/AvcFByID/PgGCu73/fkEBfwG/RH6+/gE/P/zCPMA+gf0AAD5BQf8//X9+QYNAP/5/vwAABIABPn/9/sF8gUGA/38AgH7+AgQAAH9+/71+PT7/gD7D/78CgAABwv3AgIh/wQFBQP4+wcOCvYH/f79AOcB9vn+//8C+vr/BfgCB/4EAvz+/f75Avv5+f79AwAECzf//gMeBQYCBfsFBf/4B/kDBf0=',
+shoe:'AQMI/QL8B/39/fsCAPoCBv4D/wH9AAP/Av0E/gEB/gL/AQL4AwL5Bv8B+gEC+wEABQAB/fv7B/cAAP8AAfv7/AHxAQUDAf8CAQUAAvsBBQX5Af3+/QIAAwX6BPz9/AEA+/7//vsIBwAAAgb6AAH/AgX+/gIA+fv///4A/AIFAAH6A/74CAACAP4BAAMB/QMFAH/7AwMB+gf/AQD8/PsBC/gAAQP+Bv0C+v3+BPgDAv/5/v0E/QP8/gIA/wX7Av8A/AH/AP4EDAMA+fkB+AIEAf/7BAcABAMD/fv++gEB//j/APsBAfYDA/r48fgDCv0B+wMB/v3/CAX7/wL/AwAE/f8H/f4AAhAG+//9+/77AwMB+wAAA/ACA4L4+wL6/f4BAv4AAQME+vwB/gIF+P4E/QL9AQT8/xABAgAC/gEB/v39/f0B/Qf5AAD5+/gACeEE+/kA+v4GAQT7BgH9/gACABQF//wBAgH9BP39/gH//gAGCQD/Af34APkB/QL98gP//P8F/v0AAvoD/QIHBfwBAwAA/gH5Avr+7wH/Av8AAPr9/QAIBwIB/gb/AwH4/AAA/vv++wYD/g3+/v0E/vsCBgEAAfj9BADxAgABAv8AB/0A/vkAAf8BBP4AAPv8/v/8AAECAgT+BPr//wL//A77DAD1+/sDBQYA/Ab/BAD9BQU=',
+notshoe:'AgYHAAH9Fv4AA/wGAPkBA//9BQj7/QID/wb//v4EBAEDAQIAAv3+CgP5/QD+/QH8//8D+vv1BvX+/gAHAP8AAf/tAQMADQACA/8DAf3/AgD9BwL7/P3+/gP4/vn4//79/v3//gIAAgL+BAP+/wQABP39/P36AfsD/QD++gIC/AD8AgD+AgIBAPf7/vv+/fsB/n//AP0D+gIAAAMB+/kDBQD9AQf9Af//AwL8AfkEBf/0//sF+f38BwH+/wD/AgP9/AID/QQFEgT8/v78+wACAwMCAQn/AP4A/vsA+wED//78AP/+/Pr8BQD69vwE9wMC//7+APj8A//7/AECBwcC/gME/f/7+wcI/AEABP4BAQEB/vwEAe0FAYL9AAL9/v8DAP7//v0ABPwCAAIB/v4BAAb//QL+AAT/AQD9///9/QT9/fr+/gb9BAER/PcCB9/9+vr+/QEA/wH+BP78+gEIAxP9BgEAAv/7AAABAQT9AAIEBv0BAv/6//gBAwL5+wP9AQEBAf4EBf8A/gABBP39AAf++QP//v0B8AAE/gP9AQP/AgUAAgQAAQL9//76/f8CAfv//QAA/v38/foU+P/9AQH+BQMB/QL9AAEBA/z/AP8A//4A+v4BAwH/Af79+gAAAQIAAAH9Avz+/wUB/xj+BAPy+gEABAEBAQIAAgT/B/4='
+};
+const wordOf = {};
+function looksLike(e, names){                                // -> {name: share}, adding up to 1
+  if(!e) return Object.fromEntries(names.map(n=>[n,1/names.length]));
+  let len=0; for(const v of e) len+=v*v; len=Math.sqrt(len);
+  const s=names.map(n=>{
+    const t=wordOf[n]??=Int8Array.from(atob(WORDS[n]),c=>c.charCodeAt(0)); let d=0, l=0;
+    for(let i=0;i<t.length;i++){ d+=t[i]*e[i]; l+=t[i]*t[i]; }
+    return Math.exp(100*d/len/Math.sqrt(l));
+  }), sum=s.reduce((a,b)=>a+b,0);
+  return Object.fromEntries(names.map((n,i)=>[n,s[i]/sum]));
+}
+
+/* Stripes, checks or a print, and its colours. The look model says which; the cut-out says in what. */
+function patternOf(p, light){
+  const g=coloursIn(p.rgba,p.w,p.h,light), main=g[0]; if(!main) return {pattern:'plain'};
+  const skinny=l=>l[1]>7&&l[2]>9&&l[0]>35&&l[0]<85&&Math.sqrt(l[1]**2+l[2]**2)<42;            // her, showing through
+  const hue=l=>Math.sqrt((l[1]-main.lab[1])**2+(l[2]-main.lab[2])**2), hex=q=>labHex(trueTone(q.lab));
+  const other=g.slice(1).filter(q=>q.share>.04 && !skinny(q.lab) && (Math.abs(q.lab[0]-main.lab[0])>26 || hue(q.lab)>16)), big=other[0];
+  if(p.cat==='shoes') return big && big.share>.05 ? {pattern:'trim',accent:hex(big)} : {pattern:'plain'};
+  const legs=['straight','wide','skinny','shorts'].includes(p.shape), skirt=p.shape==='mini'||p.shape==='midi';
+  const k={checked:0,striped:0,pinstriped:0,animal:0,floral:0,...looksLike(p.e,legs ? ['plaintrousers','pinstriped'] : skirt ? ['plainskirt','checkedskirt','printskirt'] : p.cat==='outerwear' ? ['plaincoat','tweed','furry','animal'] : ['plaintop2','striped','checked','floral','sequin'])};
+  const shade=(d)=>labHex([Math.max(4,Math.min(98,main.lab[0]+d)),main.lab[1],main.lab[2]]);
+  if(!p.e) return {pattern:'plain',accent:big?hex(big):undefined};
+  if(k.checked>.6 || k.checkedskirt>.6){                     // the ground is the paler of the two main colours
+    const two=g.filter(q=>q.share>.2&&!skinny(q.lab)).slice(0,2).sort((a,b)=>b.lab[0]-a.lab[0]);
+    if(two.length>1) return {pattern:'check',color:hex(two[0]),accent:hex(two[1]),accent2:other.find(q=>!two.includes(q))?hex(other.find(q=>!two.includes(q))):undefined};
+  }
+  if(k.checked>.6 || k.checkedskirt>.6) return {pattern:'check',accent:big?hex(big):shade(main.lab[0]>50?-30:28),accent2:other[1]?hex(other[1]):undefined};
+  if(k.striped>.6 && big && big.share>.12) return {pattern:'stripes',accent:hex(big)};
+  if(k.pinstriped>.6) return {pattern:'pinstripes',accent:big?hex(big):shade(main.lab[0]>50?-34:24)};
+  if(k.animal>.6 || k.floral>.9 || k.printskirt>.8){
+    const all=[...g].sort((a,b)=>a.lab[0]-b.lab[0]), dark=all[0], pale=all[all.length-1];
+    return {pattern:'spots',accent:hex(dark===main?all[1]||main:dark),accent2:pale!==main?hex(pale):undefined};
+  }
+  return {pattern:'plain',accent:big?hex(big):undefined};
+}
+
+/* The outline is only 128 pixels across all of her, so its edges are soft. Where it
+   can't decide, ask the photo: is this pixel more like the cloth just inside the
+   edge, or like what's just outside it?                                          */
+function crisp(px,mask,w,h){
+  let x0=w,y0=h,x1=-1,y1=-1; for(let i=0;i<w*h;i++) if(mask[i]>.1){ const x=i%w, y=i/w|0; x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+  if(x1<0) return mask;
+  const R=Math.max(3,Math.round(Math.max(w,h)/128*1.3)); x0=Math.max(0,x0-R*3); y0=Math.max(0,y0-R*3); x1=Math.min(w-1,x1+R*3); y1=Math.min(h-1,y1+R*3);
+  const W=x1-x0+1, H=y1-y0+1, n=W*H, at=i=>(i/W|0)*w+y0*w+x0+i%W, sum=side=>{
+    const on=new Float32Array(n), c=[0,1,2].map(()=>new Float32Array(n));
+    for(let i=0;i<n;i++){ const s=at(i); if(side ? mask[s]>.88 : mask[s]<.1){ on[i]=1; for(let k=0;k<3;k++) c[k][i]=px[s*4+k]; } }
+    return {on:blur(on,W,H,R),c:c.map(v=>blur(v,W,H,R))};
+  };
+  const a=sum(true), b=sum(false), out=Float32Array.from(mask);
+  for(let i=0;i<n;i++){
+    const s=at(i), m=mask[s]; if(m<.06||m>.94||a.on[i]<.01||b.on[i]<.01) continue;
+    let da=0, db=0; for(let k=0;k<3;k++){ const v=px[s*4+k]; da+=(v-a.c[k][i]/a.on[i])**2; db+=(v-b.c[k][i]/b.on[i])**2; }
+    da=Math.sqrt(da)+6; db=Math.sqrt(db)+6;
+    out[s]=Math.max(0,Math.min(1,m+(db/(da+db)-.5)*1.7*(1-Math.abs(2*m-1)*.6)));
+  }
+  return out;
+}
+
+/* Cut one garment out: drop stray specks and other people's clothes, close pinholes, soften the edge. */
+function cutPiece(px,mask,w,h,least,{pair}={}){
+  mask=crisp(px,mask,w,h);
   const on=new Uint8Array(w*h); for(let i=0;i<w*h;i++) on[i]=mask[i]>.5?1:0;
-  const {lab,size}=areas(on,w,h), big=size[biggest(size)];
+  const {lab,size}=areas(on,w,h), top=biggest(size), big=size[top];
   if(big<Math.max(40,least)) return null;
   const keep=size.map(n=>n>=big*(pair?.2:.06)), hole=areas(on.map(v=>1-v),w,h), tiny=hole.size.map(n=>n<big*.006);
+  if(!pair){                                                 // a separate bit in another colour belongs to someone else
+    const s=size.map(()=>[0,0,0,0]); for(let i=0;i<w*h;i+=2) if(keep[lab[i]]&&lab[i]){ const t=s[lab[i]]; for(let c=0;c<3;c++) t[c]+=LIN[px[i*4+c]]; t[3]++; }
+    const q=s.map(t=>t[3]?toLab(t[0]/t[3],t[1]/t[3],t[2]/t[3]):null);
+    q.forEach((v,k)=>{ if(v && k!==top && Math.sqrt((v[0]-q[top][0])**2+(v[1]-q[top][1])**2+(v[2]-q[top][2])**2)>15) keep[k]=false; });
+  }
   const al=new Uint8ClampedArray(w*h), rise={};
   let x0=w,y0=h,x1=-1,y1=-1,area=0;
   for(let i=0;i<w*h;i++){
     const l=lab[i];
-    let k=l&&!keep[l] ? 0 : Math.max(0,Math.min(1,(mask[i]-.25)/.35));
+    let k=l&&!keep[l] ? 0 : Math.max(0,Math.min(1,(mask[i]-.3)/.4));
     if(hole.lab[i] && tiny[hole.lab[i]]) k=1;
     al[i]=k*255;
     if(!l||!keep[l]) continue;
@@ -2054,17 +2432,26 @@ function cutPiece(px,mask,w,h,least,pair){
     x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
     (rise[l]??=[y,y])[1]=y;
   }
+  const low=y1;
   x0=Math.max(0,x0-3); y0=Math.max(0,y0-3); x1=Math.min(w-1,x1+3); y1=Math.min(h-1,y1+3);
   const cw=x1-x0+1, ch=y1-y0+1, rgba=new Uint8ClampedArray(cw*ch*4);
   for(let y=0;y<ch;y++) for(let x=0;x<cw;x++){
     const s=(y+y0)*w+x+x0, d=(y*cw+x)*4;
+    // a stray soft pixel away from the piece is dirt
     rgba[d]=px[s*4]; rgba[d+1]=px[s*4+1]; rgba[d+2]=px[s*4+2]; rgba[d+3]=al[s];
   }
-  const c=document.createElement('canvas'), k=Math.min(1,800/Math.max(cw,ch)); c.width=cw; c.height=ch;
-  c.getContext('2d').putImageData(new ImageData(rgba,cw,ch),0,0);
-  const o=document.createElement('canvas'); o.width=Math.round(cw*k); o.height=Math.round(ch*k);
+  return {rgba,w:cw,h:ch,area,y1:low,tallest:Math.max(...Object.values(rise).map(r=>r[1]-r[0]))};
+}
+/* The picture of a piece, in the light she'd see it in. */
+function pictureOf({rgba,w,h}, light=[1,1,1]){
+  const c=document.createElement('canvas'), k=Math.min(1,800/Math.max(w,h)); c.width=w; c.height=h;
+  const lit=new Uint8ClampedArray(rgba), curve=light.map(g=>Uint8ClampedArray.from({length:256},(_,i)=>{
+    const v=LIN[i]*g, s=v<.7 ? v : .7+.3*(1-Math.exp(-(v-.7)/.3)); return 255*(s<=.0031308 ? 12.92*s : 1.055*s**(1/2.4)-.055); }));    // bright cloth keeps its detail
+  if(light.some(g=>Math.abs(g-1)>.02)) for(let i=0;i<lit.length;i+=4) for(let q=0;q<3;q++) lit[i+q]=curve[q][rgba[i+q]];
+  c.getContext('2d').putImageData(new ImageData(lit,w,h),0,0);
+  const o=document.createElement('canvas'); o.width=Math.max(1,Math.round(w*k)); o.height=Math.max(1,Math.round(h*k));
   const z=o.getContext('2d'); z.imageSmoothingQuality='high'; z.drawImage(c,0,0,o.width,o.height);
-  return {rgba,w:cw,h:ch,area,tallest:Math.max(...Object.values(rise).map(r=>r[1]-r[0])),src:o.toDataURL('image/webp',.9)};
+  return o;
 }
 
 /* Where a one-piece cut-out is really two: the row, between a quarter and
@@ -2139,7 +2526,7 @@ async function nextOutfit(){
   // the models are saved by the browser after the first download; only say "downloading" when they aren't
   const saved = await modelsSaved();
   say(saved ? 'Loading… starting the clothes finder' : 'Loading… getting ready');
-  fitAI.onProgress=n=>{ if(!saved && n>1e6) say(`Downloading the clothes finder, first time only: ${Math.min(80,Math.round(n/1e6))} of about 80 MB`); };
+  fitAI.onProgress=n=>{ if(!saved && n>1e6) say(`Downloading the clothes finder, first time only: ${Math.min(103,Math.round(n/1e6))} of about 103 MB`); };
   openVeil('#fit');
   try{ f.pieces=await findOutfit(f.photo,say); navigator.storage?.persist?.().catch(()=>{}); }
   catch(err){ console.warn(err); f.failed=true; }
@@ -2150,12 +2537,11 @@ async function nextOutfit(){
                                : "No outfit found in that photo. One showing the whole body in good light works best.",5200);
     return;
   }
-  const rgb=c=>[1,3,5].map(n=>parseInt(c.slice(n,n+2),16));
   f.pieces.forEach(p=>{
     p.use=true;
-    const far=i=>rgb(i.color).reduce((s,v,n)=>s+Math.abs(v-rgb(p.color)[n]),0);
+    const far=i=>apart(i.color,p.color);
     const like=state.items.filter(i=>i.shape===p.shape&&i.cat===p.cat&&i.color).sort((x,y)=>far(x)-far(y))[0];
-    if(like && far(like)<130){ p.twin=like; p.same=false; }      // offered, never assumed
+    if(like && far(like)<13){ p.twin=like; p.same=false; }      // offered, never assumed
   });
   $('#fit').classList.remove('busy');
   renderPieces();
@@ -2177,8 +2563,8 @@ function renderPieces(){
     d.innerHTML=`<button class="wear" aria-pressed="${p.use}"><img alt=""><span class="tick">${icon('check')}</span></button>
       <div><input class="field" aria-label="Name" maxlength="60" spellcheck="false" autocomplete="off">
       <select class="field" aria-label="Type"></select>
-      ${p.accent&&SHAPES[p.shape]?`<select class="field pat" aria-label="Pattern in 3D"><option value="plain">Plain</option><option value="stripes">Stripes</option><option value="spots">Animal print</option><option value="trim">Trim and laces</option></select>`:''}
-      ${p.rgba&&(p.shape==='dress'||p.shape==='mini'||p.shape==='midi')?'<button class="link split" type="button">It’s two pieces: split into top and bottoms</button>':''}
+      ${p.accent&&SHAPES[p.shape]?`<select class="field pat" aria-label="Pattern in 3D"></select>`:''}
+      ${p.rgba&&(isDress(p)||p.shape==='mini'||p.shape==='midi')?'<button class="link split" type="button">It’s two pieces: split into top and bottoms</button>':''}
       ${state.items.length?'<select class="field mine" aria-label="Already in my closet"></select>':''}
       ${p.twin?`<label class="twin"><input type="checkbox"${p.same?' checked':''}><span></span></label>`:''}</div>`;
     d.querySelector('img').src=p.src;
@@ -2204,7 +2590,7 @@ function renderPieces(){
       };
     }
     const pat=d.querySelector('.pat');
-    if(pat){ pat.value=p.pattern||'plain'; pat.onchange=()=>{ p.pattern=pat.value; }; }
+    if(pat){ Object.entries(PATTERNS).forEach(([k,l])=>pat.append(new Option(l,k))); pat.value=p.pattern||'plain'; pat.onchange=()=>{ p.pattern=pat.value; }; }
     const sp=d.querySelector('.split');
     if(sp) sp.onclick=()=>{ const two=splitPiece(p); if(two){ fitNow.pieces.splice(n,1,...two); renderPieces(); } };
     if(p.twin){
@@ -2229,7 +2615,7 @@ async function saveOutfit(){
       src:p.src, orig:p.src, tol:32, cutMode:'outfit', natW:img.width, natH:img.height,
       base:CATS[p.cat].w/img.width, dx:0, dy:0, scale:1, rot:0, worn:false};
     await refit(it);
-    if(v3 && G[it.shape]) await setClean(it,true).catch(()=>{});          // a whole garment, not the halfway cut-out
+    if(p.hidden){ it.pic='model'; it.noPhoto=true; }          // under a sweater: there is no photo of it
     fresh.push(it); wear.push(it);
   }
   if(fitNow!==f) return;                                     // closed while saving
@@ -2542,6 +2928,16 @@ function buildUI(){
     pr.append(b);
   });
 
+  const fg = $('#figures');
+  fg.innerHTML = '';
+  Object.entries(FIGURES).forEach(([k,label])=>{
+    const b = document.createElement('button');
+    b.className = 'btn' + (state.figure===k ? ' on':'');
+    b.textContent = label; b.setAttribute('aria-pressed',state.figure===k);
+    b.onclick = () => { state.figure=k; buildUI(); renderAll(); save(); };
+    fg.append(b);
+  });
+
   const bd = $('#backdrops');
   bd.innerHTML = '';
   BACKDROPS.forEach((b,i)=>{
@@ -2556,6 +2952,7 @@ function buildUI(){
 
   const sel = $('#shape');
   if(!sel.children.length){
+    Object.entries(PATTERNS).forEach(([k,l])=>$('#itemPat').append(new Option(l,k)));
     Object.entries(CATS).forEach(([k,c])=>{
       const g=document.createElement('optgroup'); g.label=c.label;
       Object.entries(SHAPES).filter(([,s])=>s.cat===k).forEach(([sk,s])=>g.append(new Option(s.label,sk)));
@@ -2605,7 +3002,7 @@ async function exportStage(k=2){
 
   const worn = wornItems();
   for(const it of [...worn].sort((a,b)=>CATS[a.cat].z - CATS[b.cat].z)){
-    const img = await loadImg(it.src), s = boardSpot(it,worn);
+    const img = await loadImg(picOf(it,true).src), s = boardSpot(it,worn);
     ctx.save();
     ctx.shadowColor='rgba(24,23,26,.16)'; ctx.shadowBlur=20*k; ctx.shadowOffsetY=6*k;
     ctx.translate(s.x*k, s.y*k);
@@ -2645,7 +3042,7 @@ $('#shuffle').onclick = () => {
   if(by.outerwear && Math.random()<0.5) wear.push(pick(by.outerwear));
   if(by.hat       && Math.random()<0.35) wear.push(pick(by.hat));
   if(by.accessory && Math.random()<0.5) wear.push(pick(by.accessory));
-  if(wear.some(i=>i.shape==='dress')) wear=wear.filter(i=>i.cat!=='bottom');
+  if(wear.some(isDress)) wear=wear.filter(i=>i.cat!=='bottom');
   state.items.forEach(i=>i.worn=wear.includes(i));
   renderAll(); save();
 };
@@ -2739,7 +3136,7 @@ function applyLook(lk){
     Object.assign(it,{ cat:sv.cat, dx:sv.dx, dy:sv.dy, scale:sv.scale, rot:sv.rot, worn:true });
     if(sv.color) it.color=sv.color;
     if(sv.shape) it.shape=sv.shape;
-    else if(SHAPES[it.shape]?.cat !== it.cat) it.shape=SHAPE_DEFAULT[it.cat] || null;
+    else if(it.shape && SHAPES[it.shape]?.cat !== it.cat) it.shape=SHAPE_DEFAULT[it.cat] || null;     // a scarf has no 3D shape: leave it so
   }
   buildUI(); renderAll(); save();
   if(missing) toast(missing===1 ? 'One piece of this outfit is no longer in your closet'
@@ -2774,16 +3171,27 @@ $('#restoreFile').onchange = e => {
     try{
       const d=JSON.parse(ev.target.result);
       if(d.app!=='sophie-closet' || !d.state) throw new Error('wrong file');
+      const before={items:[...state.items],looks:state.looks.map(l=>({...l}))}, fixes=d.replaces||{};
       const have=new Set(state.items.map(i=>i.id));
       let added=0;
       for(const it of d.state.items||[]){
         if(have.has(it.id)) continue;
-        await matchShape(it);
+        await photoFirst(it); await matchShape(it);
         state.items.push(it); added++;
       }
       const haveL=new Set(state.looks.map(l=>l.id));
       for(const lk of d.state.looks||[])
         if(lk.id && !haveL.has(lk.id)) state.looks.push(lk);
+      // a corrected file says which older pieces and outfits it stands in for: {old id: new id, or null}
+      const gone=before.items.filter(i=>i.id in fixes).length;
+      if(gone || before.looks.some(l=>l.id in fixes)){
+        state.items=state.items.filter(i=>!(i.id in fixes)); state.looks=state.looks.filter(l=>!(l.id in fixes));
+        const now=Object.fromEntries(state.items.map(i=>[i.id,i]));
+        for(const l of before.looks){ const n=state.looks.find(x=>x.id===fixes[l.id]); if(n) n.name=l.name; }        // she may have named it
+        state.looks.forEach(l=>{ l.items=l.items.map(x=>{ const n=now[fixes[x.id]]; return n ? {...x,id:n.id,cat:n.cat,shape:n.shape,color:n.color} : x; }); });
+        renderAll(); renderLooks(); save();
+        return toast(`${added} corrected pieces added, ${gone} older ones taken out`,9000,{label:'Undo',fn:()=>{ state.items=before.items; state.looks=before.looks; renderAll(); renderLooks(); save(); }});
+      }
       renderAll(); renderLooks(); save();
       toast(added ? added+' item'+(added>1?'s':'')+' restored' : 'Everything in that backup is already here');
     }catch(err){
@@ -2808,7 +3216,6 @@ $('#restoreFile').onchange = e => {
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js';
 let T = null;                  // the three.js module, once loaded
 let v3 = null;                 // renderer, scene, camera and the current angle
-let faceTex = null;               // her photo, if assets/sophie is deployed
 const is3D = () => !!v3 && state.view !== 'flat';
 
 /* Joints per pose. arm: shoulder, elbow, wrist. leg: hip, knee, ankle.
@@ -2835,8 +3242,8 @@ const POSE3 = {
 const TORSO = [
   [.79,.100,.070,-.004],[.85,.146,.092,-.008],[.91,.168,.103,-.010],[.97,.156,.097,-.008],
   [1.04,.129,.083,-.002],[1.10,.111,.076,.002],[1.17,.119,.081,.005],[1.25,.135,.088,.006],
-  [1.33,.146,.088,.002],[1.385,.146,.076,-.003],[1.425,.117,.062,-.007],[1.455,.081,.053,-.009],
-  [1.485,.053,.048,-.008],[1.56,.043,.044,0]
+  [1.33,.146,.088,.002],[1.385,.146,.076,-.003],[1.425,.115,.062,-.007],[1.455,.076,.051,-.009],
+  [1.485,.047,.045,-.008],[1.56,.038,.041,0]
 ];
 /* What an ellipse can't say: bust and glutes, as extra distance out from the
    ring at angle a. Cloth uses it too, so every garment has the same curves.
@@ -3111,7 +3518,7 @@ function addFoot(b,P,s){
   return b.seg(ft(0,-.01,.012),ft(0,-.05,.075),.026,.018,.03);
 }
 
-function buildBody(P){
+function buildBody(P, fox){
   const b=blob([-.46,-.03,-.4],[.46,1.8,.4],.0078);
   b.add([-.19,.8,-.14],[.19,1.56,.14],torsoD());
   for(const s of ['L','R']){
@@ -3132,12 +3539,7 @@ function buildBody(P){
 
     addFoot(b,P,s);
   }
-  // head, jaw, ears, and just enough nose, brow and mouth to be a face
-  b.ell([0,1.668,.004],[.077,.099,.092],.03).ell([0,1.604,.036],[.045,.055,.054],.035)
-   .ell([.08,1.652,.002],[.009,.026,.017],.01).ell([-.08,1.652,.002],[.009,.026,.017],.01)
-   .seg([0,1.678,.089],[0,1.636,.106],.006,.0095,.022);
-  b.ell([0,1.603,.083],[.02,.008,.008],.016);
-  const body=b.mesh(skinMaterial());
+  const body=b.cut((x,y)=>y-1.54).mesh(skinMaterial(fox));
   // where each bit of skin is: how far from an arm, and how far down a leg
   const p=body.geometry.attributes.position, where=new Float32Array(p.count*2);
   const arms=['armL','armR'].map(k=>limbD([...P[k],P[k][2].map((v,i)=>v+(v-P[k][1][i])*.7)],()=>.03));
@@ -3149,15 +3551,27 @@ function buildBody(P){
     where[i*2+1]=ds[0][1];
   }
   body.geometry.setAttribute('where',new T.BufferAttribute(where,2));
-  return [body, faceDecal(body), hair()];
+  if(!fox) return [body];
+  // fur: a pale bib, pale mittens and socks
+  const col=new Float32Array(p.count*3), mix=mixer();
+  for(let i=0;i<p.count;i++){
+    const q=[p.getX(i),p.getY(i),p.getZ(i)], near=arms.map(a=>[a.d(...q),a.t(...q)]).sort((a,b)=>a[0]-b[0])[0];
+    const paw=near[0]<.03 ? step01(.40,.50,near[1]) : 0, sock=q[1]<.8 ? step01(.52,.64,where[i*2+1]) : 0;
+    const bib=q[2]>0 && near[0]>.02 ? step01(.066,.050,Math.abs(q[0])*(1.25-.25*Math.min(1,Math.max(0,(q[1]-1)/.4))))*step01(.80,.88,q[1]) : 0;
+    col.set(paw||sock ? mix('fur','pale',Math.max(paw,sock)) : mix('fur','pale',bib),i*3);
+  }
+  body.geometry.setAttribute('color',new T.BufferAttribute(col,3));
+  return [body, ...foxTail()];
 }
 
 /* Skin that isn't drawn where clothes cover it, so it can never poke through.
    legs: hidden from hip to this far down a leg; feet: hidden from here on. */
 const cover={legs:{value:-1}, feet:{value:2}};
-function skinMaterial(){
-  const m=new T.MeshStandardMaterial({color:SKIN, roughness:.62});
+function skinMaterial(fox){
+  const m=fox ? furry() : new T.MeshStandardMaterial({color:SKIN, roughness:.58});
+  m.customProgramCacheKey=()=>fox?'foxskin':'skin';
   m.onBeforeCompile=s=>{
+    if(fox) m.userData.fur(s);
     Object.assign(s.uniforms,{uLegs:cover.legs,uFeet:cover.feet});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 where; varying vec3 vWhere;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvWhere=vec3(where,position.y);');
@@ -3168,42 +3582,202 @@ function skinMaterial(){
   return m;
 }
 
-/* The face (her photo, or the drawn one), projected straight onto the front of the head so it follows
-   the real surface. Features are lined up by these two numbers: which
-   height the eyes sit at, and how many metres the crop covers.        */
-function faceDecal(body){
-  const p=body.geometry.attributes.position, nrm=body.geometry.attributes.normal, src=body.geometry.index.array;
-  const W=.176, H=.212, eyeY=1.672, eyeV=1-.432, uv=new Float32Array(p.count*2), idx=[];
-  const ok=i=>p.getY(i)>1.53 && nrm.getZ(i)>.02 && p.getZ(i)>.015;
-  for(let i=0;i<p.count;i++){ uv[i*2]=p.getX(i)/W+.5; uv[i*2+1]=(p.getY(i)-eyeY)/H+eyeV; }
+/* ---------- WHO'S WEARING IT ----------
+   Both mannequins share one body, so every garment fits both. A head is built
+   once and used in every pose. Faces are painted on a canvas in millimetres
+   from the middle of the eye line, then projected onto the front of the head. */
+const FACE_W=.18, FACE_H=.24, EYE_Y=1.672;
+function painted(draw){
+  const c=document.createElement('canvas'), k=6; c.width=FACE_W*1000*k; c.height=FACE_H*1000*k;
+  const x=c.getContext('2d'); x.lineCap=x.lineJoin='round'; x.scale(k,k); x.translate(FACE_W*500,FACE_H*500);
+  const soft=(cx,cy,r,col,a,sx=1,sy=1)=>{ x.save(); x.translate(cx,cy); x.scale(sx,sy); const g=x.createRadialGradient(0,0,0,0,0,r); g.addColorStop(0,`rgba(${col},${a})`); g.addColorStop(1,`rgba(${col},0)`); x.fillStyle=g; x.fillRect(-r,-r,2*r,2*r); x.restore(); };
+  const line=(d,col,w)=>{ x.strokeStyle=col; x.lineWidth=w; x.stroke(new Path2D(d)); }, fill=(d,col)=>{ x.fillStyle=col; x.fill(new Path2D(d)); };
+  const both=fn=>{ for(const s of [-1,1]){ x.save(); x.scale(s,1); fn(s); x.restore(); } };
+  draw({x,soft,line,fill,both});
+  const t=new T.CanvasTexture(c); t.colorSpace=T.SRGBColorSpace; t.anisotropy=8;
+  return t;
+}
+function faceDecal(head, tex){
+  const p=head.geometry.attributes.position, nrm=head.geometry.attributes.normal, src=head.geometry.index.array;
+  const uv=new Float32Array(p.count*2), idx=[], ok=i=>nrm.getZ(i)>.04 && p.getZ(i)>.012 && Math.abs(p.getY(i)-EYE_Y)<FACE_H/2 && Math.abs(p.getX(i))<FACE_W/2;
+  for(let i=0;i<p.count;i++){ uv[i*2]=p.getX(i)/FACE_W+.5; uv[i*2+1]=(p.getY(i)-EYE_Y)/FACE_H+.5; }
   for(let i=0;i<src.length;i+=3) if(ok(src[i])&&ok(src[i+1])&&ok(src[i+2])) idx.push(src[i],src[i+1],src[i+2]);
   const g=new T.BufferGeometry();
   g.setAttribute('position',p); g.setAttribute('normal',nrm);
   g.setAttribute('uv',new T.BufferAttribute(uv,2)); g.setIndex(idx);
-  return new T.Mesh(g,new T.MeshStandardMaterial({map:faceTex, roughness:.7, transparent:true,
-    depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4}));
+  return new T.Mesh(g,new T.MeshStandardMaterial({map:tex, roughness:.6, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4}));
 }
+// the neck is the body's own, so the join doesn't show
+const neckTo = b => b.add([-.1,1.46,-.1],[.1,1.65,.1],ringD(torsoAt,1.45,1.65));
 
-/* Long hair, blended the same way: a cap, a fall down the back and a lock
-   over each shoulder, with the face carved out and fine streaks painted in. */
-function hair(){
-  const h=blob([-.16,1.34,-.17],[.16,1.83,.15],.0058);
-  h.ell([0,1.69,-.012],[.094,.106,.106],.02)
-   .ell([0,1.585,-.052],[.094,.145,.058],.06)
-   .ell([0,1.49,-.074],[.088,.11,.034],.05);
-  for(const s of [-1,1]) h.limb([[s*.05,1.755,.03],[s*.086,1.69,.04],[s*.096,1.6,.03],[s*.1,1.5,.03],[s*.096,1.43,.05]],
-    t=>ramp(t,[[0,.02],[.4,.025],[.75,.024],[1,.009]]),.035,12);
-  h.carve([0,1.635,.098],[.069,.108,.088],.016)
-   .carve([0,1.8,.05],[.0035,.03,.07],.012);                 // the parting
-  const base=new T.Color('#423029'), c=new T.Color();
-  const out=h.mesh(new T.MeshStandardMaterial({vertexColors:true, roughness:.5}),(x,y,z)=>{
-    const a=Math.atan2(x,z+.02), s=Math.sin(a*34+y*9)*.5+Math.sin(a*71-y*14)*.3+Math.sin(a*13)*.3;
-    c.copy(base).multiplyScalar(1+s*.2);
-    return [c.r,c.g,c.b];
+/* Sophie: a long oval face, green-hazel eyes under strong straight brows, full lips. */
+function sophieHead(){
+  const b=neckTo(blob([-.11,1.45,-.12],[.11,1.80,.135],.0034));
+  b.ell([0,1.694,-.008],[.076,.086,.090],.02).ell([0,1.655,.020],[.0612,.088,.070],.03)
+   .ell([0,1.610,.030],[.0440,.046,.051],.036).ell([0,1.567,.056],[.0140,.0130,.017],.032);                  // jaw, chin
+  for(const s of [-1,1]){
+    b.ell([s*.036,1.643,.052],[.0195,.021,.022],.035)                                                         // cheekbone
+     .seg([s*.050,1.625,.000],[s*.020,1.578,.046],.0125,.0115,.04)                                            // the line of the jaw
+     .ell([s*.0775,1.655,-.006],[.0075,.024,.015],.008);
+    b.carve([s*.031,1.673,.106],[.020,.011,.0215],.016);                                                    // eye socket
+    b.ell([s*.0305,1.6715,.0745],[.0145,.0095,.0125],.006);                                                 // the eye under its lid
+  }
+  b.seg([0,1.690,.0855],[0,1.644,.0985],.0062,.0078,.014).ell([0,1.6375,.1005],[.0098,.0086,.0100],.010);   // nose
+  for(const s of [-1,1]) b.ell([s*.0105,1.6335,.0915],[.0066,.0058,.0080],.007);
+  b.ell([0,1.6105,.0868],[.0185,.0052,.0085],.007).ell([0,1.6005,.0850],[.0165,.0062,.0090],.007);          // lips
+  const skin=new T.MeshStandardMaterial({color:SKIN, roughness:.58}), head=b.mesh(skin);
+  const gold=new T.MeshStandardMaterial({color:'#d9b25c', metalness:.75, roughness:.28});
+  const hoops=[-1,1].map(s=>{ const m=new T.Mesh(new T.TorusGeometry(.0165,.0016,10,40),gold); m.position.set(s*.0815,1.615,-.004); m.rotation.y=Math.PI/2-s*.35; return m; });
+  return [head, faceDecal(head,sophieFace()), sophieHair(), ...hoops];
+}
+const sophieFace = () => painted(({x,soft,line,fill,both})=>{
+  both(()=>{
+    soft(39,31,20,'222,118,106',.20,1,.75);                                   // blush
+    soft(30,-7,18,'132,84,70',.24,1.15,.6);                                  // the lid
+    soft(14,-4,10,'160,104,84',.13,.7,1.5);                                   // beside the bridge
+    // eye: almond, lifted at the outer corner, the lid resting on the iris
+    const eye='M17.500 3.200C21-2 26.500-5.900 33-5.800C39-5.600 43-3.200 46.400-2.300C42.800 2.900 37.200 5.500 31.300 5.600C25.400 5.700 20.800 4.800 17.500 3.200Z';
+    x.save(); x.clip(new Path2D(eye));
+    x.fillStyle='#f3ece5'; x.fillRect(10,-14,44,28);
+    const g=x.createRadialGradient(31.500,-.4,1.5,31.500,-.4,6.900); g.addColorStop(0,'#a3834b'); g.addColorStop(.42,'#8b8a5e'); g.addColorStop(.78,'#6c7a59'); g.addColorStop(1,'#2f382f');
+    x.fillStyle=g; x.beginPath(); x.arc(31.500,-.4,6.800,0,7); x.fill();
+    x.fillStyle='#120e0c'; x.beginPath(); x.arc(31.500,-.4,3,0,7); x.fill();
+    soft(31.500,-8,15,'46,26,20',.62,1.3,.5);                                // the lashes' shadow
+    x.restore();
+    x.fillStyle='rgba(255,255,255,.95)'; x.beginPath(); x.arc(33.700,-2.700,1.350,0,7); x.fill();
+    line('M17.500 3.200C20.800 4.900 25.400 5.800 31.300 5.700C37.200 5.600 42.800 3 46-1.800','rgba(96,54,42,.5)',.7);
+    fill('M16.800 3.800C20.400-3 26.400-7.600 33-7.300C39.600-7 44-4.900 50.500-7.300C48-4 47-2.900 46-1.900C42.600-3.200 38.800-4.700 33-4.900C27-5 21.400-1.900 16.800 3.800Z','#1b1210');
+    for(let i=0;i<12;i++){                                                    // heavy lashes, longer towards the outside
+      const t=i/11, a=22+t*27, y=-3.200-Math.sin(Math.PI*Math.min(1,t*.85+.12))*3.500, l=2.600+t*3.200, d=-.3+t*1.15;
+      line(`M${a} ${y}q${Math.sin(d)*l*.4} ${-l*.75} ${Math.sin(d)*l+.6} ${-Math.cos(d)*l}`,'#1b1210',.7);
+    }
+    for(let i=0;i<8;i++) line(`M${27+i*2.300} ${5.400-i*.55}l${.35+i*.16} ${1.800-i*.08}`,'rgba(40,24,20,.5)',.4);
+    line('M20-3.500C24.500-9 31-11.200 37.500-10.600C42-10.100 45.500-9 48-8','rgba(112,62,48,.28)',.9);       // crease
+    // brow: strong, low and nearly straight, tapering out
+    fill('M11.800-12.600C12.200-16.800 14-18.800 17-19.700C24.500-21.700 33-23.700 39.500-23.600C45.500-23.300 50.500-20 54-15.200C48.500-18 43-18.800 38-18.300C30-17.600 21-14.600 14-12.100C12.600-11.700 11.800-11.900 11.800-12.600Z','rgba(58,40,31,.86)');
+    for(let i=0;i<17;i++) line(`M${12.6+i*2.250} ${-13.500-i*.34}l${1.500+i*.09} ${-3.900+i*.10}`,'rgba(38,24,18,.45)',.5);
+    x.fillStyle='rgba(104,52,42,.55)'; x.beginPath(); x.ellipse(5.500,42.600,2.500,1.100,.28,0,7); x.fill();   // nostril
   });
-  out.castShadow=false;                                       // it would only darken her face
+  soft(0,45,9,'140,82,66',.26,1.2,.4); soft(0,24,7,'255,238,224',.30,.42,2.300); soft(0,33.500,5,'255,242,230',.38);
+  soft(0,81,12,'150,92,74',.20,1.3,.4); soft(0,-58,40,'255,238,224',.14,1,.7);
+  // lips: full, dusty rose, just turned up at the corners
+  fill('M-22.500 64.700C-16 61.800-10 58.800-5.200 59C-3 59.100-1.500 60.300 0 60.300C1.500 60.300 3 59.100 5.200 59C10 58.800 16 61.800 22.500 64.700C14 66.800 7 66.700 0 67.300C-7 66.700-14 66.800-22.500 64.700Z','#b46d67');
+  fill('M-22.500 64.700C-14 66.800-7 66.700 0 67.300C7 66.700 14 66.800 22.500 64.700C17 73.800 9.500 78 0 78C-9.500 78-17 73.800-22.500 64.700Z','#c67f79');
+  line('M-23.400 64C-14 67-7 66.700 0 67.400C7 66.700 14 67 23.400 64','rgba(112,50,46,.75)',.85);
+  soft(0,72.200,9,'255,226,216',.42,1.2,.34);
+});
+
+/* Hair shaded strand by strand; the ends are lighter. */
+function strands(root,end,from,to){
+  const m=new T.MeshStandardMaterial({color:'#ffffff', roughness:.66});
+  m.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{uRoot:{value:new T.Color(root)},uEnd:{value:new T.Color(end)}});
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHP=position;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vHP; uniform vec3 uRoot,uEnd;
+float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+  float an=atan(vHP.x,vHP.z+.015), st=n2(vec2(an*62.,vHP.y*5.))*.6+n2(vec2(an*21.,vHP.y*2.5+7.))*.4;
+  float en=smoothstep(${from.toFixed(3)},${to.toFixed(3)},vHP.y+st*.09);
+  float cy=exp(-pow((vHP.y-1.795+cos(an)*.012)/.020,2.));                        // a band of shine round the crown
+  diffuseColor.rgb=mix(uRoot,uEnd,en)*(.60+.80*st+cy*.55*st);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.25,.17),(1.-smoothstep(.0007,.0022,abs(vHP.x)))*smoothstep(1.80,1.83,vHP.y)*smoothstep(-.03,.05,vHP.z)*.5);`);
+  };
+  return m;
+}
+/* Long, straight and sleek: a centre parting, tucked behind her left ear, over both shoulders. */
+function sophieHair(){
+  const h=blob([-.17,1.20,-.19],[.17,1.83,.17],.0046), r=stops=>t=>ramp(t,stops);
+  h.ell([0,1.702,-.015],[.0855,.0915,.0985],.02);
+  for(const x of [-.070,-.042,-.014,.014,.042,.070])                                                       // down her back
+    h.limb([[x*.8,1.74,-.070],[x*1.1,1.64,-.078],[x*1.2,1.52,-.074],[x*1.2,1.42,-.101],[x*1.14,1.32,-.120],[x*1.06,1.232+Math.abs(x)*.25,-.121]],r([[0,.026],[.4,.026],[.75,.019],[1,.006]]),.024,14);
+  for(const s of [-1,1]){
+    const tuck=s>0;                                                                                        // from the parting, round her face
+    h.limb([[s*.010,1.772,.045],[s*.038,1.758,.055],[s*.064,1.714,tuck?.034:.050],[s*(tuck?.080:.0735),1.655,tuck?-.024:.037],[s*(tuck?.083:.0755),1.59,tuck?-.018:.030],[s*.080,1.50,.026]],
+      r([[0,.008],[.15,.0145],[.35,.0165],[.7,.0185],[1,.017]]),.020,14);
+    h.limb([[s*.070,1.72,-.02],[s*.083,1.64,-.03],[s*.088,1.55,-.016],[s*.096,1.48,.010]],r([[0,.022],[1,.020]]),.03,14);
+    // and over the shoulder in flat locks, side by side, no two ending together
+    for(const [x,z,y1,k] of [[.066,.012,1.325,.0105],[.080,.004,1.285,.0120],[.095,-.006,1.300,.0115],[.108,-.020,1.345,.0095]])
+      h.limb([[s*lerp(x,.082,.6),1.565,.018],[s*x,1.488,.036+z*.6],[s*(x+.003),1.435,.070+z],[s*x,1.375,.104+z],[s*(x-.004),lerp(1.375,y1,.55),.121+z],[s*(x-.008),y1,.128+z]],
+        r([[0,k*1.25],[.5,k*1.15],[.8,k*.9],[1,.0015]]),.011,12);
+  }
+  h.carve([0,1.640,.108],[.0585,.116,.075],.010);                                                          // her face
+  const out=h.mesh(strands('#3d2a1f','#7f5f48',1.70,1.40));
+  out.castShadow=false;                                                                                    // it would only darken her face
   return out;
 }
+
+/* Juno: our own fox. Slate-blue fur, a pale blaze, mittens and socks, big round ears, a ringed tail that curls up. */
+const FOX={fur:'#66708c', pale:'#eceef2', dark:'#2b2f45'};
+const furry = () => {                                        // colour comes from the vertices; the shader ruffles it
+  const m=new T.MeshStandardMaterial({vertexColors:true, roughness:.92});
+  m.userData.fur=s=>{
+    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFP=position;').replace('#include <common>','#include <common>\nvarying vec3 vFP;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vFP;
+float h3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+      .replace('#include <color_fragment>','#include <color_fragment>\n  diffuseColor.rgb*=.80+.40*(n3(vFP*vec3(330.,95.,330.))*.6+n3(vFP*vec3(120.,42.,120.))*.4);');
+  };
+  m.onBeforeCompile=m.userData.fur;
+  return m;
+};
+const mixer = () => { const c={}; for(const k in FOX) c[k]=new T.Color(FOX[k]); const o=new T.Color(); return (a,b,t)=>{ o.copy(c[a]).lerp(c[b],Math.max(0,Math.min(1,t))); return [o.r,o.g,o.b]; }; };
+const step01 = (a,b,v) => { const t=Math.max(0,Math.min(1,(v-a)/(b-a))); return t*t*(3-2*t); };
+const earAt = y => { const t=Math.max(0,Math.min(1,(y-1.715)/.165)); return [.054+.044*t, .030*(1-t)**.5+.020*Math.sin(Math.PI*Math.min(1,t*1.15))*(1-t)**.3+.001, t]; };         // centre, half width, how far up
+function foxHead(){
+  const b=neckTo(blob([-.17,1.45,-.12],[.17,1.94,.17],.0040)), mix=mixer();
+  b.ell([0,1.694,-.004],[.086,.078,.082],.02).ell([0,1.655,.020],[.070,.054,.062],.03);
+  b.seg([0,1.656,.050],[0,1.640,.108],.036,.0200,.03).seg([0,1.630,.040],[0,1.624,.094],.028,.014,.02);     // a short muzzle, and jaw
+  for(const s of [-1,1]){
+    b.ell([s*.060,1.644,.010],[.034,.032,.032],.03);                                                          // round cheeks
+    b.add([s>0?.005:-.165,1.69,-.045],[s>0?.165:-.005,1.90,.045],(x,y,z)=>{                                  // ears: big and round-tipped
+      const [cx,r,t]=earAt(y);
+      return (len(x-s*cx,(z+.010+t*.012)*2,Math.max(0,1.715-y,y-1.880))-r)*.6;
+    },.018);
+    b.carve([s*.0790,1.790,.0170],[.0270,.056,.0190],.006);
+  }
+  const head=b.mesh(furry(),(x,y,z)=>{
+    const a=Math.abs(x);
+    if(y>1.752 && a>.034){ const [cx,w]=earAt(y), inner=z>-.012 ? step01(w*.80,w*.60,Math.abs(a-cx)) : 0;
+      return inner>.02 ? mix('fur','pale',inner*.85*step01(1.752,1.768,y)) : mix('fur','dark',step01(1.825,1.850,y)); }
+    const lineY=z>.062 ? 1.6470 : lerp(1.660,1.6470,step01(.02,.066,z));                                     // pale below the nose and over the cheeks
+    const cheek=step01(lineY+.004,lineY-.004,y)*step01(-.004,.012,z);
+    const throat=y<1.60 ? step01(-.004,.014,z-.02+Math.max(0,1.56-y)*.1) : 0;
+    const blaze=z>.02 && y<1.77 ? step01(.0125,.0075,a*(1+Math.max(0,y-1.70)*4)) : 0;                         // a stripe up the forehead
+    return mix('fur','pale',Math.max(cheek,throat,blaze));
+  });
+  const nose=ball(new T.MeshStandardMaterial({color:'#3b2a44',roughness:.3}),[0,1.6500,.1265],[.0130,.0088,.0085]);
+  return [head, faceDecal(head,foxFace()), nose];
+}
+const foxFace = () => painted(({x,soft,line,fill,both})=>{
+  both(()=>{
+    soft(34,-2,22,'43,47,69',.40,1,.9);                                                             // smoky round the eyes
+    const eye='M21.500 1.500C22-7 28-12 34.500-12C41.500-12 46.500-7 47 .5C46.500 7 41 10.500 34.500 10.500C27.500 10.500 22.500 7.500 21.500 1.500Z';
+    x.save(); x.clip(new Path2D(eye));
+    x.fillStyle='#f6f8f6'; x.fillRect(10,-18,48,34);
+    const g=x.createRadialGradient(34,-.5,2,34,-.5,10); g.addColorStop(0,'#8fe0cb'); g.addColorStop(.65,'#3aa392'); g.addColorStop(1,'#17504e');
+    x.fillStyle=g; x.beginPath(); x.arc(34,-.5,9.800,0,7); x.fill();
+    x.fillStyle='#12131c'; x.beginPath(); x.arc(34,-.5,5,0,7); x.fill();
+    soft(34,-12,15,'22,24,40',.45,1.3,.5);
+    x.restore();
+    x.fillStyle='#fff'; x.beginPath(); x.arc(37.300,-4,2.200,0,7); x.fill(); x.beginPath(); x.arc(31,3.500,1.100,0,7); x.fill();
+    line(eye,'rgba(30,32,50,.8)',1.100);
+    line('M21 .5C22-8.500 28-13 34.500-13C42-13 47-8 48.500-1.500L52.500-4.500','#1b1d2c',2.400);               // one flick at the corner
+    fill('M29-21C32-24.500 39-24.500 42-20.500C38.500-18.500 32.500-18.500 29-21Z','rgba(236,238,242,.95)');         // a pale spot for a brow
+    line('M0 28C2 32.500 8.500 33.500 12.500 29.500','rgba(43,47,69,.85)',1.200);
+    soft(44,20,9,'226,140,160',.35,1.2,.8);                                                       // a little blush
+  });
+});
+function foxTail(){
+  const pts=[[0,.945,-.085],[.04,.86,-.19],[.12,.82,-.29],[.21,.88,-.36],[.26,1.00,-.38],[.24,1.12,-.35],[.17,1.16,-.32]], mix=mixer();
+  const b=blob([-.12,.68,-.54],[.42,1.32,-.02],.0085), L=limbD(pts,()=>.01);
+  b.limb(pts,t=>ramp(t,[[0,.022],[.15,.040],[.40,.070],[.65,.084],[.85,.070],[1,.040]]),.02,18);
+  return [b.mesh(furry(),(x,y,z)=>{ const t=L.t(x,y,z), ring=Math.max(...[.40,.56,.72].map(c=>step01(.050,.030,Math.abs(t-c)))); return t>.83 ? mix('fur','pale',step01(.83,.88,t)) : mix('fur','dark',ring); })];
+}
+const HEADS = {sophie:sophieHead, fox:foxHead};
 
 /* ---------- THE GARMENTS ----------
    Each takes c = {P pose, m cloth, d darker trim, up extra ease when
@@ -3214,13 +3788,13 @@ const cuffs = (c,t0,t1,ease) => ['L','R'].map(s =>
 const waistband = c => panel(c.d,{top:1.047,hem:1.012,ease:.018+c.up,nv:6});
 
 // trousers are one solid: hips and both legs blended, squared off at the hem
-const PANTS = {shorts:.36, skinny:.97, straight:.97, wide:.97};        // how far down the leg
-const SKIRTS = {mini:.19, midi:.3, dress:.25};                         // skin hidden under these, so a step can't poke through
-function trousers(c,t1,r){
+const PANTS = {shorts:.25, skinny:.97, straight:.97, wide:.97};        // how far down the leg
+const SKIRTS = {mini:.19, midi:.3, dress:.25, slip:.28, minidress:.2};                         // skin hidden under these, so a step can't poke through
+function trousers(c,t1,r,out=0){
   const inside=ringD(y=>hang(y,c.under,0),0,2,c.under);
   const torso=torsoD(), b=blob([-.32,.02,-.42],[.32,1.07,.42],.0085), e=.012+c.up;
   b.add([-.22,.8,-.18],[.22,1.06,.16],(x,y,z)=>torso(x,y,z)-e);
-  for(const s of ['L','R']) b.limb(c.P['leg'+s],t=>Math.max(legR(t)+.006,r(t))+c.up,.035,{t1});
+  for(const s of ['L','R']) b.limb(c.P['leg'+s].map(([x,y,z],i)=>[x+(s==='L'?1:-1)*out*[0,.6,1][i],y,z]),t=>Math.max(legR(t)+.006,r(t))+c.up,out?.02:.035,{t1});
   const [l,r2]=[c.P.legL[0],c.P.legR[0]];
   b.seg([l[0]*.5,l[1]+.02,l[2]+.004],[r2[0]*.5,r2[1]+.02,r2[2]+.004],.086+e,.086+e,.07)
    .seg([0,.9,0],[0,.82,0],.084+e,.08+e,.07);      // no dent between the thighs
@@ -3229,7 +3803,7 @@ function trousers(c,t1,r){
   });
   return b.cut((x,y)=>y-(c.under ? .94 : 1.045)).mesh(c.m);          // no waist bulk under an untucked top
 }
-const legs = (c,shape,r) => [trousers(c,PANTS[shape],r), ...(c.under ? [] : [waistband(c)])];
+const legs = (c,shape,r,out) => [trousers(c,PANTS[shape],r,out), ...(c.under ? [] : [waistband(c)])];
 
 /* A foot grown into a shoe, with a shaft if it's a boot. */
 function shoe(c,s,grow,shaft,low){
@@ -3251,7 +3825,7 @@ function shoe(c,s,grow,shaft,low){
 }
 
 // how loosely each untucked top hangs; trousers have to fit inside it
-const UNTUCKED = {tee:.3, long:.3, shirt:.4, hoodie:.6};
+const UNTUCKED = {tee:.3, long:.3, shirt:.4, hoodie:.6, blouse:.4};
 
 /* The upper body of a garment as one solid: torso and sleeves blended, so the
    shoulder and armpit are cut like cloth. neck [width, front, back]: bigger
@@ -3270,7 +3844,7 @@ function upper(c,{hem, ease, loose=0, fold=0, t1=.95, sleeve=ease, wrist=sleeve,
   if(open) b.cut((x,y,z)=>Math.min(open(y)-Math.abs(x),z));
   // the neckline: where that cut meets the cloth, found by stepping towards it
   const edge=[];
-  for(let i=0;i<=40;i++){
+  for(let i=0;i<=41;i++){                                    // one past the start, so the ends meet
     const a=i/40*Math.PI*2; let y=1.45, p;
     for(let n=0;n<30;n++){
       const [rx,rz,cz]=ring(y), q=bump(a,y,loose); p=[(rx+q)*Math.sin(a),y,cz+(rz+q)*Math.cos(a)];
@@ -3288,17 +3862,38 @@ const collar = (c,k,r) => tube(c.d,[[.04,1.405,.112],[.088,1.458,.052],[.094,1.4
 // under an untucked top a skirt stays close until it's past the hem
 const skirtTop = c => c.under ? {ease:.008, swing:.86} : {ease:.02+c.up, swing:.9};
 
+/* Sleeveless: the body grown a little, minus the neck and the arms. */
+function sleeveless(c,hem){
+  const b=blob([-.26,hem-.05,-.2],[.26,1.56,.2],.0052), P=c.P;
+  b.add([-.19,.8,-.14],[.19,1.56,.14],torsoD());
+  for(const s of ['L','R']) b.limb(P['arm'+s],armR,.04);
+  b.grow(.0085+c.up);
+  for(const m of [-1,1]) b.cut((x,y,z)=>.092-len((x*m-.203)*.95,(y-1.37)*.66,0));            // deep armholes
+  b.cut((x,y,z)=>.079-len(x*1.02,(y-1.5)*(z>0?.44:.66),0));                                    // a scooped neck
+  for(const s of ['L','R']){ const a=limbD(P['arm'+s],()=>.056,.1); b.cut((x,y,z)=>-a.d(x,y,z)); }
+  return b.cut((x,y)=>Math.max(hem-y,y-1.5)).mesh(c.m);
+}
+/* Held up by thin straps: the body grown a little and cut across at edge(x), front and back. */
+function strappy(c,hem,halter){
+  const b=blob([-.24,hem-.03,-.2],[.24,1.5,.2],.0052);
+  b.add([-.19,.8,-.14],[.19,1.56,.14],torsoD()).grow(.0095+c.up);
+  const front = halter ? a=>Math.min(1.272+a*2.9, 1.462-Math.max(0,a-.036)*1.7)               // a deep V, narrowing to the neck
+                       : a=>1.322+.024*Math.exp(-((a-.064)**2)/.0011)-Math.max(0,a-.1)*.3;     // dips in the middle
+  const back = halter ? 1.2 : 1.285;
+  b.cut((x,y,z)=>{ const k=Math.max(0,Math.min(1,(z+.03)/.05)); return y-lerp(back,front(Math.abs(x)),k*k*(3-2*k)); }).cut((x,y)=>hem-y);
+  const on=(x,y,m)=>{                                        // a point just off her skin
+    const [rx,rz,cz]=torsoAt(y), z=rz*Math.sqrt(Math.max(0,1-(x/rx)**2)); return [x,y,cz+m*(z+bump(Math.atan2(x,m*z),y)+.0065)];
+  };
+  const straps = halter
+    ? [tube(c.m,[on(-.04,1.445,1),[-.056,1.468,.024],[-.056,1.487,-.024],[0,1.497,-.064],[.056,1.487,-.024],[.056,1.468,.024],on(.04,1.445,1)],()=>.0055,{nv:40,nu:10})]
+    : [-1,1].map(s=>tube(c.m,[...[1.33,1.365,1.4,1.43].map(y=>on(s*.076,y,1)),[s*.078,1.466,-.008],...[1.43,1.39,1.34,1.275].map(y=>on(s*.076,y,-1))],()=>.0042,{nv:44,nu:10}));
+  return [b.mesh(c.m), ...straps];
+}
+
 const G = {
-  tank: c => {                                     // the body grown a little, minus neck and arms
-    const b=blob([-.26,.9,-.2],[.26,1.6,.2],.0072), P=c.P;
-    b.add([-.19,.8,-.14],[.19,1.56,.14],torsoD());
-    for(const s of ['L','R']) b.limb(P['arm'+s],armR,.04);
-    b.grow(.0085+c.up);
-    for(const m of [-1,1]) b.cut((x,y,z)=>.074-Math.hypot((x*m-.2)*.95,(y-1.375)*.62,0));
-    b.cut((x,y,z)=>.083-Math.hypot(x*1.02,(y-1.5)*(z>0?.5:.75)));
-    for(const s of ['L','R']){ const a=limbD([P['arm'+s][0],P['arm'+s][1],P['arm'+s][2]],()=>.052,.12); b.cut((x,y,z)=>-a.d(x,y,z)); }
-    return [b.cut((x,y)=>Math.max(.955-y,y-1.5)).mesh(c.m)];
-  },
+  tank:   c => [sleeveless(c,.955)],
+  cami:   c => strappy(c,.955),
+  halter: c => strappy(c,.955,true),
   crop: c => {
     const g=upper(c,{hem:1.13, ease:.013, loose:.1, t1:.24, wrist:.018});
     return [g.solid, g.rib(.005)];
@@ -3322,6 +3917,12 @@ const G = {
         return ball(cloth('#f3eee6'),[0,y,cz+rz+bump(0,y,L)+.028+c.up],[.0065,.0065,.004]);
       }), ...cuffs(c,.89,.985,.016)];
   },
+  blouse: c => {                                             // short full sleeves, open neck, buttons, a flared hem
+    const L=UNTUCKED.blouse, g=upper(c,{hem:.985, ease:.02, loose:L, fold:.006, t1:.3, sleeve:.02, wrist:.036, neck:[.09,.56,1.6]});
+    return [g.solid, g.rib(.006),
+      panel(c.m,{top:1.03, hem:.93, ease:.024+c.up, loose:L, flare:.5, swing:1.03, fold:.012, folds:14, nv:12}),
+      ...[1.3,1.23,1.16,1.09,1.02].map(y=>{ const [,rz,cz]=hang(y,L); return ball(cloth('#f3eee6'),[0,y,cz+rz+bump(0,y,L)+.023+c.up],[.006,.006,.004]); })];
+  },
   hoodie: c => {
     const L=UNTUCKED.hoodie, g=upper(c,{hem:.885, ease:.03, loose:L, fold:.005, sleeve:.025, wrist:.027});
     return [g.solid,
@@ -3340,11 +3941,14 @@ const G = {
       panel(c.m,{top:1.085, hem:.56, ease:.019+c.up, flare:.34, fold:.016, folds:10, nv:64})];
   },
 
-  shorts:   c => legs(c,'shorts', t=>ramp(t,[[0,.104],[.36,.106]])),
+  slip: c => [...strappy(c,1.07), panel(c.m,{top:1.09, hem:.37, ease:.0135+c.up, flare:.07, fold:.007, folds:7, nv:64})],
+  minidress: c => [sleeveless(c,1.07), panel(c.m,{top:1.09, hem:.665, ease:.0125+c.up, flare:.03, nv:54})],
+
+  shorts:   c => legs(c,'shorts', t=>ramp(t,[[0,.096],[.25,.092]]), .035),
   base:     c => [trousers(c,.27,t=>legR(t)+.008)],                    // under everything, not in SHAPES
   skinny:   c => legs(c,'skinny', t=>legR(t)+.009),
   straight: c => legs(c,'straight', t=>ramp(t,[[0,.104],[.45,.08],[1,.072]])),
-  wide:     c => legs(c,'wide', t=>ramp(t,[[0,.104],[.35,.101],[1,.118]])),
+  wide:     c => legs(c,'wide', t=>ramp(t,[[0,.104],[.35,.094],[1,.108]]),.028),
   mini: c => [
     panel(c.m,{top:1.045, hem:.67, ...skirtTop(c), flare:.32, fold:.011, folds:12}),
     waistband(c)
@@ -3422,80 +4026,10 @@ function sole(color){
 
 /* ---------- SCENE ---------- */
 
-const SKIN='#deb097';
-
-/* Without her photo: a drawn face, on the same 768x960 layout. */
-function drawnFace(){
-  const c=document.createElement('canvas'); c.width=768; c.height=960;
-  const x=c.getContext('2d'); x.lineCap=x.lineJoin='round';
-  for(const s of [-1,1]){
-    x.save(); x.translate(384,0); x.scale(s,1);
-    const blush=x.createRadialGradient(185,575,0,185,575,105);
-    blush.addColorStop(0,'rgba(214,110,96,.3)'); blush.addColorStop(1,'rgba(214,110,96,0)');
-    x.fillStyle=blush; x.fillRect(60,460,250,230);
-    const eye=new Path2D('M78 424C100 386 158 374 206 404C186 436 118 448 78 424Z');
-    x.fillStyle='#fbf6f1'; x.fill(eye);
-    x.save(); x.clip(eye);
-    x.fillStyle='#5d4030'; x.beginPath(); x.arc(142,406,31,0,7); x.fill();
-    x.fillStyle='#1c1210'; x.beginPath(); x.arc(142,406,15,0,7); x.fill();
-    x.fillStyle='rgba(60,30,20,.22)'; x.fillRect(70,370,150,24);
-    x.restore();
-    x.fillStyle='#fff'; x.beginPath(); x.arc(142+s*9,396,6,0,7); x.fill();
-    x.strokeStyle='#2a1a15'; x.lineWidth=10; x.stroke(new Path2D('M78 424C100 386 158 374 206 404'));
-    x.lineWidth=7; x.stroke(new Path2D('M198 400Q214 398 226 386M184 390Q200 384 210 370'));
-    x.strokeStyle='rgba(120,70,55,.45)'; x.lineWidth=4; x.stroke(new Path2D('M92 384C116 362 162 354 204 378M100 434Q150 446 196 416'));
-    x.fillStyle='rgba(66,48,41,.88)'; x.fill(new Path2D('M66 338C110 306 170 296 226 330C176 314 116 324 70 352Z'));
-    x.fillStyle='rgba(120,62,48,.5)'; x.beginPath(); x.ellipse(24,598,10,5,.3,0,7); x.fill();
-    x.restore();
-  }
-  x.fillStyle='#b9625c'; x.fill(new Path2D('M292 722C330 712 360 700 384 708C408 700 438 712 476 722C440 734 410 734 384 737C358 734 328 734 292 722Z'));
-  x.fillStyle='#c9746c'; x.fill(new Path2D('M292 722C328 736 358 738 384 739C410 738 440 736 476 722C446 768 414 778 384 778C354 778 322 768 292 722Z'));
-  x.strokeStyle='rgba(110,42,40,.7)'; x.lineWidth=4; x.stroke(new Path2D('M290 720C328 737 358 736 384 739C410 736 440 737 478 720'));
-  const tx=new T.CanvasTexture(c); tx.colorSpace=T.SRGBColorSpace; tx.anisotropy=4;
-  return tx;
-}
-
-/* Her photo, if it's there: cropped to the face, balanced away from the warm
-   restaurant light, faded at the edge. null means the drawn face. */
-function loadFace(){
-  return new Promise(resolve=>{
-    const im=new Image();
-    im.onerror=()=>resolve(null);                             // not deployed
-    im.onload=()=>{
-      const W=768, H=960, c=document.createElement('canvas'); c.width=W; c.height=H;
-      const x=c.getContext('2d',{willReadFrequently:true});
-      x.drawImage(im,180,570,830,1040,0,0,W,H);
-      // opened as a file:// page, browsers call the photo cross-origin and
-      // refuse it as a texture; the drawn face then
-      let d;
-      try{ d=x.getImageData(0,0,W,H); }
-      catch(_){ console.info('face photo needs http://, not file://'); return resolve(null); }
-      const p=d.data, sum=[0,0,0], want=[222,176,151]; let n=0;
-      for(let y=560;y<660;y+=2) for(let i=190;i<290;i+=2){       // a cheek
-        const q=(y*W+i)*4; sum[0]+=p[q]; sum[1]+=p[q+1]; sum[2]+=p[q+2]; n++;
-      }
-      const gain=sum.map((s,i)=>Math.max(.8,Math.min(1.7,want[i]*n/s)));
-      for(let i=0;i<p.length;i+=4){
-        const a=p[i]*gain[0], b=p[i+1]*gain[1], e=p[i+2]*gain[2], l=(a*.3+b*.59+e*.11)/186;
-        p[i]=a*.6+want[0]*l*.4; p[i+1]=b*.6+want[1]*l*.4; p[i+2]=e*.6+want[2]*l*.4;       // evens out coloured light
-      }
-      x.putImageData(d,0,0);
-      x.globalCompositeOperation='destination-in';
-      x.translate(W/2+6,H*.5); x.scale(1,1.3);
-      const g=x.createRadialGradient(0,0,255,0,0,352);
-      g.addColorStop(0,'#000'); g.addColorStop(1,'rgba(0,0,0,0)');
-      x.fillStyle=g; x.fillRect(-W,-H,W*2,H*2);
-      const tx=new T.CanvasTexture(c);
-      tx.colorSpace=T.SRGBColorSpace; tx.anisotropy=4;
-      resolve(tx);
-    };
-    im.src='assets/sophie/sophie-face-front.png';
-  });
-}
+const SKIN='#e8bfa5';
 
 async function load3D(){
   T = await import(THREE_URL);
-  faceTex = await loadFace() || drawnFace();
   const renderer=new T.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(2,(window.devicePixelRatio||1)*1.5));
   renderer.toneMapping=T.NoToneMapping;                       // a garment should be the colour it was dyed
@@ -3552,8 +4086,8 @@ function lengthen(group){
     done.add(p); inv.copy(o.matrixWorld).invert();
     for(let i=0;i<p.count;i++){
       v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
-      const k=1-.11*Math.max(0,Math.min(1,(v.y-1.44)/.1));
-      v.x*=k; v.z*=k; if(v.y>1.49) v.y=1.49+(v.y-1.49)*.89;
+      const k=1+.03*Math.max(0,Math.min(1,(v.y-1.44)/.1));
+      v.x*=k; v.z*=k; if(v.y>1.46) v.y=1.46+Math.min(v.y-1.46,.09)*.64+Math.max(0,v.y-1.55)*1.02;      // a shorter neck
       v.y+=.115*Math.max(0,Math.min(1,(v.y-.13)/.72));
       v.applyMatrix4(inv); p.setXYZ(i,v.x,v.y,v.z);
     }
@@ -3566,18 +4100,18 @@ function lengthen(group){
    cloth, as trim at the hem and neck, or, on shoes, as the sole and laces. */
 function accentOf(it){
   const on = it && it.accent && it.pattern && it.pattern!=='plain';
-  const mode = !on ? 0 : it.cat==='shoes' || it.cat==='hat' || it.cat==='accessory' ? 0 : it.pattern==='stripes' ? 1 : it.pattern==='spots' ? 3 : 2;
-  return {on, mode, vert:it?.cat==='bottom'?1:0, hex:on ? it.accent : null, hex2:on ? it.accent2 : null,
+  const mode = !on || ['shoes','hat','accessory'].includes(it.cat) ? 0 : {stripes:1,trim:2,spots:3,pinstripes:4,check:5}[it.pattern]||0;
+  return {on, mode, vert:PANTS[it?.shape]?1:0, hex:on ? it.accent : null, hex2:on ? it.accent2 : null,
           shoe: on && it.cat==='shoes' ? it.accent : null};
 }
 function stripeable(m, acc){
   m.customProgramCacheKey=()=>'accent';
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,acc);
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP,vON;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position; vON=normal;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vOP; uniform vec3 uAccent,uAccent2; uniform float uMode,uVert,uLo,uHi,uTwo;
+varying vec3 vOP,vON; uniform vec3 uAccent,uAccent2; uniform float uMode,uVert,uLo,uHi,uTwo;
 float hs(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
 float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),
@@ -3585,16 +4119,21 @@ float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
       .replace('#include <color_fragment>',`#include <color_fragment>
   float kA=0.;
   if(uMode>.5 && uMode<1.5){ float t=uVert>.5 ? atan(vOP.x-sign(vOP.x)*.095,vOP.z)*4.6 : vOP.y*38.; kA=step(.55,fract(t)); }
-  else if(uMode>1.5){ kA=(vOP.y<uLo+.045 || (uVert>.5 && vOP.y>uHi-.04)) ? 1. : 0.; }
-  if(uMode>2.5){ float nz=vn(vOP*20.)*.65+vn(vOP*46.)*.35;
+  else if(uMode>1.5 && uMode<2.5){ kA=(vOP.y<uLo+.045 || (uVert>.5 && vOP.y>uHi-.04)) ? 1. : 0.; }
+  float kQ=abs(vON.x)>.74 ? vOP.z : vOP.x;                                  // straight down the cloth, seams at the sides
+  if(uMode>4.5){ vec2 g=fract(vec2(kQ,vOP.y)*17.), b=step(vec2(.5),g), l=step(vec2(.2),g)*step(g,vec2(.28));
+    diffuseColor.rgb=mix(diffuseColor.rgb,uAccent,(b.x+b.y)*.42);
+    if(uTwo>.5) diffuseColor.rgb=mix(diffuseColor.rgb,uAccent2,max(l.x,l.y)*.75); }
+  else if(uMode>3.5){ float t=abs(fract(kQ*58.)-.5), w=fwidth(kQ*58.); diffuseColor.rgb=mix(diffuseColor.rgb,uAccent,(1.-smoothstep(.09,.09+w,t))*.8); }
+  else if(uMode>2.5){ float nz=vn(vOP*20.)*.65+vn(vOP*46.)*.35;
     if(nz>.6) diffuseColor.rgb=uAccent; else if(uTwo>.5 && nz<.4) diffuseColor.rgb=uAccent2; }
   else diffuseColor.rgb=mix(diffuseColor.rgb,uAccent,kA);`);
   };
 }
 
-function garment(shape, color, n, under, it=null){
+function garment(shape, color, n, under, it=null, pose=state.pose){
   const A=accentOf(it);
-  const key=[shape,state.pose,n,under,A.shoe].join(), kept=v3.made;
+  const key=[shape,pose,n,under,A.shoe].join(), kept=v3.made;
   let g=kept.get(key);
   if(!g){
     if(kept.size>60) for(const [k,o] of kept) if(!o.visible){
@@ -3603,7 +4142,7 @@ function garment(shape, color, n, under, it=null){
     }
     const m=cloth(color), d=cloth(color,.88), acc={uAccent:{value:new T.Color('#ffffff')}, uAccent2:{value:new T.Color('#ffffff')}, uTwo:{value:0}, uMode:{value:0}, uVert:{value:0}, uLo:{value:0}, uHi:{value:2}};
     stripeable(m,acc);
-    const raw=new T.Group().add(...G[shape]({P:POSE3[state.pose], up:n<0 ? -.003 : n*.012, under, m, d, acc:A.shoe}));
+    const raw=new T.Group().add(...G[shape]({P:POSE3[pose], up:n<0 ? -.003 : n*.012, under, m, d, acc:A.shoe}));
     const box=new T.Box3().setFromObject(raw); acc.uLo.value=box.min.y; acc.uHi.value=box.max.y;
     g=lengthen(raw);
     g.userData={m,d,acc};
@@ -3618,14 +4157,14 @@ function garment(shape, color, n, under, it=null){
 
 /* A complete picture of one piece, drawn from its 3D garment: the colour and pattern she's
    chosen, with none of the parts a worn photo hides behind an arm or a jacket. */
-async function cleanPicture(it){
+function cleanPicture(it){
   if(!v3 || !G[it.shape]) return null;
   const {renderer,camera,root,scene}=v3, yaw=root.rotation.y;
   Object.values(v3.bodies).forEach(b=>b.visible=false);
   v3.made.forEach(g=>g.visible=false);
   v3.contact.visible=false;
   const floor=scene.children.find(o=>o.isMesh && o.receiveShadow); if(floor) floor.visible=false;     // the shadow catcher
-  const g=garment(it.shape,it.color,0,0,it);
+  const g=garment(it.shape,it.color,0,0,it,'stand');
   root.rotation.y=0; root.updateMatrixWorld(true);
   const box=new T.Box3().setFromObject(g), c=box.getCenter(new T.Vector3()), sz=box.getSize(new T.Vector3());
   const pad=1.1, k=900/Math.max(sz.x,sz.y,.05), W=Math.max(64,Math.round(sz.x*pad*k)), H=Math.max(64,Math.round(sz.y*pad*k));
@@ -3637,41 +4176,25 @@ async function cleanPicture(it){
   const out=document.createElement('canvas'); out.width=W; out.height=H; out.getContext('2d').drawImage(renderer.domElement,0,0);
   renderer.setPixelRatio(pr); v3.size=''; v3.contact.visible=true; if(floor) floor.visible=true; root.rotation.y=yaw; v3.sig='';
   render3D();
-  return {src:out.toDataURL('image/webp',.92), w:W, h:H};
+  return {src:out.toDataURL('image/webp',.92), w:W, h:H, base:sz.x*pad*280/W};      // every piece at one scale
 }
-async function setClean(it,on){
-  if(on){
-    const r=await cleanPicture(it); if(!r) return false;
-    it.cutSrc=it.cutSrc||it.src; it.src=r.src; it.natW=r.w; it.natH=r.h; it.clean=true; it.cutMode='clean';
-  }else if(it.cutSrc){
-    const img=await loadImg(it.cutSrc);
-    it.src=it.cutSrc; it.natW=img.width; it.natH=img.height; it.clean=false; it.cutMode='outfit';
-  }
-  await refit(it);
-  return true;
-}
-let cleanTimer=0;
-const refreshClean = it => { if(!it?.clean) return; clearTimeout(cleanTimer); cleanTimer=setTimeout(async()=>{ if(await setClean(it,true)){ renderAll(); if(editing===it) syncSheet(); save(); } },300); };
-
 function dress3D(){
   const worn=state.items.filter(i=>i.worn && G[i.shape]);
-  const sig=JSON.stringify([state.pose, worn.map(i=>[i.shape,i.color,i.accent,i.accent2,i.pattern])]);
+  const sig=JSON.stringify([state.pose, state.figure, worn.map(i=>[i.shape,i.color,i.accent,i.accent2,i.pattern])]);
   if(sig===v3.sig) return;
   v3.sig=sig;
   Object.values(v3.bodies).forEach(b=>b.visible=false);
   v3.made.forEach(g=>g.visible=false);
-  if(!v3.bodies[state.pose]){
-    v3.bodies[state.pose]=lengthen(new T.Group().add(...buildBody(POSE3[state.pose])));
-    v3.root.add(v3.bodies[state.pose]);
-  }
-  v3.bodies[state.pose].visible=true;
+  const who=state.figure, kept=(key,make)=>{ const g=v3.bodies[key]??=lengthen(new T.Group().add(...make())); if(!g.parent) v3.root.add(g); g.visible=true; };
+  kept(who+state.pose, ()=>buildBody(POSE3[state.pose],who==='fox'));
+  kept(who, HEADS[who]);
 
-  const wears=(...k)=>worn.some(i=>k.includes(i.shape)), has=c=>worn.some(i=>i.cat===c);
+  const wears=(...k)=>worn.some(i=>k.includes(i.shape)), oneBit=worn.some(isDress), has=c=>worn.some(i=>i.cat===c);
   cover.legs.value = worn.reduce((m,i)=>Math.max(m,PANTS[i.shape]||SKIRTS[i.shape]||-1),-1)-.03;
   cover.feet.value = wears('boots') ? .82 : wears('shoes') ? .985 : 2;
   // a plain base layer wherever nothing else is worn
-  if(!wears('dress') && !has('top'))    garment('tank','#f1eeec',-1,0);
-  if(!wears('dress') && !has('bottom')) garment('base','#f1eeec',-1,0);
+  if(!oneBit && !has('top'))    garment('tank','#f1eeec',-1,0);
+  if(!oneBit && !has('bottom')) garment('base','#f1eeec',-1,0);
 
   const layer={}, under=Math.max(0,...worn.map(i=>UNTUCKED[i.shape]||0));
   for(const it of worn){
@@ -3682,7 +4205,7 @@ function dress3D(){
 
 /* Aim so she fills the space left between top and bottom px of controls. */
 function frame3D(w,h,top,bottom){
-  const c=v3.camera, span=Math.max(1.95*h/(h-top-bottom), 1.02*h/w);
+  const c=v3.camera, span=Math.max((state.figure==='fox'?2.06:1.96)*h/(h-top-bottom), 1.02*h/w);
   c.aspect=w/h; c.updateProjectionMatrix();
   v3.eye={y:-.03+span*(.5-bottom/h), d:span/2/Math.tan(13*Math.PI/180)};
 }
@@ -3796,7 +4319,7 @@ $$('#views .btn').forEach(b=>b.onclick=async()=>{ await setView(b.dataset.view);
 function swapOthersOff(it){
   if(!is3D() || !it.worn) return;
   const clash = o => (o.cat===it.cat && (it.cat!=='accessory' || o.shape===it.shape)) ||
-    (it.shape==='dress' && o.cat==='bottom') || (it.cat==='bottom' && o.shape==='dress');
+    (isDress(it) && o.cat==='bottom') || (it.cat==='bottom' && isDress(o));
   state.items.forEach(o=>{ if(o!==it && o.worn && clash(o)) o.worn=false; });
 }
 
@@ -3887,9 +4410,10 @@ async function enter(){
   const saved = await DB.get('state');
   if(saved) state = Object.assign(state, saved);
   if(!POSES[state.pose]) state.pose='stand';
+  if(!FIGURES[state.figure]) state.figure='sophie';
   state.looks = state.looks || [];
   seedStarterItems();
-  for(const it of state.items) await matchShape(it);     // closets from before 3D
+  for(const it of state.items){ await photoFirst(it); await matchShape(it); }     // closets from older versions
   save();
 
   fit();

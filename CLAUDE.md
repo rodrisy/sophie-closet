@@ -2,7 +2,7 @@
 
 A browser dress-up toy. Sophie uploads photos of her clothes (or pastes a shop
 link), they get cut out of their background automatically, and she tries outfits
-as a 3D figure she can spin, or as a collage of the photos. Built for one person; not a product.
+on a 3D mannequin she can spin, or as a collage of the photos. Built for one person; not a product.
 
 ## Running it
 
@@ -42,13 +42,15 @@ still no bundler needed.
 ## How it works
 
 **3D view (the default).** three.js, pinned and pulled from a CDN on first use,
-so still one file. Nobody wears the photo: each item is matched to one of 19
+so still one file. Nobody wears the photo: each item is matched to one of 27
 generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 "a hoodie like that one", not a replica.
 - *Matching* (`matchShape`): words in the file name or product title first, then
   the cut-out's outline (`classifySilhouette`), then a default for the category.
   A guess by design: the review sheet has a shape menu and a colour picker.
   Photos of a garment on a model confuse the outline; the words usually save it.
+  Tops are the hard case (a tank's outline is a T-shirt's), so if the look model is already on
+  the device `topByLook` asks it. It never starts a download for one garment.
 - *The body, hair, trousers, tank and shoes* are solids (`blob()`): simple
   shapes blended in a distance field, then meshed with surface nets. That is
   what makes shoulders and hips seamless. Avoid `Math.hypot` in there; it is
@@ -74,14 +76,19 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 - One item per category in 3D (`swapOthersOff`); a dress also swaps with bottoms.
 - If the CDN or WebGL fails it drops to the collage.
 - `face` items have no 3D shape, so they only show in the collage.
-- *Her face in 3D*: if `assets/sophie/sophie-face-front.png` is served, it is
-  balanced for colour and projected onto the head (`faceDecal`); if not, a drawn
-  face (`drawnFace`) goes on the same way. The photos are deliberately NOT in
-  git (public repo): add them to the deploy only if she says yes.
+- *Mannequins* (`FIGURES`, `HEADS`, `state.figure`): Sophie, and Juno the fox. One body, so every
+  garment fits both; only the head (and Juno's fur and tail) differ. Both are modelled and painted
+  in code (`sophieHead`/`sophieFace`, `foxHead`/`foxFace`/`foxTail`): faces are drawn in
+  millimetres from the eye line and projected on (`painted`, `faceDecal`). No photo of her is
+  loaded, so nothing private is needed in the deploy. Juno is our own character: keep her that way
+  (slate fur, blaze, ringed tail), don't restyle her into a film's fox. A new figure is a line in
+  `FIGURES` and a function in `HEADS`.
 - *Starter pieces* (`starterGarments`) are seeded once per closet
   (`state.starterSeeded`), so deleting one sticks.
 
-**Collage view** lays the photos themselves out like a flat-lay. `boardSpot()`
+**Collage view** lays the photos themselves out like a flat-lay. The Photos / 3D models switch
+(`state.pics`) swaps every piece for a render of its 3D garment; one item can also be set to its
+3D picture for good (`it.pic='model'`, the button in the sheet). `boardSpot()`
 gives each category a spot and a maximum size, adjusting for what else is worn.
 Items store an *offset* from their spot, not absolute coordinates, so a nudge
 survives outfit changes. Don't replace it with absolute positioning. PNG export
@@ -139,10 +146,18 @@ the shop's tab. The name is kept from the link.
 A photo of someone wearing things becomes separate pieces plus a saved outfit
 (`findOutfit`, `#fit` dialog). It all runs in the browser, in a module worker
 (`FIT_WORKER`, transformers.js from a CDN); the photo is never uploaded. Roughly
-80 MB of models on first use, then cached; the worker is dropped when idle.
+103 MB of models on first use, then cached; the worker is dropped when idle.
 - `segformer_b2_clothes` outlines clothing on a person (18 classes, 128px, scaled
   up as soft masks). `yolos-fashionpedia` names garments. If naming fails it
   carries on with plainer names.
+- A third model, the *look model* (MobileCLIP-S0, picture half only, `fp16`: the 8-bit one guesses),
+  answers "is this more like X or Y" (`looksLike`): tank, cami, halter or T-shirt; dress or two
+  pieces; plain, striped, checked. The text half ran once, offline: its answers are the `WORDS` table.
+  To change a description edit `test/words.json` and run `node test/words.mjs`.
+- *Colour* is judged by eye distance (`apart`, in Lab), never RGB. `lightOn` uses the skin of her face
+  as a grey card to work out the lamp's tint and strength, `trueTone` takes it off, and `agree` lets the look
+  model overrule only when the two clearly differ. The photo cut-out gets the same correction, so
+  picture and swatch match.
 - It runs the outliner twice: whole photo to find the main person, then a crop.
 - The outliner sees a jacket and the top under it as one area. `splitLayers`
   parts them by colour and position. If the middle matches the skin of her face
@@ -165,14 +180,14 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
   "already in my closet" from a menu, not only when the app suggests it.
 - The models are cached by the browser (Cache API, `transformers-cache`). `modelsSaved()` decides
   whether to say "downloading"; the worker lives 15 min on desktop, 2 min on touch devices.
-- Items can carry `accent` + `pattern` (plain / stripes / trim). Stripes and trim are a shader on the
-  cloth material (`stripeable`); on shoes the accent is the sole and laces. Detected by `accentOf3`,
+- Items can carry `accent` + `pattern` (see `PATTERNS`: plain, stripes, pinstripes, check, print, trim). Stripes and trim are a shader on the
+  cloth material (`stripeable`); on shoes the accent is the sole and laces. Detected by `patternOf`,
   editable in the sheet and in the review. Shapes added: `flats`, `cap`, `belt`.
-- *Clean pictures*: pieces found in a photo are stored as a 3D render of their generic garment
-  (`cleanPicture` / `setClean`: the garment alone, no body, shadow or floor), because cutting a worn
-  photo leaves holes and half sleeves. `it.cutSrc` keeps the photo cut-out; the sheet's "Use clean
-  picture" button swaps back and forth, and colour/pattern/shape edits re-render it (`refreshClean`).
-- *Prints*: `accentOf3` calls a low-colour piece with a wide lightness spread a print (`pattern:'spots'`,
+- *Pictures*: `it.src` is always the photo cut-out. 3D pictures are drawn when needed and kept only in
+  memory (`modelPics`, by shape and colours), so they never go stale and are never saved.
+  `photoFirst` puts the photo back in closets from when renders were stored. `it.noPhoto` marks a
+  layer that was hidden in the photo, which only has a 3D picture.
+- *Prints*: `patternOf` calls a piece the look model sees as animal or floral a print (`pattern:'spots'`,
   `accent` dark, `accent2` light): the shader paints noise blobs in those colours. Grey cheetah fur.
 - The belt sits at the top of the trousers (a gold buckle at the front). Its `under` is a flag, not a length:
   1 = a jacket is worn (slimmer, so the jacket covers it), 2 = an untucked top (trousers start at .94).
@@ -209,7 +224,9 @@ her phone and her laptop are separate closets until a backend exists.
   collage on a canvas (data URLs and our own WebGL, so it never taints). Share sheet on phones, download elsewhere.
 - **Shuffle**, **undo on delete** (toast with an action button), **backup /
   restore** to a JSON file — restore MERGES by item id, so it's idempotent and
-  is the cross-device story until a backend exists.
+  is the cross-device story until a backend exists. A file may carry `replaces: {oldId: newId|null}`:
+  those old items and looks are swapped for the corrected ones, looks she made with them are
+  carried over, and the toast offers Undo.
 - **Keyboard**: Esc closes sheets, Enter accepts the compact review, arrows
   nudge the edited item (shift = coarse).
 - App icon (inline data URIs), iOS home-screen meta, wordmark, empty-state hint.
@@ -225,7 +242,7 @@ Deployed on GitHub Pages from `main`: pushing is deploying.
 ## Browser drive-through
 
 `test/drive.mjs` runs the whole app in headless Chromium: passcode, both
-imports, 3D shape change, collage drag, review → editor, looks, shuffle, export and backup downloads,
+imports, 3D shape change, both mannequins, collage drag, photos vs 3D pictures, a corrected file and its Undo, review → editor, looks, shuffle, export and backup downloads,
 restore-merge, keyboard, persistence across reload, plus a phone-viewport pass.
 It needs a server (`python3 -m http.server 8070`) and Playwright. It caught a
 shipped bug the unit tests couldn't: a stale closure in `ingest()` had broken
