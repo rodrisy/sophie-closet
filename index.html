@@ -347,8 +347,7 @@
     #peek{left:0;right:0;bottom:0;max-width:none;height:calc(48px + env(safe-area-inset-bottom));padding:0 16px env(safe-area-inset-bottom);justify-content:space-between}
     #coach{left:0;right:0;bottom:0;width:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
     #toast{left:0;right:0;bottom:0;max-width:none;justify-content:space-between;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
-    #scene{position:fixed;inset:auto 0 0;z-index:50;width:auto;padding:16px 16px 24px;border-width:1px 0 0}   /* below her, not over her */
-    .over:has(.pop.on){z-index:30}                       /* the settings go over the credits */
+    #scene{position:fixed;inset:auto 0 0;z-index:50;width:auto;max-height:calc(100dvh - var(--bar));overflow-y:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));border-width:1px 0 0}   /* below her, not over her */
     #scene .sw{width:42px;height:42px}
     .veil{padding:0;align-items:flex-end}
     .box{width:100%;max-width:none !important;max-height:94dvh}
@@ -1288,11 +1287,11 @@ async function topByLook(p,w,h,seen){
 /* ---------- NAMES ----------
    "IMG_2041.png" is no name for a hoodie. Use the product title when there
    is one, otherwise say what it looks like: "Green hoodie".            */
-const COLOURS = {Black:'#0b0b0c #151516 #1c1a1a', Charcoal:'#2e2d30 #3b3b3e #4a4a4d', Grey:'#6d6d70 #8f8f92 #b0b0b2 #98938f', White:'#ffffff #f6f5f3 #ebeef2 #e8e6e3 #dfe6ee',
+const COLOURS = {Black:'#0b0b0c #151516 #1c1a1a', Charcoal:'#2e2d30 #3b3b3e #4a4a4d', Grey:'#6d6d70 #8f8f92 #b0b0b2 #98938f #cfc8c5', White:'#ffffff #f6f5f3 #ebeef2 #e8e6e3 #dfe6ee',
   Cream:'#f7eedd #f1e6cf #ece0c4 #f3ead8 #f6eae0', Beige:'#dcc8a8 #c9b08c #d5bda4 #c4ab93 #e3c9b0 #9d8d7c #b3a490', Tan:'#af8b71 #b98a5e #a87f5f #cea586', Brown:'#3b2620 #54382b #70492f #8a6040 #5b4a42 #7a6a5c #2c1c18', Navy:'#1a2440 #202c50 #1b2233 #2b3c63',
   Blue:'#2852a1 #0a3fbb #3f6cc4 #4a6590 #3d5270 #5d7490 #2f5f8a', 'Light blue':'#a9c6e8 #c3daf0 #8fb4dc', Teal:'#1f5f68 #2c7a80 #33576b #7fc4c8 #bdeeef #163b39', Green:'#2f6b3f #4d8a55 #1f4a30 #7da673 #a9c9a0 #354236',
   Olive:'#5c5a30 #7a7748 #8c8a5c', Yellow:'#e6cf3a #f2e27a #d9c22e #ecdc9a', Orange:'#dd7a2c #ef9a50', Red:'#b42832 #c8323a #d54b4f #9e1f26', Burgundy:'#511122 #4b262c #6b1f30 #5c1a24',
-  Pink:'#e58aa6 #f2bccb #d86a90 #f0cfd2 #c98a94', Purple:'#6a4a9c #8f6fc0 #4a2f6a #b9a4d8'};
+  Pink:'#e58aa6 #f2bccb #d86a90 #f0cfd2 #c98a94 #e2cac7', Purple:'#6a4a9c #8f6fc0 #4a2f6a #b9a4d8'};
 let named=null;                                              // the word an eye would use, nearest match in Lab
 function colorName(hex){
   named??=Object.entries(COLOURS).flatMap(([n,l])=>l.split(' ').map(h=>[n,h]));
@@ -1872,6 +1871,7 @@ function wordColour(name, hex){
   const at=c=>n.search(new RegExp('\\b'+c+'\\b','i')), said=Object.keys(COLOURS).filter(c=>at(c)>=0).sort((a,b)=>at(a)-at(b))[0];      // the first one said
   if(!said) return hex;
   const list=COLOURS[said].split(' '); if(!hex) return list[0];
+  if(said!=='White' && colorName(hex)==='White') return list[0];                    // washed out: trust the shop
   return Math.min(...list.map(c=>apart(c,hex)))<20 ? hex : list[0];
 }
 
@@ -4930,13 +4930,13 @@ try{ state.theme = localStorage.getItem('sc-theme') || state.theme; }catch(_){}
 applyTheme();
 
 const roomy = matchMedia('(min-width:1200px) and (min-height:680px)');
-function dockScene(){
+function dockScene(){                                       // on a phone it can't live in the mirror: iPhones cut it off at the mirror's edge
   const on=roomy.matches;
   APP.toggle('docked',on);
-  (on ? $('#dock') : $('.tools')).append($('#scene'));
+  (on ? $('#dock') : narrow.matches ? $('#app') : $('.tools')).append($('#scene'));
   closePops(); fit();
 }
-roomy.addEventListener('change',dockScene);
+roomy.addEventListener('change',dockScene); narrow.addEventListener('change',dockScene);
 
 async function enter(shut=true){                             // shut: the passcode page is showing
   gate.classList.add('hide');

@@ -32,6 +32,11 @@ await pp.click('#finDone'); await pp.waitForTimeout(400);
 await pp.tap('#peek');
 await pp.click('#views [data-view="flat"]'); await pp.waitForTimeout(300);
 await pp.screenshot({path:D+'/shots/12-phone-collage.png'});
+// Settings: nothing that hides its edges may hold the panel (an iPhone cut it off there), and every background can be tapped
+await pp.tap('#sceneBtn');
+if(await pp.evaluate(()=>{ for(let e=document.querySelector('#scene').parentElement;e!==document.body;e=e.parentElement) if(getComputedStyle(e).overflow!=='visible') return true; return false; })) errs.push('phone: the settings sit inside something that cuts them off');
+for(const n of [3,await pp.locator('#backdrops button').count()-1,0]){ await pp.locator('#backdrops button').nth(n).tap(); if(await pp.evaluate(()=>state.backdrop)!==n) errs.push('phone: background '+n+' did not change'); }
+await pp.touchscreen.tap(195,150); if(await pp.locator('#scene').isVisible()) errs.push('phone: tapping her did not close the settings');
 if(await pp.evaluate(()=>{ const b=[...document.querySelectorAll('.over.tl > *')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect()); return b.some(q=>q.right>innerWidth-4||q.left<4) || b.some((q,i)=>b.some((o,j)=>j>i && q.left<o.right&&o.left<q.right&&q.top<o.bottom&&o.top<q.bottom)); })) errs.push('phone: the collage buttons overlap or run off the screen');
 await ph.close();
 })().catch(e=>errs.push('phone: '+e.message));

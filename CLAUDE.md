@@ -120,7 +120,8 @@ State is classes on `#app` (`APP`), set only by `layout()`: `.looks` = the Outfi
 the mirror is out, `.docked` = room to keep mannequin, pose, theme and background open under it
 (`roomy`; otherwise they're a popover). On phones the mirror is the top half and the closet scrolls
 under it; it opens with the first piece she taps, and stays away once she closes it (`putAway`).
-`#peek` is the way back. There is one mirror, so never build a second viewer. Words over the mirror turn
+`#peek` is the way back. On phones the settings panel (`#scene`) is moved out to `#app` (`dockScene`): inside
+`#stageWrap`, which hides its overflow, iPhones cut it off, though desktop browsers (Safari too) don't. There is one mirror, so never build a second viewer. Words over the mirror turn
 white on dark backgrounds (`.dim`) and get paper under them over fur (`.busy`). Text is sentence case.
 
 **The closet** (`renderCloset`, `RACKS`). Every piece laid out at one scale, rows lined up along the bottom,

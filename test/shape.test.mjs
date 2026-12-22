@@ -73,7 +73,7 @@ near('the same cloth, half of it in shade, is one colour', (()=>{
   const raw=lib.dominantColor(cloth,tee[1],tee[2]), put=lib.dominantColor(cloth,tee[1],tee[2],light);
   is('light: blue cloth under a warm bulb gets closer to blue', lib.apart(put,'#466096') < lib.apart(raw,'#466096')*.6, true);
 }
-for(const [hex,want] of Object.entries({'#0b0b0c':'Black','#1f232f':'Navy','#f5efe0':'Cream','#ffffff':'White','#b42832':'Red','#2852a1':'Blue','#54382b':'Brown'})) is('colour name: '+hex, lib.colorName(hex), want);
+for(const [hex,want] of Object.entries({'#0b0b0c':'Black','#1f232f':'Navy','#f5efe0':'Cream','#ffffff':'White','#b42832':'Red','#2852a1':'Blue','#54382b':'Brown','#d3c9c6':'Grey','#d8cdca':'Grey','#e0c9c6':'Pink','#ead3d0':'Pink','#ebeef2':'White'})) is('colour name: '+hex, lib.colorName(hex), want);
 
 is('title: og wins, shop tail dropped',
   lib.pageTitle(`<meta property="og:title" content="Women's Wide Leg Jeans | Dresses & more">`,'https://s.com/p/1'), "Women's Wide Leg Jeans");
