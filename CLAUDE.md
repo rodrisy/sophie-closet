@@ -43,7 +43,7 @@ still no bundler needed.
 ## How it works
 
 **3D view (the default).** three.js, pinned and pulled from a CDN on first use,
-so still one file. Nobody wears the photo: each item is matched to one of 28
+so still one file. Nobody wears the photo: each item is matched to one of 29
 generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 "a hoodie like that one", not a replica.
 - *Matching* (`matchShape`): words in the file name or product title first, then
@@ -73,8 +73,10 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   (`cover`), and trousers are trimmed to fit inside an untucked top (`under`). `cover.hat` does the same
   for hair above a hat, and `cover.over` draws hair from the shoulders down slightly nearer, so it lies
   over a collar (off under a hood).
-- *Close skirts* (short skirt, slip, mini dress) are `closeSkirt`: solid round both legs, wherever the pose
+- *Close skirts* (short skirt, slip, mini dress, fitted dress) are `closeSkirt`: solid round both legs, wherever the pose
   puts them. A `panel()` hangs straight, so a step goes through it; keep it for skirts that flare.
+- *Dresses*: `dress` flares, `slimdress` (Fitted dress) follows the body, `slip` has straps, `minidress` is short. Without
+  a word to go by, `hemFlare` tells them apart: hem width over waist width, under `SLIM` is close-fitting (real photos: 1.2 and 2.8).
 - *Collars* are cut from the neckline by `upper()` (`g.collar`) and lie on the cloth; `g.facing` binds the
   edges of an open front. Check any change in all three poses, front and back, on both mannequins: most
   faults only show in `walk` and `hip`.
@@ -90,9 +92,10 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   in code (`sophieHead`/`sophieFace`, `foxHead`/`foxFace`/`foxTail`): faces are drawn in
   millimetres from the eye line and projected on (`painted`, `faceDecal`). No photo of her is
   loaded, so nothing private is needed in the deploy. Nieve is our own character: an orange
-  coat, white from her cheeks to her chest (`bibAt`, shared by head and body so there's no seam), round ears, blue
-  eyes, dark brown gloves and socks, a white tail tip. Her colours are `FOX`. Keep her our own; don't restyle her
-  into a film's fox. Hats sit `lift` higher on her.
+  coat, tall ears dipped in brown (`earAt`), a long snout, two soft white tufts on each cheek, two pale brow spots, blue
+  eyes, dark brown gloves and socks, a white tail tip. White runs from her cheeks to her chest (`bibAt`, shared by head
+  and body so there's no seam). Her colours are `FOX`. Keep her our own; don't restyle her into a film's fox (no yellow
+  apple dress, no amber eyes). Hats sit `lift` higher on her, and her ears stand up behind them.
   A new figure is a line in `FIGURES` and a function in `HEADS`.
 - *Starter pieces* (`starterGarments`) are seeded once per closet
   (`state.starterSeeded`), so deleting one sticks.
@@ -249,7 +252,7 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
 - *Prints*: `patternOf` calls a piece the look model sees as animal or floral a print (`pattern:'spots'`,
   `accent` dark, `accent2` light): the shader paints noise blobs in those colours. Grey cheetah fur.
 - The belt sits at the top of the trousers (a gold buckle at the front). Its `under` is a flag, not a length:
-  1 = a jacket is worn (slimmer, so the jacket covers it), 2 = an untucked top (trousers start at .94).
+  1 = a jacket is worn (slimmer, so the jacket covers it), 2 = an untucked top (trousers start at .94), 4 = a dress (at her waist).
 - The test stubs `findOutfit`. Check real detection by hand with full-body photos.
 - The outliner derives from NVIDIA's SegFormer, licensed for non-commercial use.
   Fine here; swap it if this ever becomes a product.

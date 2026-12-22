@@ -1012,7 +1012,8 @@ const SHAPES = {
   belt:     {cat:'accessory', label:'Belt',          re:/\bbelts?\b/},
   bag:      {cat:'accessory', label:'Bag',           re:/\b(bag|handbag|tote|purse|backpack|clutch)\b/},
   minidress:{cat:'top',       label:'Mini dress',    re:/\b(mini\w* (\w+ )?dress|minidress|playsuit|romper)\b/},
-  slip:     {cat:'top',       label:'Strappy dress', re:/\b((slip|cami|strappy|sleeveless|bodycon|halter|tank|sun) (\w+ )?dress|sundress)\b/},
+  slimdress:{cat:'top',       label:'Fitted dress',  re:/\b(bodycon|fitted|slim|tight|pencil|sheath|column|bandage|ruched|ribbed|knit|knitted|sweater|hugging) (\w+ )?dress(?! (shirt|pants|trousers))\b/},
+  slip:     {cat:'top',       label:'Strappy dress', re:/\b((slip|cami|strappy|sleeveless|halter|tank|sun) (\w+ )?dress|sundress)\b/},
   dress:    {cat:'top',       label:'Dress',         re:/\b(dress(?! (shirt|pants|trousers))|gown|jumpsuit)\b/},
   coat:     {cat:'outerwear', label:'Long coat',     re:/\b(coat|overcoat|trench|parka)\b/},
   jacket:   {cat:'outerwear', label:'Jacket',        re:/\b(jacket|blazer|cardigan|bomber|puffer|overshirt|shacket|gilet)\b/},
@@ -1036,7 +1037,7 @@ const SHAPES = {
 const SHAPE_DEFAULT = {top:'tee', bottom:'straight', outerwear:'jacket',
                        shoes:'shoes', accessory:'bag', hat:'beanie'};   // face has none
 
-const isDress = it => ['dress','slip','minidress'].includes(it.shape);
+const isDress = it => ['dress','slimdress','slip','minidress'].includes(it.shape);
 const PATTERNS = {plain:'Plain', stripes:'Stripes', pinstripes:'Pinstripes', check:'Checks', spots:'Animal or floral print', trim:'Trim, soles and laces'};
 
 const words = s => ' ' + (s||'').toLowerCase().replace(/[^a-z]+/g,' ') + ' ';
@@ -1051,7 +1052,7 @@ function shapeFromName(name){
    The title goes first; the label fills in, or sharpens a vague word such as "skirt". */
 function shopShape(title,type){
   const t=type||'', a=shapeFromName(title), b=shapeFromName(t) || shapeFromName(t.replace(/sses\b/gi,'ss').replace(/([^s])s\b/gi,'$1'));
-  const vague={midi:['short','mini'],dress:['minidress','slip'],shoes:['boots','flats']};
+  const vague={midi:['short','mini'],dress:['minidress','slimdress','slip'],shoes:['boots','flats']};
   return !a || vague[a]?.includes(b) ? b||a : a;
 }
 /* Is this what she asked for? Shops pad a search with other things. Unsure means yes. */
@@ -1060,6 +1061,17 @@ function askedFor(q,title,type){
   const is=[kind(shapeFromName(title)), kind(shopShape('',type)), /\btops\b/i.test(type)?'top':/\bbottoms\b/i.test(type)?'bottom':null].filter(Boolean);
   return !want || !is.length || is.includes(want);
 }
+
+/* How much wider a dress is at its hem than at its waist: about 1.3 when it follows the body, 2 when it flares. */
+function hemFlare(p,w,h){
+  const rows=[];
+  for(let y=0;y<h;y++){ let n=0; for(let x=0;x<w;x++) if(p[(y*w+x)*4+3]>40) n++; if(n>w*.03) rows.push(n); }
+  const H=rows.length, of=(a,b)=>rows.slice(Math.floor(H*a),Math.max(Math.floor(H*a)+1,Math.floor(H*b))).sort((q,r)=>q-r);
+  if(H<8) return 2;
+  const waist=of(.25,.55), hem=of(.84,.96);
+  return hem[hem.length>>1]/Math.max(1,waist[Math.floor(waist.length*.1)]);
+}
+const SLIM=1.75;
 
 /* Outline -> shape. p is RGBA with the background already cut away.
    Only ever a first guess: it can't see an open front or a collar. */
@@ -1112,11 +1124,13 @@ function classifySilhouette(p, w, h){
     let reach=0;
     rows.forEach((r,i)=>{ if(r.w > body*1.22) reach=i/H; });
     if(reach>.6) return tall>2 ? 'coat' : 'long';
-    return tall>2 ? 'dress' : tall<.95 ? 'crop' : 'tee';
+    return tall>2 ? (hemFlare(p,w,h)<SLIM ? 'slimdress' : 'dress') : tall<.95 ? 'crop' : 'tee';
   }
 
   const straps = part(.01,.12).filter(r=>r.runs.length===2).length;
-  if(straps > H*.04) return tall>1.7 ? 'dress' : 'tank';
+  if(straps > H*.04) return tall>1.7 ? (hemFlare(p,w,h)<SLIM ? 'slip' : 'dress') : 'tank';
+  // in at the waist below a wider top: a dress. Trousers and skirts start at the waist.
+  if(H/boxW>1.5 && Math.min(...part(.25,.55).map(core)) < Math.max(...part(.04,.25).map(r=>r.w))*.86) return hemFlare(p,w,h)<SLIM ? 'slimdress' : 'dress';
   const grow = body / mean(part(.02,.1), r=>r.w);
   if(grow>1.12) return H/boxW<1.05 ? 'mini' : 'midi';
   if(H/boxW>1.9) return 'straight';            // legs laid touching
@@ -1471,7 +1485,7 @@ const SHELVED = new Set(RACKS.filter(r=>r[2]).map(r=>r[0]));
 const SPECTRUM = ['White','Cream','Beige','Tan','Brown','Yellow','Orange','Red','Burgundy','Pink','Purple','Navy','Blue','Light blue','Teal','Green','Olive','Grey','Charcoal','Black'];
 /* How big each kind of thing is next to a T-shirt, measured as the side of a square of the same area,
    so a photo's shape decides whether that turns out long, wide or square. */
-const MASS = {coat:1.55,jacket:1.18,hoodie:1.18,long:1.1,shirt:1.12,blouse:1.02,tee:1,crop:.84,tank:.92,cami:.86,halter:.86,dress:1.45,slip:1.35,minidress:1.2,
+const MASS = {coat:1.55,jacket:1.18,hoodie:1.18,long:1.1,shirt:1.12,blouse:1.02,tee:1,crop:.84,tank:.92,cami:.86,halter:.86,dress:1.45,slimdress:1.35,slip:1.35,minidress:1.2,
   wide:1.42,straight:1.34,skinny:1.24,midi:1.2,mini:.92,short:.8,shorts:.86,boots:.86,shoes:.62,flats:.58,cap:.56,beanie:.54,belt:.6,bag:.76};
 function sizeOf(it, pic){
   const m=MASS[it.shape] || {accessory:.66,face:.6}[it.cat] || 1, k=Math.sqrt(pic.w/pic.h), w=m*k, h=m/k, fit=Math.min(1,1.75/w,2.05/h);
@@ -2204,7 +2218,7 @@ async function findOutfit(photo, say=()=>{}){
   add(dress,.015,p=>{
     const s=sleeves(up,p.area,false), lb=boxOf(dress), shins=boxOf(mix([12,13])), k=looksLike(whole,['minidress','mididress']);
     const short=legs>.3*p.area || (legs>.14*p.area && k.minidress>.5);
-    return {cat:'top',shape:s==='tank' ? (short?'minidress':'slip') : 'dress',word:sure('jumpsuit',.6)&&!sure('dress')?'jumpsuit':'dress'};
+    return {cat:'top',shape:s==='tank' ? (short?'minidress':'slip') : p.rgba && hemFlare(p.rgba,p.w,p.h)<SLIM ? 'slimdress' : 'dress',word:sure('jumpsuit',.6)&&!sure('dress')?'jumpsuit':'dress'};
   });
 
   // ---- skirt, shorts or trousers ----
@@ -4141,9 +4155,9 @@ function sophieHair(){
   return out;
 }
 
-/* Nieve: our own fox. An orange coat, a soft white ruff, small rounded ears, ice-blue eyes,
-   dark brown gloves and socks, and a tail nearly as big as she is, white at the tip. */
-const FOX={fur:'#d9742f', pale:'#fbf4ea', dark:'#4a2c22', shade:'#54352b', blush:'#e9b9a4'};
+/* Nieve: our own fox. An orange coat, tall ears dipped in brown, a long snout, soft white cheeks, ice-blue
+   eyes under two pale brow spots, dark gloves and socks, and a tail nearly as big as she is, white at the tip. */
+const FOX={fur:'#d9742f', pale:'#fbf4ea', dark:'#4a2c22', shade:'#54352b', blush:'#e9b9a4', inner:'#f3dccb'};
 const furry = () => {                                        // colour comes from the vertices; the shader ruffles it
   const m=new T.MeshStandardMaterial({vertexColors:true, roughness:.92});
   m.userData.fur=s=>{
@@ -4160,30 +4174,33 @@ float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 };
 const mixer = () => { const c={}; for(const k in FOX) c[k]=new T.Color(FOX[k]); const o=new T.Color(); return (a,b,t)=>{ o.copy(c[a]).lerp(c[b],Math.max(0,Math.min(1,t))); return [o.r,o.g,o.b]; }; };
 const step01 = (a,b,v) => { const t=Math.max(0,Math.min(1,(v-a)/(b-a))); return t*t*(3-2*t); };
-const EAR0=1.722, EAR1=1.822;                                  // where her ears start and end
-const earAt = y => { const t=Math.max(0,Math.min(1,(y-EAR0)/(EAR1-EAR0))); return [.057+.020*t, .034*(1-t**2.6)**.5+.001, t]; };         // centre, half width, how far up
+const EAR0=1.718, EAR1=1.868;                                  // where her ears start and end
+const earAt = y => { const t=Math.max(0,Math.min(1,(y-EAR0)/(EAR1-EAR0))); return [.053+.030*t, .037*(1-t**1.55)**.85+.0035, t]; };         // centre, half width, how far up
 const bibAt = (x,y,z) => step01(.068,.046,Math.abs(x)*(1.25-.25*Math.max(0,Math.min(1,(y-1)/.4))))*step01(-.012,.022,z)*step01(.80,.88,y);     // the white down her front: head and body share it, so no seam
 function foxHead(){
-  const b=neckTo(blob([-.17,1.45,-.13],[.17,1.87,.17],.0040)), mix=mixer();
-  b.ell([0,1.696,-.004],[.084,.074,.080],.02).ell([0,1.655,.016],[.074,.052,.060],.03);
-  b.seg([0,1.656,.048],[0,1.642,.116],.035,.0165,.03).seg([0,1.630,.040],[0,1.624,.100],.027,.0120,.02);     // a neat muzzle, and jaw
-  b.ell([0,1.588,-.002],[.070,.034,.060],.035);                                                              // the ruff
+  const b=neckTo(blob([-.17,1.45,-.13],[.17,1.91,.20],.0040)), mix=mixer();
+  b.ell([0,1.696,-.004],[.082,.074,.080],.02).ell([0,1.657,.014],[.070,.050,.060],.03);
+  b.seg([0,1.659,.045],[0,1.640,.150],.036,.0135,.032).seg([0,1.632,.040],[0,1.623,.130],.026,.0100,.02);    // a long snout, and jaw
+  b.ell([0,1.590,-.002],[.062,.034,.056],.035);                                                              // the ruff
   for(const s of [-1,1]){
-    b.ell([s*.066,1.634,.000],[.040,.044,.042],.03);                                                          // deep soft cheeks
-    b.add([s>0?.005:-.125,1.69,-.045],[s>0?.125:-.005,1.85,.045],(x,y,z)=>{                                  // ears: small and round
+    b.ell([s*.062,1.638,.000],[.038,.040,.040],.03);                                                          // cheeks, and the fluff on them
+    b.seg([s*.070,1.640,.000],[s*.112,1.612,-.012],.031,.0085,.022).seg([s*.056,1.612,.004],[s*.086,1.572,-.006],.029,.0085,.022);
+    b.add([s>0?.005:-.130,1.69,-.050],[s>0?.130:-.005,1.89,.045],(x,y,z)=>{                                  // ears: tall, leaning out
       const [cx,r,t]=earAt(y);
-      return (len(x-s*cx,(z+.010+t*.010)*1.8,Math.max(0,EAR0-y,y-EAR1))-r)*.6;
+      return (len(x-s*cx,(z+.010+t*.016)*(1.8+t*.5),Math.max(0,EAR0-y,y-EAR1))-r)*.6;
     },.018);
-    b.carve([s*.0680,1.778,.0190],[.0210,.030,.0160],.006);
+    b.carve([s*.0655,1.776,.0200],[.0205,.040,.0170],.006).carve([s*.0715,1.806,.0100],[.0130,.030,.0120],.006);
   }
   const head=b.mesh(furry(),(x,y,z)=>{
     const a=Math.abs(x);
-    if(y>1.752 && a>.034){ const [cx,w]=earAt(y), inner=z>-.012 ? step01(w*.84,w*.55,Math.abs(a-cx))*step01(1.752,1.772,y) : 0;
-      return inner>.02 ? mix('fur','blush',inner*.7) : mix('fur','shade',step01(1.785,1.815,y)*.8); }
-    const face=step01(1.66,1.63,y)*step01(-.01,.02,z), low=step01(1.585,1.535,y);
-    return mix('fur','pale',face*(1-low)+bibAt(x,y,z)*low);
+    if(y>1.748 && a>.026){ const [cx,w,t]=earAt(y), tip=step01(.60,.74,t+Math.sin(x*260)*.012), inner=z>-.022 ? step01(w*.86,w*.58,Math.abs(a-cx))*step01(1.748,1.772,y)*(1-tip) : 0;
+      return inner>.02 ? mix('fur','inner',inner*.92) : mix('fur','shade',tip); }
+    const edge=1.640+Math.max(0,a-.030)*.34-Math.max(0,z-.060)*.05;                    // her white climbs the cheeks and runs along under the snout
+    const face=step01(edge+.012,edge-.012,y)*step01(-.030,.004,z+Math.max(0,a-.058)*1.6), low=step01(1.585,1.535,y);
+    const brow=step01(.0125,.0060,len(a-.031,(y-1.7175)*1.5,0))*step01(.02,.04,z);
+    return mix('fur','pale',Math.max(brow*.85,face*(1-low)+bibAt(x,y,z)*low));
   });
-  const nose=ball(new T.MeshStandardMaterial({color:'#231a19',roughness:.3}),[0,1.6510,.1315],[.0118,.0084,.0080]);
+  const nose=ball(new T.MeshStandardMaterial({color:'#231a19',roughness:.3}),[0,1.6475,.1605],[.0112,.0088,.0085]);
   return [head, faceDecal(head,foxFace()), nose];
 }
 const foxFace = () => painted(({x,soft,line,fill,both})=>{
@@ -4222,7 +4239,7 @@ const waistband = c => panel(c.d,{top:1.047,hem:1.010,ease:.0148+c.up,nv:6});
 
 // trousers are one solid: hips and both legs blended, squared off at the hem
 const PANTS = {shorts:.25, skinny:.97, straight:.97, wide:.97};        // how far down the leg
-const SKIRTS = {short:.13, mini:.19, midi:.3, dress:.25, slip:.28, minidress:.2};                         // skin hidden under these, so a step can't poke through
+const SKIRTS = {short:.13, mini:.19, midi:.3, dress:.25, slimdress:.22, slip:.28, minidress:.2};                         // skin hidden under these, so a step can't poke through
 function trousers(c,t1,r,out=0){
   const inside=ringD(y=>hang(y,c.under,0),0,2,c.under);
   const torso=torsoD(), b=blob([-.32,.02,-.42],[.32,1.07,.42],.0085), e=.012+c.up;
@@ -4409,6 +4426,10 @@ const G = {
       panel(c.m,{top:1.085, hem:.56, ease:.0148+c.up, flare:.34, fold:.016, folds:10, nv:64})];
   },
 
+  slimdress: c => {                                          // follows her all the way down
+    const g=upper(c,{hem:1.07, ease:.0105, t1:.17, wrist:.0125, neck:[.092,.72,1.5]});
+    return [g.solid, g.rib(.004), closeSkirt(c,.60,{top:1.085, e:.0105})];
+  },
   slip: c => [...strappy(c,1.07), closeSkirt(c,.37,{top:1.085, e:.0125, drape:.022})],
   minidress: c => [sleeveless(c,1.07), closeSkirt(c,.665,{top:1.085, e:.0115})],
 
@@ -4453,12 +4474,12 @@ const G = {
   ],
   // The belt sits at the top of her trousers. c.under is a flag: 1 = a jacket is worn (so slimmer, to stay
   // under it), 2 = the top hangs untucked (so the trousers start lower, at .94).
-  belt: c => { const top=(c.under&2) ? .935 : 1.052, ease=((c.under&1) ? .026 : .034)+c.up;
+  belt: c => { const dress=c.under&4, top=dress ? 1.140 : (c.under&2) ? .935 : 1.052, ease=(dress ? .021 : (c.under&1) ? .026 : .034)+c.up, L=dress ? 0 : .3;      // at the waist of a dress, at the top of trousers
     // a metal buckle at the front: a frame with a bar across, standing just proud of the belt
-    const y=top-.0275, [,rz,cz]=hang(y,.3,0), z=cz+rz+ease+bump(0,y,.3)+.003, W=.078, H=.05, t=.011, d=.012;
+    const y=top-.0275, [,rz,cz]=hang(y,L,0), z=cz+rz+ease+bump(0,y,L)+.003, W=.078, H=.05, t=.011, d=.012;
     const metal=new T.MeshStandardMaterial({color:'#d2b76c', metalness:.6, roughness:.34});
     const bar=(w,h,dd,x,yy)=>new T.Mesh(new T.BoxGeometry(w,h,dd).translate(x,yy,z), metal);
-    return [panel(c.m,{top, hem:top-.055, ease, loose:.3, nv:8}),
+    return [panel(c.m,{top, hem:top-.055, ease, loose:L, nv:8}),
       bar(W,t,d,0,y+H/2-t/2), bar(W,t,d,0,y-H/2+t/2),
       bar(t,H-2*t,d,-(W/2-t/2),y), bar(t,H-2*t,d,W/2-t/2,y),
       bar(W*.62,.006,.009,0,y)];
@@ -4687,7 +4708,7 @@ function dress3D(on=wornItems(), pose=state.pose){
   const layer={}, under=Math.max(0,...worn.map(i=>UNTUCKED[i.shape]||0));
   for(const it of worn){
     const n=layer[it.cat]=(layer[it.cat] ?? -1)+1;    // a second top goes over the first
-    const g=garment(it.shape, it.color, n, it.cat==='bottom' ? under : it.shape==='belt' ? (has('outerwear')?1:0)+(under>0?2:0) : 0, it, pose);
+    const g=garment(it.shape, it.color, n, it.cat==='bottom' ? under : it.shape==='belt' ? (has('outerwear')?1:0)+(under>0?2:0)+(oneBit?4:0) : 0, it, pose);
     if(it.cat==='hat') g.position.y=lift;
   }
 }
