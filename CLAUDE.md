@@ -1,8 +1,9 @@
 # Sophie's Closet — working notes
 
-A browser dress-up toy. Sophie uploads photos of her clothes (or pastes a shop
-link), they get cut out of their background automatically, and she tries outfits
-on a 3D mannequin she can spin, or as a collage of the photos. Built for one person; not a product.
+Everything Sophie owns, on one web page. She uploads photos of her clothes (or pastes a shop
+link), they get cut out of their background automatically and hang in her closet, and she tries
+outfits on a 3D mannequin she can spin, or as a collage of the photos. Seeing the whole closet
+comes first; the mannequin stands beside it. Built for one person; not a product.
 
 ## Running it
 
@@ -19,12 +20,12 @@ python3 -m http.server 8000     # then open http://localhost:8000
 ## Tests
 
 ```
-node test/cutout.test.mjs    # background removal + auto-sizing
+node test/cutout.test.mjs    # background removal, clean edges, auto-sizing
 node test/link.test.mjs      # product-image extraction
 node test/shape.test.mjs     # photo -> generic 3D garment + colour
 ```
 
-These are plain node scripts, no framework. `cutout.test.mjs` stubs a software
+These are plain node scripts, no framework; a FAIL line makes them exit 1. `cutout.test.mjs` stubs a software
 canvas so the page's real `quickCut` / `measure` / `autoFit` can run headless; it pulls
 the functions straight out of `index.html` by regex, so **renaming those
 functions breaks the tests** — update the `grab()` calls if you do.
@@ -59,7 +60,8 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   the muscle. Cloth uses the same functions, so it follows the body. `upper()`
   makes tops as one solid with their sleeves. Everything is modelled compact and
   `lengthen()` gives it athletic proportions last, so garment heights in `G` are
-  pre-stretch numbers.
+  pre-stretch numbers. Measure a garment only after it (`boundingBox` is cleared there): measuring before
+  cut the tops off the 3D pictures once.
 - *Turning her* (`wireSpin`): pointer moves set a target, one loop per frame
   eases to it. The empty collage board lies over the canvas, so it must not take
   pointer events in 3D.
@@ -68,7 +70,14 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   `POSE3`) plus `ease`, which is why they fit every pose. To add one: an entry
   in `SHAPES`, a function in `G`, and a line in `PANTS` if it has legs.
 - *No poke-through*: skin under trousers and shoes is discarded in the shader
-  (`cover`), and trousers are trimmed to fit inside an untucked top (`under`).
+  (`cover`), and trousers are trimmed to fit inside an untucked top (`under`). `cover.hat` does the same
+  for hair above a hat, and `cover.over` draws hair from the shoulders down slightly nearer, so it lies
+  over a collar (off under a hood).
+- *Close skirts* (short skirt, slip, mini dress) are `closeSkirt`: solid round both legs, wherever the pose
+  puts them. A `panel()` hangs straight, so a step goes through it; keep it for skirts that flare.
+- *Collars* are cut from the neckline by `upper()` (`g.collar`) and lie on the cloth; `g.facing` binds the
+  edges of an open front. Check any change in all three poses, front and back, on both mannequins: most
+  faults only show in `walk` and `hip`.
 - With no top or bottom on she wears a plain white base layer, never bare skin.
 - One canvas moves between the main stage and the sheet, sized to its host.
   Garments are built once per shape and pose and kept (`garment()`); a colour
@@ -76,13 +85,15 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 - One item per category in 3D (`swapOthersOff`); a dress also swaps with bottoms.
 - If the CDN or WebGL fails it drops to the collage.
 - `face` items have no 3D shape, so they only show in the collage.
-- *Mannequins* (`FIGURES`, `HEADS`, `state.figure`): Sophie, and Juno the fox. One body, so every
-  garment fits both; only the head (and Juno's fur and tail) differ. Both are modelled and painted
+- *Mannequins* (`FIGURES`, `HEADS`, `state.figure`): Sophie, and Nieve the fox. One body, so every
+  garment fits both; only the head (and Nieve's fur and tail) differ. Both are modelled and painted
   in code (`sophieHead`/`sophieFace`, `foxHead`/`foxFace`/`foxTail`): faces are drawn in
   millimetres from the eye line and projected on (`painted`, `faceDecal`). No photo of her is
-  loaded, so nothing private is needed in the deploy. Juno is our own character: keep her that way
-  (slate fur, blaze, ringed tail), don't restyle her into a film's fox. A new figure is a line in
-  `FIGURES` and a function in `HEADS`.
+  loaded, so nothing private is needed in the deploy. Nieve is our own character: an orange
+  coat, white from her cheeks to her chest (`bibAt`, shared by head and body so there's no seam), round ears, blue
+  eyes, dark brown gloves and socks, a white tail tip. Her colours are `FOX`. Keep her our own; don't restyle her
+  into a film's fox. Hats sit `lift` higher on her.
+  A new figure is a line in `FIGURES` and a function in `HEADS`.
 - *Starter pieces* (`starterGarments`) are seeded once per closet
   (`state.starterSeeded`), so deleting one sticks.
 
@@ -98,10 +109,44 @@ Real virtual try-on (draping a product photo onto a body) needs a diffusion
 model on a GPU server: out of scope. An earlier version warped photos onto an
 SVG figure; it is gone, so don't look for `wrapToBody`.
 
-**Layout.** Header, fitting room, library (Closet and Outfits tabs). On phones
-the library scrolls below a fixed fitting room, so she stays in view. Tokens are
-in `:root`: white ground, near-black ink, one cherry accent for the mark and
-destructive actions. Text is sentence case.
+**The look.** Plain on purpose, so her clothes are the picture: white page, black words (Archivo), hairlines.
+No cards, shadows, rounded corners, gradients or icons standing in for words; a control is the word for what
+it does. The one loud thing is the fur (`--print`): on her name, on the letters of the passcode, on
+progress, and behind her if she picks it. Her room is one flat colour (`THEMES.room`). Red is only for
+deleting and errors. An earlier version had cream, brass rails and hangers; it looked generic, so don't bring it back.
+
+**Layout.** Three parts in `#app`: the header with the Closet / Outfits tabs, the library (`#panel`), and the *mirror* (`#mirror`: the fitting room and its settings).
+State is classes on `#app` (`APP`), set only by `layout()`: `.looks` = the Outfits tab, `.beside` =
+the mirror is out, `.docked` = room to keep mannequin, pose, theme and background open under it
+(`roomy`; otherwise they're a popover). On phones the mirror is the top half and the closet scrolls
+under it; it opens with the first piece she taps, and stays away once she closes it (`putAway`).
+`#peek` is the way back. There is one mirror, so never build a second viewer. Words over the mirror turn
+white on dark backgrounds (`.dim`) and get paper under them over fur (`.busy`). Text is sentence case.
+
+**The closet** (`renderCloset`, `RACKS`). Every piece laid out at one scale, rows lined up along the bottom,
+one rack per kind. `sizeOf` gives a piece the area its kind should have next to a T-shirt (`MASS`) and lets
+the picture's own shape decide the rest, so coats are big and belts long and thin. `--cell` is the size she picked.
+- Tiles are kept in `tiles` and touched up; the racks are laid out again only when what is on them
+  changes (`rackKey`). Don't go back to rebuilding on every tap: with 70 photos it flickers.
+- `state.rack`: arrange by type or colour (`SPECTRUM`, via `colorName`), size, photos or 3D models
+  (its own switch, apart from the collage's `state.pics`). Search matches name, type, colour, kind.
+- `evenEdges` smooths the outline of pieces cut from worn photos and recolours the rim from the cloth.
+  New pieces get it at the end of `findOutfit` (never before the look model sees them); older ones in
+  the background, once (`evenAll`, `it.even`). `it.orig` keeps the picture as it came.
+- A coat worn open is cut out as two strips. `torn` spots those (the cut-out covers under 61% of its own
+  outline) and starts them on their 3D picture (`it.pic`); "Use my photo" in the sheet puts the photo back.
+  Of her 62 cut-outs it picks 7, all shredded; the nearest whole one scores .62, so don't raise it.
+- While only starter pieces are there, a note says they're examples and offers to remove them.
+
+**Outfits** (`renderLooks`, `drawFits`). Every saved outfit as photo, figure and pieces. The last two
+are drawn by `figurePicture` and `drawBoard` from what the outfit saved (`lookItems`), never by putting
+it on, so browsing changes nothing; they are kept in `wallPics` until a piece changes. Choosing one
+(`showFit`) does wear it, in the mirror beside the grid: the figure opens it in 3D, the pieces as a
+collage. Its name is editable there; "Change pieces" goes to the closet with it on.
+
+**The first visit** (`teach`, `#coach`). Three lines, learnt by doing: it points at a piece, she taps it and sees it
+on, then it says how to bring in her own. No slides. Once per closet (`state.welcomed`), again from More >
+How it works. The passcode page is dark with one slot per letter, each filling with fur (dark by request).
 
 **Two cutout paths.**
 - `quickCut()` — flood-fill from the image edges, then a second sweep for
@@ -116,6 +161,19 @@ destructive actions. Text is sentence case.
 
 **Auto-sizing** uses the *median* row width of the cut-out, not the bounding
 box — one outstretched sleeve shouldn't set the scale.
+
+**Shop search** (`searchShops`, `#shop`). One box in Add clothes takes words or a link (`isLink`). Shops on
+Shopify (`SHOPS`) answer `/search/suggest.json`, and `/products/<handle>.js` gives a product's exact name and
+all its photos (`shopPiece`), so those are searched in the app; any Shopify link imports that way too. Zara, H&M and
+Uniqlo (`WALLED`) refuse, so they are links to the same search on their own site. To add a shop, check that both
+addresses answer, then add a line to `SHOPS`. The helper (`r.jina.ai`) allows about 20 questions a minute:
+answers are kept (`heard`), and a shop that doesn't answer gets "Try again". Only the words she types are sent.
+- Shops label each piece (`type`). `shopShape` uses the label when the title doesn't say what it is ("Wool Cruiser"), and
+  `askedFor` drops results that are clearly another kind of thing: Allbirds answers "mini skirt" with shoes.
+- `viaProxy` starts the next helper after 2.5 s or on failure, so a dead one no longer costs 20 s.
+- Shop photos are usually worn: `wornColour` reads the cloth where it sits on a body, without skin, and the
+  piece starts on its 3D picture. `wordColour` lets the shop's own colour word win when the two clearly differ.
+  A street photo goes through the clothes finder with `want`, and only the piece she picked is ticked.
 
 **Link import** goes through public CORS proxies because a static page can't
 fetch a shop directly. Pages and images use different chains (`PAGE_PROXIES` /
@@ -197,15 +255,14 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
 
 ## Themes
 
-`THEMES`: cheetah (default), deer, classic. A theme is colour tokens
-(`[data-theme=…]` in the CSS) plus a print. Prints are drawn in `printURL()` from
-a fixed seed as seamless SVG tiles. `[data-print]` turns on the print header,
-passcode page and worn-item borders. Backdrop 0 is always "whatever goes with
-the theme"; a glow fades the print out behind her.
+`THEMES`: cheetah (default), deer, classic. A theme is its fur and the plain colour of her room. The furs
+(`FUR`) are seamless tiles grown hair by hair by `test/fur.py` and inlined; `[data-print]` says one is on.
+Backdrop 0 is always "whatever goes with the theme"; the fur backdrops fade out behind her.
 
 ## Tuning knobs
 
 - `CATS.fit`: width after auto-sizing, i.e. how big a category is next to others.
+- `MASS`: how big each kind of garment is in the closet, next to a T-shirt.
 - `CATS.z`: paint order in the collage.
 - `boardSpot()`: where each category sits in the collage, and its size limit.
 
@@ -217,7 +274,7 @@ her phone and her laptop are separate closets until a backend exists.
 
 ## Done since the first commit
 
-- **Saved looks** — (the Outfits tab) snapshots of pose + backdrop + per-item placement, with a
+- **Saved looks**: (the Outfits tab) snapshots of pose + backdrop + per-item placement, with a
   real thumbnail rendered by the exporter at low res. Applying one tolerates
   items deleted since.
 - **PNG export** — `exportStage(k)` redraws the backdrop and the 3D figure or
@@ -227,8 +284,8 @@ her phone and her laptop are separate closets until a backend exists.
   is the cross-device story until a backend exists. A file may carry `replaces: {oldId: newId|null}`:
   those old items and looks are swapped for the corrected ones, looks she made with them are
   carried over, and the toast offers Undo.
-- **Keyboard**: Esc closes sheets, Enter accepts the compact review, arrows
-  nudge the edited item (shift = coarse).
+- **Keyboard**: Esc closes sheets, then the open outfit; Enter accepts the compact review; arrows
+  nudge the edited item (shift = coarse) and step through outfits.
 - App icon (inline data URIs), iOS home-screen meta, wordmark, empty-state hint.
 
 Deployed on GitHub Pages from `main`: pushing is deploying.
@@ -241,12 +298,13 @@ Deployed on GitHub Pages from `main`: pushing is deploying.
 
 ## Browser drive-through
 
-`test/drive.mjs` runs the whole app in headless Chromium: passcode, both
-imports, 3D shape change, both mannequins, collage drag, photos vs 3D pictures, a corrected file and its Undo, review → editor, looks, shuffle, export and backup downloads,
+`test/drive.mjs` runs the whole app in headless Chromium: passcode, the welcome, both
+imports, racks, search, arranging by colour, putting the mirror away, 3D shape change, both mannequins, collage drag,
+photos vs 3D pictures, the Outfits page, a corrected file and its Undo, review → editor, looks, shuffle, export and backup downloads,
 restore-merge, keyboard, persistence across reload, plus a phone-viewport pass.
 It needs a server (`python3 -m http.server 8070`) and Playwright. It caught a
 shipped bug the unit tests couldn't: a stale closure in `ingest()` had broken
-file upload entirely. Run it before handing over a build.
+file upload entirely. Run it on its own (several browsers at once make it time out), before handing over a build.
 
 ## Things not to do
 

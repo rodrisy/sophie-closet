@@ -29,7 +29,7 @@ console.log('found', out.length);
 out.forEach((u,i)=>console.log(' ', i+1, u));
 
 const has = s => out.some(u=>u.includes(s));
-const t = (name,ok)=>console.log((ok?'PASS  ':'FAIL  ')+name);
+const t = (name,ok)=>{ if(!ok) process.exitCode=1; console.log((ok?'PASS  ':'FAIL  ')+name); };
 console.log('');
 t('og:image picked up',            has('model-front'));
 t('JSON-LD flat-lay picked up',    has('flat-lay'));
@@ -45,3 +45,12 @@ t('tracking pixel filtered',       !has('pixel.gif'));
 t('data: uri ignored',             !out.some(u=>u.startsWith('data:')));
 t('duplicates collapsed',          new Set(out).size === out.length);
 t('capped at 12',                  out.length<=12);
+
+// what real shops put in the way
+const messy = findImages(`<meta property="og:image" content="http://shop.com/cdn/shop/files/shirt.jpg?v=1">
+<script>{"image":["https://shop.com//cdn//shop//files//shirt.jpg?v=1\\u0026width=1920"]}</script>
+<img src="https://shop.com/imagesgoods/1/chip/goods_08_chip.jpg"><img src="https://shop.com/files/US-NEW_ARRIVALS.jpg">
+<img src="https://shop.com/files/back.jpg">`, 'https://shop.com/products/shirt');
+t('swatches and menus left out',   !messy.some(u=>/chip|ARRIVALS/.test(u)) && messy.some(u=>u.includes('back.jpg')));
+t('one photo under two addresses', messy.filter(u=>u.includes('shirt.jpg')).length===1);
+t('always https',                  messy.every(u=>u.startsWith('https:')));

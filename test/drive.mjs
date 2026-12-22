@@ -1,7 +1,8 @@
 import { chromium } from 'playwright';
 const D = new URL('.', import.meta.url).pathname + 'fixtures';
 const errs = [];
-const browser = await chromium.launch();
+process.on('uncaughtException', e=>{ console.log('STOPPED: '+(e.stack||e).split('\n').filter((l,i)=>!i||/drive\.mjs/.test(l)).join(' ')+'\nISSUES:\n'+errs.join('\n')); process.exit(1); });
+const browser = await chromium.launch(process.platform==='darwin' ? {args:['--use-gl=angle','--use-angle=metal','--ignore-gpu-blocklist']} : {});     // the Mac's own GPU: twice as quick
 // ---- phone pass, at the same time as the desktop one ----
 const phone = (async()=>{
 const ph = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
@@ -9,14 +10,26 @@ const pp = await ph.newPage();
 pp.on('pageerror', e => errs.push('phone pageerror: '+e.message));
 await pp.goto('http://localhost:8070/index.html');
 await pp.fill('#code','waterlady'); await pp.press('#code','Enter');
-await pp.waitForSelector('#app.on'); await pp.waitForTimeout(500);
+await pp.waitForSelector('#coach.on'); await pp.waitForTimeout(700);
+await pp.screenshot({path:D+'/shots/08b-phone-welcome.png'});
+await pp.click('#coach .row button'); await pp.waitForTimeout(500);          // Skip
+if(await pp.locator('#coach.on').count()) errs.push('phone: Skip did not end the lesson');
 await pp.screenshot({path:D+'/shots/09-phone.png'});
+if(await pp.locator('#mirror').isVisible()) errs.push('phone: the closet should have the page to itself at first');
+if(!await pp.locator('#peek').isVisible()) errs.push('phone: no way to the mirror');
+await pp.locator('#closet .thumb .wear').nth(1).tap(); await pp.waitForTimeout(400);
+if(!await pp.locator('#mirror').isVisible() || !await pp.locator('#closet .thumb.worn').nth(1).isVisible()) errs.push('phone: trying a piece on did not show her above the closet');
+await pp.tap('#mirrorX');
+await pp.locator('#closet .thumb .wear').nth(0).tap(); await pp.waitForTimeout(400);
+if(await pp.locator('#mirror').isVisible()) errs.push('phone: the mirror came back after being put away');
+if(await pp.evaluate(()=>document.documentElement.scrollWidth>innerWidth || $$('.top button').filter(b=>b.offsetParent).some(b=>{ const q=b.getBoundingClientRect(); return q.left<0||q.right>innerWidth; }))) errs.push('phone: something runs off the side');
 await pp.setInputFiles('#file', D+'/garments/coat.png');
 await pp.waitForSelector('#modal.on',{timeout:8000}); await pp.waitForTimeout(600);
 await pp.screenshot({path:D+'/shots/10-phone-review.png'});
 await pp.click('#askNo'); await pp.waitForTimeout(500);
 await pp.screenshot({path:D+'/shots/11-phone-editor.png'});
 await pp.click('#finDone'); await pp.waitForTimeout(400);
+await pp.tap('#peek');
 await pp.click('#views [data-view="flat"]'); await pp.waitForTimeout(300);
 await pp.screenshot({path:D+'/shots/12-phone-collage.png'});
 if(await pp.evaluate(()=>{ const b=[...document.querySelectorAll('.over.tl > *')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect()); return b.some(q=>q.right>innerWidth-4||q.left<4) || b.some((q,i)=>b.some((o,j)=>j>i && q.left<o.right&&o.left<q.right&&q.top<o.bottom&&o.top<q.bottom)); })) errs.push('phone: the collage buttons overlap or run off the screen');
@@ -24,7 +37,7 @@ await ph.close();
 })().catch(e=>errs.push('phone: '+e.message));
 
 const ctx = await browser.newContext({viewport:{width:1440,height:900}});
-const page = await ctx.newPage();
+const page = await ctx.newPage(); page.setDefaultTimeout(12000);
 page.on('console', m => { if(m.type()==='error') errs.push('console: '+m.text()); });
 page.on('pageerror', e => errs.push('pageerror: '+e.message));
 
@@ -37,10 +50,28 @@ await page.waitForTimeout(300);
 if(await page.locator('#app.on').count()) errs.push('wrong passcode let us in!');
 await page.fill('#code','waterlady'); await page.press('#code','Enter');
 await page.waitForSelector('#app.on');
-await page.waitForTimeout(400);
-await page.screenshot({path:D+'/shots/02-empty.png'});
+// a new visitor learns by doing: put a piece on, see it on her, then bring in your own
+await page.waitForSelector('#coach.on'); await page.waitForTimeout(600);
+await page.screenshot({path:D+'/shots/02-welcome.png'});
+const first=await page.locator('#closet .thumb.here').getAttribute('data-id');
+await page.click('.thumb.here .wear'); await page.waitForTimeout(500);
+if(!await page.evaluate(id=>state.items.find(i=>i.id===id).worn,first)) errs.push('welcome: the piece it points at did not go on');
+if(!/on Sophie/.test(await page.textContent('#coach p'))) errs.push('welcome: trying a piece on did not move it along');
+await page.click('#coach .btn');                                            // Next
+await page.screenshot({path:D+'/shots/02b-welcome-last.png'});
+await page.click('#coach .btn');                                            // Add clothes
+if(!await page.locator('#add.on').isVisible() || await page.locator('#coach.on').count()) errs.push('welcome: did not lead to adding clothes');
+await page.click('#addClose');
+await page.waitForTimeout(300);
+await page.screenshot({path:D+'/shots/02c-first-visit.png'});
 await page.waitForFunction(()=>document.querySelectorAll('#closet .thumb').length===4,null,{timeout:15000});   // the starters
 const base = await page.locator('#closet .thumb').count();   // starter pieces ship with the app
+if(await page.evaluate(()=>$$('.rack').map(r=>r.dataset.rack+$$(`[data-rack=${r.dataset.rack}] .thumb`).length).join())!=='top2,bottom1,shoes1') errs.push('pieces are not on their own rails');
+// the examples can be cleared away in one go, and put back
+await page.click('#sampleOff');
+if(await page.locator('#closet .thumb').count() || !await page.locator('#closet .empty').isVisible()) errs.push('examples were not removed');
+await page.click('#toast button');
+if(await page.locator('#closet .thumb').count()!==base) errs.push('undo did not bring the examples back');
 
 // import the coat -> compact review
 await page.setInputFiles('#file', D+'/garments/coat.png');
@@ -83,7 +114,45 @@ await page.fill('#lookName','fit check');
 await page.press('#lookName','Enter');
 await page.waitForTimeout(800);
 if(!await page.locator('#looks .look').count()) errs.push('look did not save');
-if(!await page.locator('#paneLooks').isVisible()) errs.push('saving did not show the Outfits tab');
+if(!await page.locator('#paneCloset').isVisible()) errs.push('saving an outfit left the closet');
+await page.click('#toast button');                                          // See it
+if(!await page.locator('#paneLooks').isVisible() || !await page.locator('.look.on').count()) errs.push('See it did not open the outfit');
+await page.click('#fitWear');                                               // Change pieces
+if(!await page.locator('#paneCloset').isVisible() || !await page.locator('#mirror').isVisible()) errs.push('Change pieces did not go back to the closet');
+// her name fills the page and is never cut off
+for(const t of ['looks','closet']){
+  await page.click(`[data-tab=${t}]`);
+  if(await page.evaluate(t=>{ const h=$(t==='looks'?'#paneLooks h1':'#paneCloset h1'), r=document.createRange(); r.selectNodeContents(h); const w=r.getBoundingClientRect().width, p=h.parentNode.clientWidth-48; return w>p+4 || w<p*.9; },t)) errs.push('the title does not fit: '+t);
+}
+
+// finding things: by word, by colour, by kind
+await page.fill('#find','jeans');
+if(await page.evaluate(()=>$$('#closet .thumb').length!==state.items.filter(i=>/jeans/i.test(nameOf(i))||i.shape==='straight').length || !$$('#closet .thumb').length)) errs.push('search found the wrong pieces');
+await page.fill('#find','zebra');
+if(!await page.locator('#closet .empty').isVisible()) errs.push('a search with no result says nothing');
+await page.click('#closet .empty button');
+// everything at one scale: a coat is much bigger than a pair of shoes
+if(await page.evaluate(()=>{ const a=sizeOf({cat:'outerwear',shape:'coat'},{w:300,h:500}), b=sizeOf({cat:'shoes',shape:'shoes'},{w:300,h:200}); return a[0]*a[1]<b[0]*b[1]*3; })) errs.push('pieces are not to scale');
+await page.click('#rackBtn'); await page.click('[data-opt=by] [data-v=color]');
+if(await page.evaluate(()=>$$('.rack').map(r=>r.dataset.rack).join()+$$('#closet .thumb').length)!=='clothes,rest'+(base+2)) errs.push('arranging by colour lost pieces');
+await page.waitForTimeout(900); await page.screenshot({path:D+'/shots/05b-by-colour.png'});
+await page.click('[data-opt=pics] [data-v=model]');
+await page.waitForFunction(()=>$$('#closet .thumb').every(d=>d.querySelector('img').src!==state.items.find(i=>i.id===d.dataset.id).src),null,{timeout:15000}).catch(()=>errs.push('closet did not switch to 3D models'));
+await page.click('[data-opt=pics] [data-v=photo]'); await page.click('[data-opt=by] [data-v=type]'); await page.keyboard.press('Escape');
+await page.click('#filters [data-k=shoes]');
+if(await page.evaluate(()=>$$('.rack').map(r=>r.dataset.rack).join())!=='shoes') errs.push('filter did not leave just the shoes');
+await page.click('#filters [data-k=all]');
+// trying things on only touches up the tiles, and the mirror can be put away
+const tile = await page.locator('#closet .thumb').nth(1).elementHandle(), was = await tile.evaluate(e=>e.classList.contains('worn'));
+await page.locator('#closet .thumb .wear').nth(1).click();
+if(await tile.evaluate(e=>!e.isConnected || e.classList.contains('worn'))===was) errs.push('putting a piece on rebuilt the closet or did not mark it');
+await page.locator('#closet .thumb .wear').nth(1).click();
+await page.click('#mirrorX');
+if(await page.locator('#mirror').isVisible() || !await page.locator('#peek').isVisible()) errs.push('the mirror was not put away');
+await page.screenshot({path:D+'/shots/05c-whole-page.png'});
+await page.click('#peek');
+if(!await page.locator('#mirror').isVisible()) errs.push('the mirror did not come back');
+await page.evaluate(()=>applyLook(state.looks[0]));
 
 // wide screen: the settings are docked beside her, no button needed
 if(!await page.locator('#app.docked #dock #scene').isVisible()) errs.push('settings not docked on a wide screen');
@@ -109,7 +178,7 @@ if((await pics()).includes(false)) errs.push('collage is not showing the photos'
 await page.click('#pics [data-pics="model"]');
 await page.waitForFunction(()=>[...document.querySelectorAll('#stage .item')].every(e=>e.src!==state.items.find(i=>i.id===e.dataset.id).src),null,{timeout:15000}).catch(()=>errs.push('collage did not switch to 3D models'));
 await page.screenshot({path:D+'/shots/06b2-collage-models.png'});
-if(await page.evaluate(()=>[...document.querySelectorAll('#closet .thumb img')].some((e,n)=>e.src!==state.items[n].src))) errs.push('closet tiles lost their photos');
+if(await page.evaluate(()=>$$('#closet .thumb').some(d=>d.querySelector('img').src!==state.items.find(i=>i.id===d.dataset.id).src))) errs.push('closet tiles lost their photos');
 await page.click('#pics [data-pics="photo"]');
 if((await pics()).includes(false)) errs.push('collage did not go back to photos');
 await page.click('#views [data-view="3d"]');
@@ -125,7 +194,7 @@ if(Math.abs(y1[0]-y0[0]-1.575)>.1 || Math.abs(y1[1]-y0[1])>.01) errs.push('drag 
 
 // the other mannequin, and back
 await page.click('#figures .btn:nth-child(2)'); await page.waitForTimeout(900);
-if(await page.evaluate(()=>state.figure+Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join())!=='foxfoxwalk,fox') errs.push('Juno the fox did not come: '+await page.evaluate(()=>Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join()));
+if(await page.evaluate(()=>state.figure+Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).sort().join())!=='foxfox,foxwalk') errs.push('Nieve the fox did not come: '+await page.evaluate(()=>Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join()));
 await page.screenshot({path:D+'/shots/06b3-fox.png'});
 await page.click('#figures .btn:nth-child(1)');
 
@@ -144,7 +213,32 @@ await page.click('#addBtn');
 await page.fill('#url','https://www.zara.com/es/en/cardigan-with-faux-fur-trims-p05755128.html');
 await page.click('#grab');
 await page.waitForSelector('#blocked:not([hidden])',{timeout:8000}).catch(()=>errs.push('blocked shop was not explained'));
-await page.click('#addClose');
+await page.fill('#url','https://www.someshop.com/red-cardigan-p123456.html'); await page.click('#grab');
+await page.waitForFunction(()=>!document.querySelector('#blocked').hidden && /Someshop/.test(document.querySelector('#blocked').textContent),null,{timeout:12000}).catch(()=>errs.push('robot check was not noticed'));
+
+// words instead of a link: the shops are searched (stand-ins here; one of them doesn't answer)
+const open = {'access-control-allow-origin':'*','access-control-allow-headers':'*'};
+await page.unroute('https://r.jina.ai/**');
+await page.route('https://cdn.stand-in.test/**', r=>r.fulfill({contentType:'image/svg+xml',headers:open,body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#fff"/><rect x="80" y="90" width="140" height="200" fill="#a33"/></svg>'}));
+await page.route('https://r.jina.ai/**', r=>{
+  const u=r.request().url();
+  if(/allbirds/.test(u)) return r.fulfill({contentType:'text/plain',headers:open,body:'slow down'});
+  if(/\.js$/.test(u)) return r.fulfill({contentType:'text/plain',headers:open,body:JSON.stringify({title:'Red Tee | Cherry',images:['//cdn.stand-in.test/a.svg','//cdn.stand-in.test/b.svg']})});
+  r.fulfill({contentType:'text/plain',headers:open,body:JSON.stringify({resources:{results:{products:[{title:'Red Tee | Cherry',image:'https://cdn.stand-in.test/a.svg',url:'/products/red-tee?_pos=1'},{title:"Men's Red Tee",image:'https://cdn.stand-in.test/a.svg',url:'/products/m'},{title:'Red Cruiser',type:'Shoes',image:'https://cdn.stand-in.test/a.svg',url:'/products/c'}]}}})});
+});
+await page.fill('#url','red tee'); await page.press('#url','Enter');
+await page.waitForFunction(()=>document.querySelector('#shop').classList.contains('on') && document.querySelector('#shopBar').hidden && document.querySelector('.hit'),null,{timeout:15000}).catch(()=>errs.push('shop search never finished'));
+const seen = await page.evaluate(()=>({hits:document.querySelectorAll('.hit').length, name:document.querySelector('.hit b')?.textContent, say:document.querySelector('#shopSay').textContent, own:document.querySelectorAll('#shopMore a[target=_blank]').length}));
+if(seen.hits!==6 || seen.name!=='Red Tee, Cherry' || !/Try again/.test(seen.say) || seen.own!==3) errs.push('shop search showed '+JSON.stringify(seen));
+await page.screenshot({path:D+'/shots/06d-shops.png'});
+await page.locator('#shopTabs button').nth(1).click();
+if(await page.locator('.hit:visible').count()!==1) errs.push('choosing one shop did not narrow the results');
+await page.locator('.hit:visible').click(); await page.waitForSelector('#pick.on',{timeout:8000}).catch(()=>errs.push('a result did not open its photos'));
+if(await page.locator('.cand').count()!==2) errs.push('not every photo of the piece was offered');
+await page.keyboard.press('Escape');
+if(!await page.evaluate(()=>document.querySelector('#shop').classList.contains('on'))) errs.push('Esc did not go back to the results');
+await page.keyboard.press('Escape');
+if(await page.evaluate(()=>!!document.querySelector('.veil.on'))) errs.push('Esc did not close the shop search');
 
 // an outfit photo: pieces reviewed, one left out, one already owned (the models are stubbed: 100 MB)
 await page.evaluate(()=>{
@@ -183,7 +277,13 @@ if(kept.join()!=='true,true,true') errs.push('photo kept with outfit: '+kept);
 await page.click('#looks .snap'); await page.waitForSelector('#snap.on');
 await page.keyboard.press('Escape'); await page.waitForSelector('#snap:not(.on)',{state:'attached'});
 // leave things as the rest of the run expects them
-await page.evaluate(()=>{ state.looks.pop(); state.items.pop(); renderLooks(); renderAll(); save(); });
+if(!await page.locator('.look.on').count() || !await page.locator('#mirror').isVisible()) errs.push('a new outfit photo did not open its outfit');
+await page.evaluate(()=>{ state.looks.pop(); state.items.pop(); renderLooks(); renderAll(); save(); showTab('closet'); });
+
+// a piece cut out before edges were evened gets tidied once, and keeps its original
+const tidy = await page.evaluate(async()=>{ const it=state.items.at(-1), keep={src:it.src,cutMode:it.cutMode}; it.cutMode='outfit'; await evenAll();
+  const r=[it.even===true, it.src!==keep.src, !!it.orig, it.src]; await evenAll(); r[3]=r[3]===it.src; Object.assign(it,keep); delete it.even; renderAll(); return r.join(); });
+if(tidy!=='true,true,true,true') errs.push('tidying old cut-outs: '+tidy);
 
 // shuffle
 await page.click('#shuffle');
@@ -209,7 +309,7 @@ if(n!==base+2) errs.push('restore-merge duplicated items: closet has '+n);
 
 // a corrected file takes the place of older pieces, keeps outfits working, and can be undone
 await page.evaluate(()=>{ window.b4=[state.items.map(i=>i.id).join(),JSON.stringify(state.looks)]; const old=state.items.at(-1);
-  const f=new File([JSON.stringify({app:'sophie-closet',v:1,replaces:{[old.id]:'fixed-1'},state:{items:[{...old,id:'fixed-1',title:'Corrected',cutSrc:old.src,src:'data:image/gif;base64,R0lGODlhAQABAAAAACw=',clean:true}],looks:[]}})],'x.json');
+  const f=new File([JSON.stringify({app:'sophie-closet',v:1,replaces:{[old.id]:'fixed-1'},state:{items:[{...old,id:'fixed-1',title:'Corrected',cutSrc:old.src,src:'data:image/gif;base64,R0lGODlhAQABAAAAACw=',clean:true,even:true}],looks:[]}})],'x.json');
   const t=new DataTransfer(); t.items.add(f); const i=document.querySelector('#restoreFile'); i.files=t.files; i.dispatchEvent(new Event('change')); window.oldSrc=old.src; window.oldId=old.id; });
 await page.waitForSelector('#toast.act');
 const fixed = await page.evaluate(()=>{ const n=state.items.find(i=>i.id==='fixed-1'); return [!!n, n?.src===oldSrc, !n?.cutSrc, state.items.some(i=>i.id===oldId), state.looks.some(l=>l.items.some(x=>x.id===oldId))].join(); });
@@ -217,10 +317,29 @@ if(fixed!=='true,true,true,false,false') errs.push('corrected file: '+fixed);
 await page.click('#toast button');
 if(await page.evaluate(()=>b4[0]!==state.items.map(i=>i.id).join() || b4[1]!==JSON.stringify(state.looks))) errs.push('undoing a corrected file did not put things back');
 
-// apply the saved look
-await page.click('#looks .look .open');
-await page.waitForTimeout(800);
-await page.screenshot({path:D+'/shots/07-look-applied.png'});
+// every outfit on one page: looking changes nothing, choosing puts the mirror beside the grid
+const wearing = ()=>page.evaluate(()=>JSON.stringify([state.items.map(i=>[i.id,i.worn,i.dx,i.dy]),state.pose,state.backdrop,state.view]));
+const wore = await wearing();
+await page.click('[data-tab="looks"]');
+await page.waitForFunction(()=>document.querySelector('.look') && !document.querySelector('#looks .wait'),null,{timeout:30000});
+if(await page.evaluate(()=>$$('.look').length!==state.looks.length || $$('.look').some(c=>c.querySelectorAll('[data-view] img').length!==2))) errs.push('outfits: a picture is missing');
+if(await wearing()!==wore) errs.push('outfits: looking changed what she wears');
+if(await page.locator('#mirror').isVisible()) errs.push('outfits: do not fill the page');
+await page.click('.look [data-view=flat]');
+if(!await page.locator('#mirror').isVisible() || await page.evaluate(()=>state.view)!=='flat') errs.push('outfits: the pieces did not open the collage');
+await page.click('.look [data-view="3d"]');
+if(await page.evaluate(()=>state.view+is3D())!=='3dtrue') errs.push('outfits: the figure did not open in 3D');
+await page.waitForTimeout(300);
+await page.screenshot({path:D+'/shots/13-all-outfits.png'});
+await page.fill('#fitName2','Sunday'); await page.keyboard.press('Enter');
+if(await page.evaluate(()=>state.looks[0].name+$('.look .cap b').textContent)!=='SundaySunday') errs.push('outfits: renaming did not stick');
+await page.keyboard.press('Escape');
+if(await page.locator('#mirror').isVisible() || !await page.locator('#paneLooks').isVisible()) errs.push('outfits: Escape should close the outfit');
+// a deleted outfit comes back with Undo
+await page.hover('.look'); await page.click('.look .x');
+if(await page.locator('.look').count()) errs.push('outfits: not deleted');
+await page.click('#toast button');
+if(await page.locator('.look').count()!==1) errs.push('outfits: undo did not bring it back');
 
 // pencil opens editor; Escape closes it
 await page.click('[data-tab="closet"]');
@@ -236,6 +355,11 @@ await page.reload(); await page.waitForSelector('#app.on');
 await page.waitForTimeout(600);
 const persist = await page.evaluate(()=>({items:document.querySelectorAll('#closet .thumb').length, looks:document.querySelectorAll('#looks .look').length}));
 if(persist.items!==base+2||persist.looks!==1) errs.push('persistence broken: '+JSON.stringify(persist));
+if(await page.locator('#coach.on').count()) errs.push('the welcome came back on the second visit');
+await page.click('#menuBtn'); await page.click('#helloBtn');
+if(!await page.locator('#coach.on').count()) errs.push('How it works did not start the lesson');
+await page.keyboard.press('Escape');
+if(await page.locator('#coach.on').count()) errs.push('Escape did not end the lesson');
 await page.screenshot({path:D+'/shots/08-reloaded.png'});
 await ctx.close();
 
@@ -243,3 +367,4 @@ await phone;
 await browser.close();
 
 console.log(errs.length ? 'ISSUES:\n'+errs.join('\n') : 'ALL CLEAN');
+process.exitCode = errs.length ? 1 : 0;

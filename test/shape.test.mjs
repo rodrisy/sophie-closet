@@ -6,8 +6,8 @@ const fn = name => grab(new RegExp('function '+name+'\\([\\s\\S]*?\\n\\}'));
 const lib = new Function([
   grab(/const SHAPES = \{[\s\S]*?\n\};/), grab(/const words = .*/),
   grab(/const LIN = .*/), grab(/const rgbOf = .*/), grab(/const hexOf = .*/), grab(/const labOf = .*/), grab(/const COLOURS = \{[\s\S]*?\};/), 'let named=null;',
-  ...['shapeFromName','classifySilhouette','toLab','labHex','apart','coloursIn','trueTone','agree','dominantColor','lightOn','colorName','pageTitle'].map(fn),
-  'return {SHAPES, LIN, shapeFromName, classifySilhouette, dominantColor, coloursIn, lightOn, apart, colorName, pageTitle};'].join('\n'))();
+  ...['shapeFromName','shopShape','askedFor','wordColour','classifySilhouette','toLab','labHex','apart','coloursIn','trueTone','agree','dominantColor','lightOn','colorName','pageTitle'].map(fn),
+  'return {SHAPES, LIN, shapeFromName, shopShape, askedFor, wordColour, classifySilhouette, dominantColor, coloursIn, lightOn, apart, colorName, pageTitle};'].join('\n'))();
 
 let bad = 0;
 const is = (label, got, want) => {
@@ -79,6 +79,17 @@ is('title: og wins, shop tail dropped',
   lib.pageTitle(`<meta property="og:title" content="Women's Wide Leg Jeans | Dresses & more">`,'https://s.com/p/1'), "Women's Wide Leg Jeans");
 is('title: falls back to the address',
   lib.shapeFromName(lib.pageTitle('<title>Shop</title>','https://s.com/denim-jacket-p12.html')), 'jacket');
+
+// what a shop calls a piece, when its title doesn't say
+for(const [title,type,want] of [["Women's Wool Cruiser - Natural Black",'Shoes','shoes'],['Alya Skirt','Mini Skirts','mini'],['Alya Skirt','Skirts','midi'],
+  ['Rose Mini Denim Skirt','Skirts','short'],['Natalie','Mini Dresses','minidress'],['Denim Jacket','Coats & Jackets','jacket'],['Jenna','Tops',null],['White shirt',undefined,'shirt']])
+  is('shop label: '+title+' / '+type, lib.shopShape(title,type), want);
+for(const [q,title,type,want] of [['black mini skirt',"Women's Wool Cruiser",'Shoes',false],['black mini skirt','Jenna Lace Top','Tops',false],['black mini skirt','Meadow Dress Black',"Women's Clothing",false],
+  ['black mini skirt','Mini Skort','Skort',true],['black mini skirt','Something','',true],['white shirt','Perfect Basic T Shirt','Tops',true],['black satin','Lola Heel','Shoes',true]])
+  is('search "'+q+'" shows '+title, lib.askedFor(q,title,type), want);
+
+for(const [title,hex,want] of [["Wool Cruiser - Natural Grey (Natural White Sole)",'#6a6b6e','Grey'],['Cruiser - Heather Gray (Black Sole)','#ffffff','Grey'],['Selby Mini Skirt Black','#bd8e70','Black'],['Midi Skirt, Optic White / Black','#101010','White'],['Lola Top','#b42832','Red']])
+  is('colour said: '+title, lib.colorName(lib.wordColour(title,hex)), want);
 
 console.log(bad ? bad+' FAILED' : 'all good');
 process.exit(bad?1:0);

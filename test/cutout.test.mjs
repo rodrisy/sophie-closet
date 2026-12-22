@@ -1,4 +1,5 @@
 /* Minimal software canvas so the page's real cutout code can run in node. */
+const log=console.log; console.log=(...a)=>{ if(/FAIL/.test(a.join(' '))) process.exitCode=1; log(...a); };      // a FAIL line fails the run
 const store = new Map();
 let uid = 0;
 
@@ -63,9 +64,11 @@ const loadImg = s => new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>
 ${grab('autoCrop')}
 ${grab('quickCut')}
 ${grab('measure')}
+${grab('evenEdges')}
+${grab('torn')}
 const CATS = ${src.match(/const CATS = (\{[\s\S]*?\n\});/)[1]};
 ${grab('autoFit')}
-export {quickCut, measure, autoFit, loadImg, CATS};
+export {quickCut, measure, autoFit, evenEdges, torn, loadImg, CATS};
 `;
 fs.writeFileSync(new URL('./.lib.generated.mjs', import.meta.url).pathname, prelude);
 const L = await import(new URL('./.lib.generated.mjs', import.meta.url).pathname);
@@ -97,3 +100,29 @@ console.log('T2 median width measured :', m ? 'PASS ('+m.median+'px)' : 'FAIL');
 const it = { cat:'top', natW:out.width, natH:out.height };
 L.autoFit(it, m);
 console.log('T2 sized to the category :', Math.abs(it.base*m.median - L.CATS.top.fit) < .5 ? 'PASS' : 'FAIL base='+it.base);
+
+/* ---- TEST 3: a ragged, smoky edge is evened out; cloth, colour and size stay ---- */
+{
+  const N=200, p=new Uint8ClampedArray(N*N*4);
+  for(let y=0;y<N;y++) for(let x=0;x<N;x++){
+    const i=(y*N+x)*4, r=Math.sqrt((x-100)**2+(y-100)**2), crumb=x>4&&x<10&&y>4&&y<10;
+    const a = r<60 ? 255 : r<63 ? ((x*7+y*13)%5<2 ? 255 : 40) : r<80 && x<100 ? 70 : crumb ? 255 : 0;       // a red disc, a nibbled rim, haze, a crumb
+    p[i]=r<60?180:240; p[i+1]=r<60?20:240; p[i+2]=r<60?30:240; p[i+3]=a;                                   // the background is pale
+  }
+  const done=L.evenEdges(p,N,N), px=(x,y)=>[...p.slice((y*N+x)*4,(y*N+x)*4+4)];
+  let edge=0, pale=0;
+  for(let i=0;i<N*N;i++) if(p[i*4+3]>60){ edge++; if(p[i*4+1]>110) pale++; }
+  console.log('T3 cloth untouched       :', done && px(100,100).join()==='180,20,30,255' ? 'PASS' : 'FAIL '+px(100,100));
+  console.log('T3 haze and crumb gone   :', px(28,100)[3]===0 && px(7,7)[3]===0 ? 'PASS' : 'FAIL '+px(28,100)+' '+px(7,7));
+  console.log('T3 same size             :', Math.abs(edge/(Math.PI*61*61)-1)<.06 ? 'PASS' : 'FAIL '+edge);
+  console.log('T3 no background on edge :', pale===0 ? 'PASS' : 'FAIL '+pale);
+}
+
+/* ---- TEST 4: a coat worn open leaves two strips, and shows as its 3D picture; a whole piece, or trousers, don't ---- */
+{
+  const piece = inside => { const c=document.createElement('canvas'); c.width=c.height=100; const p=blank(100,100);
+    for(let y=0;y<100;y++) for(let x=0;x<100;x++) if(inside(x,y)) p[(y*100+x)*4+3]=255; c.data=p; return L.torn(c); };
+  console.log('T4 open coat is torn     :', piece((x,y)=>y>5&&y<95&&((x>5&&x<25)||(x>75&&x<95))) ? 'PASS' : 'FAIL');
+  console.log('T4 whole top is not      :', !piece((x,y)=>x>20&&x<80&&y>20&&y<85) ? 'PASS' : 'FAIL');
+  console.log('T4 trousers are not      :', !piece((x,y)=>x>25&&x<75&&y>5&&y<95&&!(y>40&&x>45&&x<55)) ? 'PASS' : 'FAIL');
+}
