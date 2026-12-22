@@ -97,15 +97,15 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   and body so there's no seam). Her colours are `FOX`. Keep her our own; don't restyle her into a film's fox (no yellow
   apple dress, no amber eyes). Hats sit `lift` higher on her, and her ears stand up behind them.
   A new figure is a line in `FIGURES` and a function in `HEADS`.
-- *Her own face* (`realHead`, `state.face`, `who`): ten photos of her face, wrapped onto a plain head, a new one every half second,
+- *Her own face* (`realHead`, `state.face`, `who`): ten photos of her face, each worn as a paper mask, a new one every half second,
   shuffled (`nextFace`; it holds still if the device asks for less motion). It belongs to "You": the Face setting (`#faceOpts`,
   `state.faceOff`) swaps between Photos of you and Drawn, and the photos stay saved either way. The faces are NOT in the repo or on
-  the site, which are public: they come in a closet file (`{state:{face}}`), stay in her browser, and travel in her backups. The
-  setting only shows once they are there. Made with `test/face.mjs` (finds the face, Playwright) then `test/face.py`; photos and
-  results stay in `assets/`, which git ignores. All ten share one head shape, so only the picture is swapped; the first
-  photo should be straight on, and gives the others their eye colour and lipstick. Only use photos where she's wearing makeup, and
-  check that lashes and lips still show afterwards. The plain head is fitted to her face to about 2 mm: if it is changed, check
-  her jaw from the side, or a crease comes back.
+  the site, which are public: they come in a closet file (`{state:{face}}`, `v:3`), stay in her browser, and travel in her backups.
+  The setting only shows once they are there. Made with `test/face.mjs` (finds the face, Playwright) then `test/face.py` (cuts it
+  out); photos and results stay in `assets/`, which git ignores. The photo is never retouched: it is turned level, sized and cut,
+  with a white paper edge, and laid on a sheet bent round a plain head, unlit, so the colours are the photo's. An earlier version
+  blended the photos into the head (`v:1`, `v:2`, ignored now); it looked mushed, so don't bring it back. Only use photos where
+  she's wearing makeup and faces the camera (half turned away, the mask gets a straight side).
 - *A new closet is empty*: nothing of ours is put in it. The empty page offers "Open a closet file" first, because that is how
   Sophie's clothes arrive, and the welcome (`teach`) starts once there is something to tap. Closets from before may still hold
   four drawn examples (ids `starter-…`); the tests open the same four from `test/fixtures/four-pieces.json`.

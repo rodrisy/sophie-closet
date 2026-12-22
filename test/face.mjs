@@ -1,7 +1,7 @@
-// Finds the face in each photo, on this computer. First of two steps to a face for the mannequin:
+// Finds the face in each photo, on this computer. First of two steps to the paper masks the mannequin wears:
 //   node test/face.mjs assets/sophie/found.json straight-on.png other.png ...
 //   python3 test/face.py assets/sophie/found.json assets/sophie/your-face.json
-// The first photo should be sharp, straight on, mouth closed: it gives the skin, eyes and lips. The rest only give the shape.
+// Every photo becomes a mask, so pick clear ones where she faces the camera and has her makeup on.
 // Photos and results stay in assets/, which git ignores. Needs Playwright.
 import { chromium } from 'playwright'; import fs from 'fs';
 const [out,...files]=process.argv.slice(2); if(files.length<1){ console.log('node test/face.mjs out.json photo...'); process.exit(1); }

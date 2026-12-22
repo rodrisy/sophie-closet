@@ -218,14 +218,16 @@ await page.click('#figures .btn:nth-child(2)'); await page.waitForTimeout(900);
 if(await page.evaluate(()=>state.figure+Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).sort().join())!=='foxfox,foxwalk') errs.push('Nieve the fox did not come: '+await page.evaluate(()=>Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join()));
 await page.screenshot({path:D+'/shots/06b3-fox.png'});
 await page.click('#figures .btn:nth-child(1)');
-// her own faces come in a closet file, never with the page (plain ovals stand in for them here)
+// her own faces come in a closet file, never with the page (plain circles stand in for the masks here)
 if(await page.locator('#faceRow').isVisible()) errs.push('a face is offered before one was brought');
 const oval=await page.evaluate(()=>{
-  const n=16, c=document.createElement('canvas'), b=a=>btoa(String.fromCharCode(...new Uint8Array(a.buffer))); c.width=c.height=64; const x=c.getContext('2d');
+  const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d');
   const tex=['#e8bfa5','#d8a58a','#f0ccb4'].map(f=>{ x.clearRect(0,0,64,64); x.fillStyle=f; x.beginPath(); x.arc(32,32,20,0,7); x.fill(); return c.toDataURL(); });
-  return JSON.stringify({app:'sophie-closet',v:1,state:{face:{v:2,eye:[.072,-.126],n,r:b(new Uint16Array(n*n).fill(34000)),w:b(new Uint8Array(n*n).fill(120)),tex}}});
+  return JSON.stringify({app:'sophie-closet',v:1,state:{face:{v:3,w:.18,h:.23,eye:.098,tex}}});
 });
 const clothes=await page.evaluate(()=>state.items.length);
+await page.setInputFiles('#restoreFile', {name:'old.json',mimeType:'application/json',buffer:Buffer.from(oval.replace('"v":3','"v":2'))}); await page.waitForTimeout(500);
+if(await page.evaluate(()=>faces.length || state.face || document.querySelector('#toast').textContent!=='Everything in that file is already here')) errs.push('a face from an old file was not left alone');
 await page.setInputFiles('#restoreFile', {name:'face.json',mimeType:'application/json',buffer:Buffer.from(oval)});
 await page.waitForFunction(()=>v3.bodies.real?.visible,null,{timeout:8000}).catch(()=>errs.push('her own face did not go on the mannequin'));
 if(await page.evaluate(()=>document.querySelector('#figures .on').textContent+document.querySelector('#faceOpts .on').textContent+state.items.length)!=='YouPhotos of you'+clothes) errs.push('her own face: wrong setting marked, or it touched the clothes');
