@@ -91,12 +91,18 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   garment fits both; only the head (and Nieve's fur and tail) differ. Both are modelled and painted
   in code (`sophieHead`/`sophieFace`, `foxHead`/`foxFace`/`foxTail`): faces are drawn in
   millimetres from the eye line and projected on (`painted`, `faceDecal`). No photo of her is
-  loaded, so nothing private is needed in the deploy. Nieve is our own character: an orange
+  loaded for these two, so nothing private is needed in the deploy. Nieve is our own character: an orange
   coat, tall ears dipped in brown (`earAt`), a long snout, two soft white tufts on each cheek, two pale brow spots, blue
   eyes, dark brown gloves and socks, a white tail tip. White runs from her cheeks to her chest (`bibAt`, shared by head
   and body so there's no seam). Her colours are `FOX`. Keep her our own; don't restyle her into a film's fox (no yellow
   apple dress, no amber eyes). Hats sit `lift` higher on her, and her ears stand up behind them.
   A new figure is a line in `FIGURES` and a function in `HEADS`.
+- *You, for real* (`realHead`, `state.face`): her own face from her photos, wrapped onto a plain head. The face is NOT in the
+  repo or on the site, which are public: it comes in a closet file (`{state:{face}}`), stays in her browser, and travels in
+  her backups. The mannequin is only offered once a face is there (`faceImg`). Made with `test/face.mjs` (finds the face,
+  Playwright) then `test/face.py`; photos and results stay in `assets/`, which git ignores. The first photo gives skin, eyes and lips,
+  the rest only the shape. Only use photos where she's wearing makeup. The plain head is fitted to her
+  face to about 2 mm: if it is changed, check her jaw from the side, or a crease comes back.
 - *Starter pieces* (`starterGarments`) are seeded once per closet
   (`state.starterSeeded`), so deleting one sticks.
 
@@ -293,7 +299,10 @@ her phone and her laptop are separate closets until a backend exists.
   nudge the edited item (shift = coarse) and step through outfits.
 - App icon (inline data URIs), iOS home-screen meta, wordmark, empty-state hint.
 
-Deployed on GitHub Pages from `main`: pushing is deploying.
+Her address is https://rodrisy.com/sophie: a copy of `index.html` in the portfolio repo (`../rodrisy2/sophie/index.html`),
+live when that repo's `main` is pushed. This repo's `main` also publishes itself, at rodrisy.github.io/sophie-closet. So a
+release is: push here, copy `index.html` there, commit and push there too. A closet belongs to its address: what she
+saved at one isn't at the other, except through Back up / Open a closet file.
 
 ## Not done yet
 

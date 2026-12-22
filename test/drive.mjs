@@ -209,6 +209,17 @@ await page.click('#figures .btn:nth-child(2)'); await page.waitForTimeout(900);
 if(await page.evaluate(()=>state.figure+Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).sort().join())!=='foxfox,foxwalk') errs.push('Nieve the fox did not come: '+await page.evaluate(()=>Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join()));
 await page.screenshot({path:D+'/shots/06b3-fox.png'});
 await page.click('#figures .btn:nth-child(1)');
+// her own face comes in a closet file, never with the page (a plain oval stands in for it here)
+if(await page.evaluate(()=>[...document.querySelectorAll('#figures .btn')].map(b=>b.textContent).join())!=='You,Nieve the fox') errs.push('a face is offered before one was brought');
+const oval=await page.evaluate(()=>{
+  const n=16, c=document.createElement('canvas'), b=a=>btoa(String.fromCharCode(...new Uint8Array(a.buffer))); c.width=c.height=64; const x=c.getContext('2d'); x.fillStyle='#e8bfa5'; x.beginPath(); x.arc(32,32,20,0,7); x.fill();
+  return JSON.stringify({app:'sophie-closet',v:1,state:{face:{v:1,eye:[.072,-.126],n,r:b(new Uint16Array(n*n).fill(34000)),w:b(new Uint8Array(n*n).fill(120)),tex:c.toDataURL()}}});
+});
+const clothes=await page.evaluate(()=>state.items.length);
+await page.setInputFiles('#restoreFile', {name:'face.json',mimeType:'application/json',buffer:Buffer.from(oval)});
+await page.waitForFunction(()=>state.figure==='real' && v3.bodies.real?.visible,null,{timeout:8000}).catch(()=>errs.push('her own face did not go on the mannequin'));
+if(await page.evaluate(()=>document.querySelector('#figures .on').textContent+state.items.length)!=='You, for real'+clothes) errs.push('her own face: wrong mannequin marked, or it touched the clothes');
+await page.click('#figures .btn:nth-child(1)');
 
 // themes
 if(await page.locator('#sceneBtn').isVisible()) await page.click('#sceneBtn');   // wide screens keep the settings open beside her
@@ -366,6 +377,7 @@ if(await page.locator('#modal.on').count()) errs.push('Escape did not close the 
 await page.reload(); await page.waitForSelector('#app.on');
 await page.waitForTimeout(600);
 const persist = await page.evaluate(()=>({items:document.querySelectorAll('#closet .thumb').length, looks:document.querySelectorAll('#looks .look').length}));
+if(!await page.evaluate(()=>!!faceImg)) errs.push('her own face was forgotten');
 if(persist.items!==base+2||persist.looks!==1) errs.push('persistence broken: '+JSON.stringify(persist));
 if(await page.locator('#coach.on').count()) errs.push('the welcome came back on the second visit');
 await page.click('#menuBtn'); await page.click('#helloBtn');
