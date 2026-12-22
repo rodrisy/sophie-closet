@@ -61,7 +61,7 @@ await page.screenshot({path:D+'/shots/02-welcome.png'});
 const first=await page.locator('#closet .thumb.here').getAttribute('data-id');
 await page.click('.thumb.here .wear'); await page.waitForTimeout(500);
 if(!await page.evaluate(id=>state.items.find(i=>i.id===id).worn,first)) errs.push('welcome: the piece it points at did not go on');
-if(!/on Sophie/.test(await page.textContent('#coach p'))) errs.push('welcome: trying a piece on did not move it along');
+if(!/on you\./.test(await page.textContent('#coach p'))) errs.push('welcome: trying a piece on did not move it along');
 await page.click('#coach .btn');                                            // Next
 await page.screenshot({path:D+'/shots/02b-welcome-last.png'});
 await page.click('#coach .btn');                                            // Add clothes
@@ -124,6 +124,13 @@ await page.click('#toast button');                                          // S
 if(!await page.locator('#paneLooks').isVisible() || !await page.locator('.look.on').count()) errs.push('See it did not open the outfit');
 await page.click('#fitWear');                                               // Change pieces
 if(!await page.locator('#paneCloset').isVisible() || !await page.locator('#mirror').isVisible()) errs.push('Change pieces did not go back to the closet');
+// the app talks to Sophie, not about her
+const about = await page.evaluate(()=>{
+  const all=[], w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT); while(w.nextNode()) if(!/^(SCRIPT|STYLE)$/.test(w.currentNode.parentElement.tagName)) all.push(w.currentNode.data);
+  document.querySelectorAll('[title],[aria-label],[placeholder]').forEach(e=>all.push(e.title,e.getAttribute('aria-label')||'',e.placeholder||''));
+  return all.filter(t=>/\b(she|her|hers|my|mine)\b/i.test(t));
+});
+if(about.length) errs.push('words about her instead of to her: '+about.join(' | '));
 // her name fills the page and is never cut off
 for(const t of ['looks','closet']){
   await page.click(`[data-tab=${t}]`);

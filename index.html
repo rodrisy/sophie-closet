@@ -374,7 +374,7 @@
 
 <div id="gate">
   <h1 class="furry">Sophie’s Closet</h1>
-  <p>Everything she owns, on one page. Tap anything to see it on her.</p>
+  <p>Everything you own, on one page. Tap anything to try it on.</p>
   <form class="slots" id="slots" autocomplete="off">
     <label for="code" class="sr">Passcode</label>
     <input id="code" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="40">
@@ -392,7 +392,7 @@
       <button class="word" id="menuBtn" aria-expanded="false">More</button>
       <div class="pop" id="menu">
         <button id="helloBtn"><b>How it works</b><small>Try it, one step at a time</small></button>
-        <button id="backup"><b>Back up closet</b><small>Saves everything to one file</small></button>
+        <button id="backup"><b>Back up your closet</b><small>Saves everything to one file</small></button>
         <button id="restore"><b>Open a closet file</b><small>Adds to what’s already here</small></button>
       </div>
       <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -454,8 +454,8 @@
         <button class="btn go" id="fitWear">Change pieces</button>
       </div>
       <div id="tray">
-        <span id="trayMsg">Tap anything in the closet to try it on.</span>
-        <div id="worn" role="group" aria-label="What she has on"></div>
+        <span id="trayMsg">Tap anything in your closet to try it on.</span>
+        <div id="worn" role="group" aria-label="What you have on"></div>
         <div id="saveRow"><button class="btn go" id="saveLook">Save outfit</button></div>
         <div id="nameRow" class="off">
           <label class="sr" for="lookName">Outfit name</label>
@@ -549,7 +549,7 @@
       <div class="match"><img id="shapeSrc" alt="Your photo"><p class="only3d">The 3D view uses the closest garment shape, in the colour of your photo.</p><p class="flatOnly">Drag the piece on the board to move it.</p></div>
 
       <div class="ctrl"><label for="itemName">Name</label><input class="field" id="itemName" maxlength="60" spellcheck="false" autocomplete="off"></div>
-      <div class="ctrl" id="itemShots" hidden><label>Photos of her wearing it</label><div class="shots"></div></div>
+      <div class="ctrl" id="itemShots" hidden><label>Photos of you wearing it</label><div class="shots"></div></div>
       <div class="two ctrl">
         <div class="ctrl" style="margin:0"><label for="shape">Type</label><select class="field" id="shape"></select></div>
         <div class="ctrl" style="margin:0"><label for="shapeCol">Colour</label><input type="color" id="shapeCol"></div>
@@ -590,7 +590,8 @@
 const PASSCODE = 'waterlady';
 
 const POSES = {stand:'Standing', hip:'Hip', walk:'Walking'};     // joints are in POSE3
-const FIGURES = {sophie:'Sophie', fox:'Nieve the fox'};                  // heads are in HEADS
+const FIGURES = {sophie:'You', fox:'Nieve the fox'};                     // heads are in HEADS
+const onWho = () => state.figure==='sophie' ? 'you' : FIGURES[state.figure].split(' ')[0];      // the app talks to her: "see it on you"
 
 /* ---------- CATEGORIES ----------
    z    = paint order on the collage
@@ -1469,7 +1470,7 @@ function renderTray(){
   $('#saveLook').hidden = !worn.length;
   const [what,say]=$('#peek').children;                      // the way back to the mirror when it's put away
   what.textContent=worn.map(nameOf).join(', ');
-  say.textContent=worn.length ? 'See it on '+FIGURES[state.figure].split(' ')[0] : 'Open the mirror';
+  say.textContent=worn.length ? 'See it on '+onWho() : 'Open the mirror';
 }
 
 /* ============================================================
@@ -1710,7 +1711,7 @@ function syncSheet(){
   const it = editing; if(!it) return;
   $('#shapeSrc').src = it.src;
   $('#itemName').value = nameOf(it);
-  const cb=$('#cleanPic'); cb.hidden=!SHAPES[it.shape] || !!it.noPhoto; cb.textContent=it.pic==='model' ? 'Use my photo' : 'Use 3D picture';
+  const cb=$('#cleanPic'); cb.hidden=!SHAPES[it.shape] || !!it.noPhoto; cb.textContent=it.pic==='model' ? 'Use your photo' : 'Use 3D picture';
   const shots=looksOf(it), box=$('#itemShots'); box.hidden=!shots.length;
   box.querySelector('.shots').replaceChildren(...shots.map(lk=>{
     const b=document.createElement('button'); b.type='button'; b.title=lk.name; b.setAttribute('aria-label','Photo: '+lk.name);
@@ -2818,7 +2819,7 @@ function renderPieces(){
       <select class="field" aria-label="Type"></select>
       ${p.accent&&SHAPES[p.shape]?`<select class="field pat" aria-label="Pattern in 3D"></select>`:''}
       ${p.rgba&&(isDress(p)||['short','mini','midi'].includes(p.shape))?'<button class="link split" type="button">It’s two pieces: split into top and bottoms</button>':''}
-      ${state.items.length?'<select class="field mine" aria-label="Already in my closet"></select>':''}
+      ${state.items.length?'<select class="field mine" aria-label="Already in your closet"></select>':''}
       ${p.twin?`<label class="twin"><input type="checkbox"${p.same?' checked':''}><span></span></label>`:''}</div>`;
     d.querySelector('img').src=p.src;
     const w=d.querySelector('.wear'), name=d.querySelector('.field'), sel=d.querySelector('select');
@@ -2833,8 +2834,8 @@ function renderPieces(){
     const mine=d.querySelector('.mine');
     if(mine){
       const same=state.items.filter(i=>i.cat===p.cat), rest=state.items.filter(i=>i.cat!==p.cat);
-      mine.append(new Option('New piece, not in my closet',''));
-      for(const i of [...same,...rest]) mine.append(new Option('It’s my '+nameOf(i),i.id));
+      mine.append(new Option('New piece, not in your closet yet',''));
+      for(const i of [...same,...rest]) mine.append(new Option('It’s your '+nameOf(i),i.id));
       mine.value=p.same&&p.twin ? p.twin.id : '';
       mine.onchange=()=>{
         const it=state.items.find(i=>i.id===mine.value);
@@ -2847,14 +2848,14 @@ function renderPieces(){
     const sp=d.querySelector('.split');
     if(sp) sp.onclick=()=>{ const two=splitPiece(p); if(two){ fitNow.pieces.splice(n,1,...two); renderPieces(); } };
     if(p.twin){
-      d.querySelector('.twin span').textContent='It’s my '+nameOf(p.twin)+', already in the closet';
+      d.querySelector('.twin span').textContent='It’s your '+nameOf(p.twin)+', already in your closet';
       d.querySelector('.twin input').onchange=e=>{ p.same=e.target.checked; renderPieces(); };
     }
     host.append(d);
   });
   const used=fitNow.pieces.filter(p=>p.use), fresh=used.filter(p=>!p.same).length;
   $('#fitSave').disabled=!used.length;
-  $('#fitSave').textContent=fitNow.want ? 'Add to closet' : fresh ? `Add ${fresh} piece${fresh>1?'s':''} and save outfit` : 'Save outfit';
+  $('#fitSave').textContent=fitNow.want ? 'Add to your closet' : fresh ? `Add ${fresh} piece${fresh>1?'s':''} and save outfit` : 'Save outfit';
 }
 
 const newId = () => Date.now()+'-'+Math.random().toString(36).slice(2,7);
@@ -3421,7 +3422,7 @@ function renderLooks(){
   const L=$('#looks');
   $('#nLooks').textContent = state.looks.length || '';
   if(!state.looks.length){
-    L.innerHTML='<div class="empty"><b>No outfits yet.</b><p>Put a few pieces on, press Save outfit, and it stays here. A photo of you wearing one works too.</p><div class="row"><button class="btn go">Go to the closet</button><button class="btn">Add a photo</button></div></div>';
+    L.innerHTML='<div class="empty"><b>No outfits yet.</b><p>Put a few pieces on, press Save outfit, and it stays here. A photo of you wearing one works too.</p><div class="row"><button class="btn go">Go to your closet</button><button class="btn">Add a photo</button></div></div>';
     const [a,b]=L.querySelectorAll('button'); a.onclick=()=>showTab('closet'); b.onclick=openAdd;
     if(wallLook) hideFit();
     return;
@@ -4861,12 +4862,11 @@ function teach(n){
   }
   lesson=n; box.classList.toggle('on',n>=0);
   if(n<0){ if(!state.welcomed){ state.welcomed=true; save(); } return; }
-  const doll=FIGURES[state.figure].split(' ')[0];
   if(n===0){
     const name=nameOf(state.items.find(i=>i.id===next.dataset.id));
     next.classList.add('here'); next.scrollIntoView({block:'nearest'});
     say.textContent=`This is your closet: everything you own, on one page. Tap the ${name[0].toLowerCase()+name.slice(1)} to try it on.`;
-  }else if(n===1) say.textContent=`That’s it on ${doll}. Drag her to turn her round, and press Save outfit if you like the look.`;
+  }else if(n===1) say.textContent=`That’s it on ${onWho()}. Drag to see it from every side, and press Save outfit if you like the look.`;
   else say.textContent=mine
     ? 'Search finds a piece by name or colour, and View sorts them. Every look you save is under Outfits.'
     : 'These pieces are only examples. Bring in your own: a photo of one thing, a photo of you in an outfit, or a link from a shop.';

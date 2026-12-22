@@ -125,7 +125,8 @@ the mirror is out, `.docked` = room to keep mannequin, pose, theme and backgroun
 under it; it opens with the first piece she taps, and stays away once she closes it (`putAway`).
 `#peek` is the way back. On phones the settings panel (`#scene`) is moved out to `#app` (`dockScene`): inside
 `#stageWrap`, which hides its overflow, iPhones cut it off, though desktop browsers (Safari too) don't. There is one mirror, so never build a second viewer. Words over the mirror turn
-white on dark backgrounds (`.dim`) and get paper under them over fur (`.busy`). Text is sentence case.
+white on dark backgrounds (`.dim`) and get paper under them over fur (`.busy`). Text is sentence case, and talks to Sophie: "your closet", "try it on", never "her" or "my"
+(`onWho` says "you" or "Nieve"). Only the titles carry her name.
 
 **The closet** (`renderCloset`, `RACKS`). Every piece laid out at one scale, rows lined up along the bottom,
 one rack per kind. `sizeOf` gives a piece the area its kind should have next to a T-shirt (`MASS`) and lets
@@ -138,7 +139,7 @@ the picture's own shape decide the rest, so coats are big and belts long and thi
   New pieces get it at the end of `findOutfit` (never before the look model sees them); older ones in
   the background, once (`evenAll`, `it.even`). `it.orig` keeps the picture as it came.
 - A coat worn open is cut out as two strips. `torn` spots those (the cut-out covers under 61% of its own
-  outline) and starts them on their 3D picture (`it.pic`); "Use my photo" in the sheet puts the photo back.
+  outline) and starts them on their 3D picture (`it.pic`); "Use your photo" in the sheet puts the photo back.
   Of her 62 cut-outs it picks 7, all shredded; the nearest whole one scores .62, so don't raise it.
 - While only starter pieces are there, a note says they're examples and offers to remove them.
 
@@ -239,7 +240,7 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
   shape. A coat the namer missed (fur) is split from the top by `splitLayers` run on the top area.
 - Each saved outfit keeps the photo (`look.photo`, plus `thumb`); an item's "photos of her wearing it"
   are looked up from the looks that contain it (`looksOf`). Every piece in the review can be marked
-  "already in my closet" from a menu, not only when the app suggests it.
+  "already in your closet" from a menu, not only when the app suggests it.
 - The models are cached by the browser (Cache API, `transformers-cache`). `modelsSaved()` decides
   whether to say "downloading"; the worker lives 15 min on desktop, 2 min on touch devices.
 - Items can carry `accent` + `pattern` (see `PATTERNS`: plain, stripes, pinstripes, check, print, trim). Stripes and trim are a shader on the
