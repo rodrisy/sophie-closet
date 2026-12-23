@@ -24,6 +24,7 @@ node test/cutout.test.mjs    # background removal, clean edges, auto-sizing
 node test/link.test.mjs      # product-image extraction
 node test/shape.test.mjs     # photo -> generic 3D garment + colour
 node test/keep.mjs           # her closet can't be lost (needs a server on 8070 and Playwright)
+node test/cloud.mjs          # saving to the cloud and Backup from cloud, on two pretend devices (Playwright)
 ```
 
 These are plain node scripts, no framework; a FAIL line makes them exit 1. `cutout.test.mjs` stubs a software
@@ -291,14 +292,33 @@ Backdrop 0 is always "whatever goes with the theme"; the fur backdrops fade out 
 ## State
 
 IndexedDB, key `state` in database `sophie-closet`. Whole state object, including
-garment images as WebP data URLs (downscaled to 800px on import). Per-device —
-her phone and her laptop are separate closets until a backend exists.
+garment images as WebP data URLs (downscaled to 800px on import). Per-device:
+her phone and her laptop are separate closets, joined through the cloud (see The cloud).
 - *Not losing it*: nothing is written until the closet has been read (`unread`), or a bad start would save an empty closet over
   hers. `DB.go` tries twice, on a fresh connection. A save that fails says so and offers a backup. A second tab takes over what
   the first one saved (`sc-stamp`, `catchUp`).
 - *Safari* clears sites it hasn't seen for a week of use, but not ones on the Home Screen, which have storage of their own. So on
   an iPhone the order is: add to the Home Screen, open it from there, then open the closet file. The empty page says so
   (`mayBeCleared`), and `#keep` reminds her once.
+
+## The cloud
+
+A copy of her closet in a Firebase Realtime Database, so her phone and her laptop can have the same one. `CLOUD` (top
+of the script) is its address; empty, nothing shows and nothing is sent. It is the only database in the Firebase project
+`pepi-recipe-book` (the account had no room for another project), in us-central1. Rules go up with
+`firebase deploy --only database -P pepi-recipe-book`. No accounts, by request: the passcode is all there is, as
+for the page itself.
+- *Up by itself, down only when asked*, by request. Every change is sent a moment later (`send`). Nothing comes down until she
+  presses "Backup from cloud" (`fromCloud`), in More and on the empty page. Don't add listening or polling.
+- `/closets/lucyrules/`: `rec` has one small record per piece, outfit and her face, `pic` each picture once, named by its hash.
+- A record only takes revision r+1 (`database.rules.json`), so a device that is behind is refused, looks at what changed
+  (`look`) and sends both changes together, field by field (`together`). `link.base` (key `link` in IndexedDB) is what this
+  device knows of each record.
+- *Never delete because something is missing*, only because she deleted it (`state.gone`, set by `noteGone` in `save()`). A phone
+  that lost its closet gets it all back. Deleted on one and changed on the other: it stays. Taking things out offers Undo.
+- What she has on, places in the collage (`LOCAL`) and settings stay with each device.
+- Opened from localhost or a file, the page leaves the real cloud alone (`atHome`), so tests can't write into her closet.
+- Changing the passcode means changing it in `database.rules.json` too, and the old copy stays behind under the old name.
 
 ## Done since the first commit
 
@@ -323,9 +343,7 @@ saved at one isn't at the other, except through Back up / Open a closet file.
 
 ## Not done yet
 
-- **Firebase sync** — one closet across her devices. Needs the Firebase console;
-  Firestore + anonymous auth so the passcode box stays as-is but the data isn't
-  world-readable. Backup/restore covers the gap meanwhile.
+- Nothing planned.
 
 ## Browser drive-through
 

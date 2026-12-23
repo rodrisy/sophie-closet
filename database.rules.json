@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "closets": {
+      "lucyrules": {
+        ".read": true,
+        ".write": true,
+        "rec": {
+          "$key": {
+            ".validate": "newData.child('r').isNumber() && (data.exists() ? newData.child('r').val() === data.child('r').val() + 1 : newData.child('r').val() === 1)"
+          }
+        },
+        "pic": {
+          "$hash": { ".validate": "newData.isString() && newData.val().length < 6000000" }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

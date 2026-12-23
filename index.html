@@ -400,6 +400,7 @@
       <button class="btn go" id="addBtn">Add clothes</button>
       <button class="word" id="menuBtn" aria-expanded="false">More</button>
       <div class="pop" id="menu">
+        <button id="fromCloud" hidden><b>Backup from cloud</b><small id="cloudSay">Brings in what’s on your other device</small></button>
         <button id="helloBtn"><b>How it works</b><small>Try it, one step at a time</small></button>
         <button id="backup"><b>Back up your closet</b><small id="backupWhen">Saves everything to one file</small></button>
         <button id="restore"><b>Open a closet file</b><small>Adds to what’s already here</small></button>
@@ -599,6 +600,8 @@
    ============================================================ */
 
 const PASSCODE = 'lucyrules';
+/* The address of the online copy (see THE CLOUD). Left empty, nothing about it shows and nothing is sent. */
+const CLOUD = 'https://pepi-recipe-book-default-rtdb.firebaseio.com';
 
 const POSES = {stand:'Standing', hip:'Hip', walk:'Walking'};     // joints are in POSE3
 const FIGURES = {sophie:'You', fox:'Nieve the fox'};                     // heads are in HEADS; `who` says which one is on
@@ -691,10 +694,12 @@ function toast(msg,ms=2200,action){
 
 /* ---------- STORAGE (IndexedDB) ---------- */
 /* An iPhone, or Safari on a Mac: it clears sites it hasn't seen for a while, but not ones on the Home Screen or in the Dock. */
+const atHome = /^(localhost|127\.|\[::1\]|$)/.test(location.hostname);        // a copy on our own computer, for trying things: it never touches the real cloud
+const hasCloud = !!(CLOUD && window.crypto?.subtle && (!atHome || /localhost/.test(CLOUD)));
 const onIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
 const isSafari = /^((?!Chrome|Chromium|Android|CriOS|FxiOS|EdgiOS).)*Safari/.test(navigator.userAgent);
 const installed = () => navigator.standalone===true || matchMedia('(display-mode: standalone)').matches;
-const mayBeCleared = () => (onIOS || isSafari) && !installed() && location.protocol!=='file:';
+const mayBeCleared = () => !hasCloud && (onIOS || isSafari) && !installed() && location.protocol!=='file:';
 const DB = {
   db:null,
   open(){                                                    // true once it can be used; phones sometimes let go of it in the background
@@ -730,9 +735,12 @@ const DB = {
 };
 /* Nothing is written until the closet has been read, or a bad start would save an empty closet over hers. */
 let unread = true, warned = false;
+let stamp = '';                                               // the save this tab knows about: another tab's is newer if they differ
+const stamped = () => { try{ return localStorage.getItem('sc-stamp')||''; }catch(_){ return stamp; } };
 const save = async () => {
+  if(!unread) noteGone();
   const ok = !unread && await DB.set('state', JSON.parse(JSON.stringify(state)));
-  if(ok){ warned=false; try{ localStorage.setItem('sc-stamp',Date.now()+'-'+Math.random()); }catch(_){} }          // tells another open tab
+  if(ok){ warned=false; stamp=Date.now()+'-'+Math.random(); try{ localStorage.setItem('sc-stamp',stamp); }catch(_){} sendSoon(); }          // the stamp tells another open tab
   else if(!warned){
     warned=true;
     unread ? toast("Your saved closet can't be reached right now, so changes aren't being kept.",20000,{label:'Try again',fn:()=>location.reload()})
@@ -1542,10 +1550,13 @@ function renderCloset(){
   if(list.length) return c.replaceChildren(...racks.map(rackHTML));
   c.innerHTML=all.length
     ? `<div class="empty"><b>Nothing like that in here.</b><p>Try a colour or a type, like “red” or “skirt”.</p><div class="row"><button class="btn">Show everything</button></div></div>`
+    : hasCloud
+    ? `<div class="empty"><b>Your closet is empty.</b><p>Press Backup from cloud to bring in everything you’ve saved. Or start with a photo of something you own.</p><div class="row"><button class="btn go">Backup from cloud</button><button class="btn">Add clothes</button></div><p style="margin-top:18px">Were you sent a closet file? <button class="link">Open it here</button>.</p></div>`
     : `<div class="empty"><b>Your closet is empty.</b><p>Were you sent a closet file? Open it, and everything in it goes here. Or start with a photo of something you own.</p>${mayBeCleared() ? `<p class="first">Do this first, so your closet is never lost: ${onIOS ? 'tap Share, then Add to Home Screen' : 'choose File, then Add to Dock'}, and open it from there. Safari can clear a page it hasn’t seen for a week.</p>` : ''}<div class="row"><button class="btn go">Open a closet file</button><button class="btn">Add clothes</button></div></div>`;
-  const [one,two]=c.querySelectorAll('button');
-  one.onclick=all.length ? ()=>{ seek=$('#find').value=''; catFilter='all'; renderCloset(); } : ()=>$('#restoreFile').click();
+  const [one,two,three]=c.querySelectorAll('button');
+  one.onclick=all.length ? ()=>{ seek=$('#find').value=''; catFilter='all'; renderCloset(); } : hasCloud ? fromCloud : ()=>$('#restoreFile').click();
   if(two) two.onclick=openAdd;
+  if(three) three.onclick=()=>$('#restoreFile').click();
 }
 $('#find').oninput=e=>{ seek=e.target.value; renderCloset(); };
 $$('#rackOpts [data-opt] .btn').forEach(b=>b.onclick=()=>{
@@ -3610,8 +3621,7 @@ $('#restoreFile').onchange = e => {
         const met=faces.length, was=state.face; state.face=d.state.face; await readFace();
         newFace=JSON.stringify(was)!==JSON.stringify(state.face);
         if(!faces.length){ state.face=was; await readFace(); throw new Error('no picture in the face'); }
-        if(v3?.bodies.real){ v3.root.remove(v3.bodies.real); delete v3.bodies.real; }
-        if(v3) v3.sig=''; wallPics.clear();
+        newHead();
         if(!(d.state.items||[]).length){ state.figure='sophie'; state.faceOff=false; buildUI(); renderAll(); renderLooks(); save(); return toast('Your face is on the mannequin. To take it off, look under Face.',7000); }
         if(!met){ state.figure=FIGURES[d.state.figure] ? d.state.figure : 'sophie'; state.faceOff=!!d.state.faceOff; }
         buildUI();
@@ -4270,6 +4280,10 @@ const who = () => state.figure==='sophie' && faces.length && !state.faceOff ? 'r
 async function readFace(){
   faces=[]; deck=[]; if(!(state.face?.v>=3)) return;          // before that they were blended into the head, and looked it
   try{ faces=await Promise.all(state.face.tex.map(async src=>{ const im=new Image(); im.src=src; await im.decode(); return im; })); }catch(e){ console.warn(e); }
+}
+function newHead(){                                          // the face has changed: the head is made again
+  if(v3?.bodies.real){ v3.root.remove(v3.bodies.real); delete v3.bodies.real; }
+  if(v3) v3.sig=''; wallPics.clear();
 }
 function nextFace(){                                         // all of them once before any comes back, and never the same twice running
   const m=v3?.faceMat; if(!m || faces.length<2) return false;
@@ -5113,6 +5127,8 @@ async function enter(shut=true){                             // shut: the passco
   try{ saved = await DB.get('state'); unread = false; }
   catch(err){ console.warn(err); }                           // save() says so, and leaves what is there alone
   if(saved) state = Object.assign(state, saved);
+  stamp=stamped(); if(hasCloud && !unread) link = await DB.get('link').then(l=>l||{base:{}},()=>null);
+  had=keysHere(); $('#fromCloud').hidden=!hasCloud;
   state.rack = {by:'type',size:'m',pics:'photo',...state.rack};
   if(!POSES[state.pose]) state.pose='stand';
   await readFace();
@@ -5136,13 +5152,208 @@ let behind = false;
 async function catchUp(){
   if(!behind || unread || document.hidden || $('.veil.on')) return;
   behind=false;
-  try{ const s=await DB.get('state'); if(!s) return; state=Object.assign(state,s); }catch(_){ return; }
+  const at=stamped();
+  try{ const s=await DB.get('state'); if(!s) return; state=Object.assign(state,s); stamp=at; had=keysHere(); }catch(_){ return; }
   await readFace(); if(!FIGURES[state.figure]) state.figure='sophie';
   buildUI(); renderAll(); renderLooks();
 }
 addEventListener('storage',e=>{ if(e.key==='sc-stamp'){ behind=true; catchUp(); } });
 addEventListener('focus',catchUp); document.addEventListener('visibilitychange',catchUp);
 
+
+/* ============================================================
+   THE CLOUD
+   A copy of her closet in a Firebase Realtime Database, talked to with plain fetch. No accounts: the passcode is its name.
+   Every change goes up by itself (send). Nothing comes down until she presses Backup from cloud (fromCloud).
+     rec/<key>    one small record per piece, outfit, and her face: {r: revision, n: order, j: the thing as JSON}, or
+                  {r, gone:true}. The database only takes revision r+1, so a device that is behind can't write over news: it is
+                  refused, looks at what changed, and sends both changes together.
+     pic/<hash>   each picture once, named by what is in it; records point at them. A rename sends a few bytes, not a photo.
+   link.base[key] = {r, j, c}: the revision this device knows, the piece as it was here then, and as it was in the cloud if that
+   differed. Nothing is ever deleted because it is missing here, only because she deleted it (state.gone), so a phone that lost
+   its closet gets it all back. What she has on, and the settings, stay with each device.
+   ============================================================ */
+const LOCAL=['worn','dx','dy','scale','rot'], REF='#pic:';
+let link=null, waiting=false, busy=false, sendTimer=0, tries=0, had=new Set();
+const keyOf = (kind,id) => kind+'_'+String(id).replace(/[^\w-]/g,c=>'~'+c.charCodeAt(0).toString(16));       // names Firebase accepts
+const mineToo = it => !/^starter-/.test(it.id);              // our examples stay out of it
+function keysHere(){ return new Set([...state.items.filter(mineToo).map(i=>keyOf('i',i.id)), ...(state.looks||[]).filter(l=>l.id).map(l=>keyOf('l',l.id))]); }
+function noteGone(){                                         // what was here a moment ago and isn't now, she deleted. Undo takes it back
+  if(!link) return;
+  const now=keysHere(), gone=state.gone??={};
+  for(const k of had) if(!now.has(k)) gone[k]=Date.now();
+  for(const k of now) delete gone[k];
+  had=now;
+}
+
+/* Pictures are named by their content. */
+const hashes=new Map(), isPic=v=>v.length>200 && v.startsWith('data:');
+async function nameAll(){
+  const todo=new Set(), look=v=>{ if(typeof v==='string'){ if(isPic(v) && !hashes.has(v)) todo.add(v); } else if(v && typeof v==='object') Object.values(v).forEach(look); };
+  if(hashes.size>1500) hashes.clear();
+  look(state.items); look(state.looks); look(state.face);
+  for(const v of todo){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)); hashes.set(v,[...new Uint8Array(b)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('')); }
+}
+function pack(o,skip=[]){                                    // always written the same way, so two versions can be compared
+  const f=(v,top)=>{
+    if(typeof v==='string'){ if(!isPic(v)) return v; if(!hashes.has(v)) throw new Error('picture without a name'); return REF+hashes.get(v); }
+    if(Array.isArray(v)) return v.map(x=>f(x));
+    if(!v || typeof v!=='object') return v;
+    const r={}; for(const k of Object.keys(v).sort()) if(v[k]!==undefined && !(top && skip.includes(k))) r[k]=f(v[k]);
+    return r;
+  };
+  return JSON.stringify(f(o,true));
+}
+const refsIn = j => ((j||'').match(/#pic:[0-9a-f]{32}/g)||[]).map(x=>x.slice(REF.length));
+function shelf(){                                            // everything here, as records
+  const m=new Map();
+  state.items.forEach((it,n)=>mineToo(it) && m.set(keyOf('i',it.id),{n,j:pack(it,LOCAL)}));
+  state.looks.forEach((l,n)=>l.id && m.set(keyOf('l',l.id),{n,j:pack(l)}));
+  if(state.face?.v>=3) m.set('f_face',{n:0,j:pack(state.face)});
+  return m;
+}
+/* Both changed it: each field from whoever changed that field, and from here if both did. */
+function together(base,here,there){
+  const [b,h,t]=[base,here,there].map(j=>JSON.parse(j||'{}')), out={}, same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+  for(const k of [...new Set([...Object.keys(t),...Object.keys(h)])].sort()){ const v=same(h[k],b[k]) ? t[k] : h[k]; if(v!==undefined) out[k]=v; }
+  return JSON.stringify(out);
+}
+
+async function cloud(path,q='',opt){
+  let r; try{ r=await fetch(`${CLOUD}/closets/${PASSCODE}${path}.json${q && '?'+q}`,opt); }catch(_){ throw new Error('offline'); }
+  if(!r.ok) throw new Error(r.status===401||r.status===403 ? 'refused' : 'cloud said '+r.status);
+  return r.status===204 ? null : r.json();
+}
+const patch = (path,o) => cloud(path,'print=silent',{method:'PATCH',body:JSON.stringify(o)});
+const alone = fn => navigator.locks ? navigator.locks.request('sc-cloud',fn) : fn();          // one open tab at a time
+
+/* ---- up, by itself, a moment after every change ---- */
+function sendSoon(ms=1500){
+  if(!link) return;
+  waiting=true; clearTimeout(sendTimer); sendTimer=setTimeout(send,ms);
+}
+async function send(){
+  if(!link || !waiting) return;
+  if(busy) return sendSoon(500);
+  waiting=false; busy=true;
+  try{ await alone(sendAll); tries=0; }
+  catch(e){ if(e.message!=='offline') console.warn(e); waiting=true; clearTimeout(sendTimer); sendTimer=setTimeout(send,Math.min(300000,8000*2**tries++)); }
+  finally{ busy=false; sayCloud(); }
+}
+async function sendAll(){
+  link=await DB.get('link')||{base:{}};
+  if(stamped()!==stamp){ behind=true; await catchUp(); if(behind || stamped()!==stamp) return sendSoon(2000); }         // another tab saved since
+  await nameAll();
+  if(!Object.keys(link.base).length && shelf().size) await look();              // the first time: it may be in the cloud already
+  for(let go=0;go<5;go++){
+    const here=shelf(), out=new Map(), base=link.base;
+    for(const [k,H] of here){ const B=base[k]; if(!B) out.set(k,{r:1,n:H.n,j:H.j}); else if(B.gone || B.j!==H.j) out.set(k,{r:B.r+1,n:H.n,j:B.c ? together(B.j,H.j,B.c) : H.j}); }
+    for(const k of Object.keys(state.gone||{})) if(!here.has(k) && base[k] && !base[k].gone) out.set(k,{r:base[k].r+1,gone:true});
+    if(!out.size) break;
+    await sendPics(out);
+    const all=Object.fromEntries([...out].map(([k,v])=>['rec/'+k,v]));
+    for(const h of await unused(out)) all['pic/'+h]=null;
+    try{ await patch('',all); }
+    catch(e){ if(e.message!=='refused' || go===4) throw e; await look(); continue; }             // the other device was first: look, and send both
+    for(const [k,v] of out) if(v.gone) delete state.gone[k];
+    for(const [k,v] of out) base[k]=v.gone ? {r:v.r,gone:true} : {r:v.r,j:here.get(k).j,...(v.j!==here.get(k).j && {c:v.j})};
+    link.at=Date.now(); await DB.set('link',link);
+    await nameAll();
+  }
+  await DB.set('link',link);
+}
+/* Learn what the records in the cloud are now. Changes nothing here: that waits for the button. */
+async function look(){
+  const there=await cloud('/rec')||{}, base=link.base; await nameAll(); const here=shelf();
+  for(const k of Object.keys(base)) if(!there[k]) delete base[k];
+  for(const [k,T] of Object.entries(there)){
+    const H=here.get(k), B=base[k], known=B && !B.gone ? B : null;
+    if(B?.r===T.r) continue;
+    if(T.gone) base[k]=!H || B?.gone || (known && known.j!==H.j) ? {r:T.r,gone:true} : {r:T.r,j:H.j};                    // changed here since: it goes back up
+    else if(H) base[k]=H.j===T.j ? {r:T.r,j:H.j} : {r:T.r,j:known ? known.j : H.j,c:T.j};
+    else if(state.gone?.[k] && !B?.gone){ if(known && (known.c||known.j)!==T.j){ delete state.gone[k]; delete base[k]; } else base[k]={r:T.r,j:T.j}; }       // deleted here but changed there: it stays
+  }
+}
+async function sendPics(out){                                // before the records that point at them
+  const want=new Set(), old=new Set(); for(const [k,v] of out){ refsIn(v.j).forEach(h=>want.add(h)); const B=link.base[k]; if(B && !B.gone) refsIn(B.c||B.j).forEach(h=>old.add(h)); }
+  for(const h of old) want.delete(h);
+  if(!want.size) return;
+  for(const h of Object.keys(await cloud('/pic','shallow=true')||{})) want.delete(h);
+  const all=[...hashes].filter(([,h])=>want.has(h)); let batch={}, size=0;
+  for(let i=0;i<all.length;i++){
+    const [v,h]=all[i]; batch[h]=v; size+=v.length;
+    if(size>1500000 || i===all.length-1){ sayCloud(`Saving to the cloud, ${i+1} of ${all.length} pictures`); await patch('/pic',batch); batch={}; size=0; }
+  }
+}
+async function unused(out){                                  // pictures nothing points at any more
+  const drop=new Set(); for(const [k,v] of out){ const B=link.base[k], now=refsIn(v.j); if(B && !B.gone) refsIn(B.c||B.j).forEach(h=>now.includes(h) || drop.add(h)); }
+  if(!drop.size) return drop;
+  for(const v of out.values()) refsIn(v.j).forEach(h=>drop.delete(h));
+  for(const [k,T] of Object.entries(await cloud('/rec')||{})) if(!out.has(k)) refsIn(T.j).forEach(h=>drop.delete(h));
+  return drop;
+}
+
+/* ---- down, only when she asks ---- */
+async function fromCloud(){
+  closePops();
+  if(!link) return toast("Your saved closet can't be reached right now. Try opening the page again.",6000);
+  if(busy){ toast('Saving to the cloud first…',60000); while(busy) await new Promise(r=>setTimeout(r,200)); }
+  busy=true; toast('Looking in the cloud…',60000);
+  try{ await alone(bringAll); }
+  catch(e){ if(e.message!=='offline') console.warn(e); toast('The cloud can’t be reached. Check your internet and try again.',6000); }
+  finally{ busy=false; sayCloud(); }
+}
+async function bringAll(){
+  link=await DB.get('link')||{base:{}};
+  if(stamped()!==stamp){ behind=true; await catchUp(); }
+  const there=await cloud('/rec')||{};
+  if(!Object.values(there).some(T=>!T.gone) && !Object.keys(link.base).length) return toast(state.items.length ? 'Nothing is in the cloud yet. What’s here is on its way up.' : 'Nothing is in the cloud yet.',5000);
+  await nameAll();
+  const pics=new Map([...hashes].map(([v,h])=>[h,v])), need=new Set(), here0=shelf();
+  for(const [k,T] of Object.entries(there)) if(!T.gone && here0.get(k)?.j!==T.j) refsIn(T.j).forEach(h=>pics.has(h) || need.add(h));
+  const list=[...need]; let done=0;
+  await Promise.all([1,2,3,4,5].map(async()=>{ for(let h; h=list.shift();){ const v=await cloud('/pic/'+h); if(v) pics.set(h,v); toast(`Bringing your closet, ${++done} of ${need.size}`,60000); } }));
+  await nameAll();
+  // from here to the end of the loops nothing waits, so nothing she does can fall in between
+  const before={items:state.items.map(i=>({...i})),looks:state.looks.map(l=>({...l}))}, here=shelf(), base=link.base, fresh=[], n={i:0,l:0,changed:0,gone:0}; let face=false;
+  const items=new Map(state.items.map(i=>[keyOf('i',i.id),i])), looks=new Map(state.looks.filter(l=>l.id).map(l=>[keyOf('l',l.id),l]));
+  for(const k of here.keys()) if(!there[k]) delete base[k];                     // only here: it goes up next
+  for(const [k,T] of Object.entries(there)){
+    const H=here.get(k), B=base[k], known=B && !B.gone ? B : null, kind=k[0], was=kind==='i' ? items.get(k) : looks.get(k);
+    if(T.gone){
+      const mine=H && (B?.gone || (known && known.j!==H.j));                    // changed or put back here since it was deleted there: it stays
+      if(H && !mine){ n.gone++; if(kind==='i') state.items=state.items.filter(i=>i!==was); else state.looks=state.looks.filter(l=>l!==was); }
+      base[k]={r:T.r,gone:true}; continue;
+    }
+    if(H?.j===T.j){ base[k]={r:T.r,j:T.j}; continue; }
+    if(!H && state.gone?.[k] && !B?.gone && !(known && (known.c||known.j)!==T.j)){ base[k]={r:T.r,j:T.j}; continue; }                 // deleted here a moment ago
+    if(!refsIn(T.j).every(h=>pics.has(h))) continue;         // a picture is still on its way up
+    const j=H && known && known.j!==H.j ? together(known.j,H.j,T.j) : T.j;
+    base[k]={r:T.r,j:T.j}; if(H?.j===j) continue;
+    const o=JSON.parse(j,(_,v)=>typeof v==='string' && v.startsWith(REF) ? pics.get(v.slice(REF.length)) : v);
+    if(kind==='f'){ state.face=o; face=true; }
+    else if(was){ n.changed++; for(const f of Object.keys(was)) if(!(f in o) && !(kind==='i' && LOCAL.includes(f))) delete was[f]; Object.assign(was,o); }
+    else{ n[kind]++; fresh.push([T.n,kind,kind==='i' ? {...o,dx:0,dy:0,scale:1,rot:0,worn:false} : o]); }
+  }
+  fresh.sort((a,b)=>a[0]-b[0]).forEach(([,kind,o])=>(kind==='i' ? state.items : state.looks).push(o));
+  had=keysHere(); link.at=Date.now();
+  await save(); await DB.set('link',link); keepSafe();
+  if(face){ await readFace(); newHead(); buildUI(); }
+  if(wallLook && !state.looks.includes(wallLook)) hideFit();
+  wallPics.clear(); renderAll(); renderLooks(); evenAll(); warmUp();
+  const say=(k,w)=>k ? [k+' '+w+(k>1?'s':'')] : [], came=[...say(n.i,'piece'),...say(n.l,'outfit')].join(' and ');
+  if(came && !state.welcomed){ toast(''); return teach(0,came); }
+  const what=[came && came+' added',n.changed && n.changed+' updated',n.gone && n.gone+' taken out'].filter(Boolean).join(', ');
+  toast(what || 'You already have everything that’s in the cloud',what ? 8000 : 4000,n.changed+n.gone ? {label:'Undo',fn:()=>{ state.items=before.items; state.looks=before.looks; wallPics.clear(); renderAll(); renderLooks(); save(); }} : undefined);
+}
+function sayCloud(now){
+  const at=link?.at && new Date(link.at), day=at && at.toDateString()===new Date().toDateString() ? 'at '+at.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) : at && 'on '+at.toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+  $('#cloudSay').textContent = now || (waiting && tries ? 'Waiting for the internet to save your changes' : 'Brings in what’s on your other device'+(at ? '. Last saved '+day : ''));
+}
+$('#fromCloud').onclick=fromCloud;
+$('#menuBtn').addEventListener('click',()=>{ if(!busy) sayCloud(); });
+addEventListener('online',()=>{ if(waiting) sendSoon(0); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden && waiting) send(); });      // she's putting her phone away: send it now
 
 const slots = $('#slots');
 slots.insertAdjacentHTML('afterbegin', PASSCODE.split('').map(()=>'<span class="slot"></span>').join(''));
