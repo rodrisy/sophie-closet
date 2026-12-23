@@ -23,6 +23,7 @@ python3 -m http.server 8000     # then open http://localhost:8000
 node test/cutout.test.mjs    # background removal, clean edges, auto-sizing
 node test/link.test.mjs      # product-image extraction
 node test/shape.test.mjs     # photo -> generic 3D garment + colour
+node test/keep.mjs           # her closet can't be lost (needs a server on 8070 and Playwright)
 ```
 
 These are plain node scripts, no framework; a FAIL line makes them exit 1. `cutout.test.mjs` stubs a software
@@ -43,7 +44,7 @@ still no bundler needed.
 ## How it works
 
 **3D view (the default).** three.js, pinned and pulled from a CDN on first use,
-so still one file. Nobody wears the photo: each item is matched to one of 29
+so still one file. Nobody wears the photo: each item is matched to one of 32
 generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 "a hoodie like that one", not a replica.
 - *Matching* (`matchShape`): words in the file name or product title first, then
@@ -56,6 +57,9 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   shapes blended in a distance field, then meshed with surface nets. That is
   what makes shoulders and hips seamless. Avoid `Math.hypot` in there; it is
   slow enough to notice.
+- *Speed*: `add` skips blocks of space too far from a solid to matter, so the box it is given must really hold the solid
+  (`limb` measures its widest point; a box too small shaves it flat and leaves broken points, which happened to Nieve's tail).
+  `warmUp` builds the figure a part at a time while she looks at her clothes, so the first tap on a phone is quick.
 - *Curves*: `TORSO` is the rings, `bump()` adds bust and glutes, `armR`/`legR`
   the muscle. Cloth uses the same functions, so it follows the body. `upper()`
   makes tops as one solid with their sleeves. Everything is modelled compact and
@@ -80,7 +84,10 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 - *Collars* are cut from the neckline by `upper()` (`g.collar`) and lie on the cloth; `g.facing` binds the
   edges of an open front. Check any change in all three poses, front and back, on both mannequins: most
   faults only show in `walk` and `hip`.
-- With no top or bottom on she wears a plain white base layer, never bare skin.
+- With no top or bottom on she wears a plain white base layer, never bare skin. It is trimmed under an untucked top like
+  trousers are (`under`, `hemAt`), and hides the skin under it (`cover.legs`).
+- *Heels* tip the foot, so the body is built again for them (`inHeels`, key ending `^`) and she stands `RISE` higher.
+- *Shoulder bag* (`shoulderbag`) is its own shape; `bag` is the tote.
 - One canvas moves between the main stage and the sheet, sized to its host.
   Garments are built once per shape and pose and kept (`garment()`); a colour
   change only repaints.
@@ -253,7 +260,7 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
   "already in your closet" from a menu, not only when the app suggests it.
 - The models are cached by the browser (Cache API, `transformers-cache`). `modelsSaved()` decides
   whether to say "downloading"; the worker lives 15 min on desktop, 2 min on touch devices.
-- Items can carry `accent` + `pattern` (see `PATTERNS`: plain, stripes, pinstripes, check, print, trim). Stripes and trim are a shader on the
+- Items can carry `accent` + `pattern` (see `PATTERNS`: plain, stripes, pinstripes, check, animal print, floral, colour blocks, sequins, trim). Stripes and trim are a shader on the
   cloth material (`stripeable`); on shoes the accent is the sole and laces. Detected by `patternOf`,
   editable in the sheet and in the review. Shapes added: `flats`, `cap`, `belt`.
 - *Pictures*: `it.src` is always the photo cut-out. 3D pictures are drawn when needed and kept only in
@@ -286,6 +293,12 @@ Backdrop 0 is always "whatever goes with the theme"; the fur backdrops fade out 
 IndexedDB, key `state` in database `sophie-closet`. Whole state object, including
 garment images as WebP data URLs (downscaled to 800px on import). Per-device —
 her phone and her laptop are separate closets until a backend exists.
+- *Not losing it*: nothing is written until the closet has been read (`unread`), or a bad start would save an empty closet over
+  hers. `DB.go` tries twice, on a fresh connection. A save that fails says so and offers a backup. A second tab takes over what
+  the first one saved (`sc-stamp`, `catchUp`).
+- *Safari* clears sites it hasn't seen for a week of use, but not ones on the Home Screen, which have storage of their own. So on
+  an iPhone the order is: add to the Home Screen, open it from there, then open the closet file. The empty page says so
+  (`mayBeCleared`), and `#keep` reminds her once.
 
 ## Done since the first commit
 
@@ -304,8 +317,8 @@ her phone and her laptop are separate closets until a backend exists.
 - App icon (inline data URIs), iOS home-screen meta, wordmark, empty-state hint.
 
 Her address is https://rodrisy.com/sophie: a copy of `index.html` in the portfolio repo (`../rodrisy2/sophie/index.html`),
-live when that repo's `main` is pushed. This repo's `main` also publishes itself, at rodrisy.github.io/sophie-closet. So a
-release is: push here, copy `index.html` there, commit and push there too. A closet belongs to its address: what she
+live when that repo's `main` is pushed. `icon.png` (Home Screen icon) and `preview.png` (the picture in a sent link) go next to it. This repo's `main` also publishes itself, at rodrisy.github.io/sophie-closet. So a
+release is: push here, copy `index.html`, `icon.png` and `preview.png` there, commit and push there too. A closet belongs to its address: what she
 saved at one isn't at the other, except through Back up / Open a closet file.
 
 ## Not done yet
