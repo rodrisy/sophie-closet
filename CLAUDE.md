@@ -24,6 +24,7 @@ node test/cutout.test.mjs    # background removal, clean edges, auto-sizing
 node test/link.test.mjs      # product-image extraction
 node test/shape.test.mjs     # photo -> generic 3D garment + colour
 node test/keep.mjs           # her closet can't be lost (needs a server on 8070 and Playwright)
+node test/welcome.mjs        # the present and the tour, by mouse, finger and keyboard (server on 8070, Playwright)
 node test/cloud.mjs          # saving to the cloud and Backup from cloud, on two pretend devices (Playwright)
 ```
 
@@ -126,7 +127,7 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   blended the photos into the head (`v:1`, `v:2`, ignored now); it looked mushed, so don't bring it back. Only use photos where
   she's wearing makeup and faces the camera (half turned away, the mask gets a straight side).
 - *A new closet is empty*: nothing of ours is put in it. The empty page offers "Open a closet file" first, because that is how
-  Sophie's clothes arrive, and the welcome (`teach`) starts once there is something to tap. Closets from before may still hold
+  Sophie's clothes arrive, and the tour points at Backup from cloud. Closets from before may still hold
   four drawn examples (ids `starter-…`); the tests open the same four from `test/fixtures/four-pieces.json`.
 
 **Collage view** lays the photos themselves out like a flat-lay. The Photos / 3D models switch
@@ -185,9 +186,22 @@ it on, so browsing changes nothing; they are kept in `wallPics` until a piece ch
 (`showFit`) does wear it, in the mirror beside the grid: the figure opens it in 3D, the pieces as a
 collage. Its name is editable there; "Change pieces" goes to the closet with it on.
 
-**The first visit** (`teach`, `#coach`). Three lines, learnt by doing: it points at a piece, she taps it and sees it
-on, then it says how to bring in her own. No slides. Once per closet (`state.welcomed`), again from More >
-How it works. The passcode page is dark with one slot per letter, each filling with fur (dark by request).
+**The first visit** (`gift`, `teach`, the section THE FIRST VISIT). First a present: snow, Nieve and Señorita, the message he
+wrote her (`MESSAGE`, his words, don't tidy them), a box she opens, and her clothes on a line. Then a tour of the real page (`STOPS`): one of
+the two says what to do, the red nose (`#nose`) hops to it, she does it, and it goes on.
+- *Characters* are SVG drawn in code (`CAST`): one drawing each, and a mood is a class (`wave`, `point`, `hold`, `cheer`, `sad`, `dance`…).
+- *A stop* has `if`, `go`, `now` (who, words, where), `done`, `well` and `bye`. `watch` looks every 140 ms at what is true on the page, so she can
+  do things her own way and nothing is locked. A new part of the site gets a line in `STOPS` and in `test/welcome.mjs`.
+- *The practice photo* (`JUMPER`, `#print1`) is dragged into Add clothes and goes through `ingest` like any photo. Its piece is always
+  `practice-jumper` and never goes to the cloud (`mineToo`), so trying the tour doesn't add it to her closet elsewhere. Outfits saved on the tour do go up.
+  Its background is a strong blue on purpose: on a pale one `quickCut` took the cream reindeer out as well.
+- `#gift`, `#coach`, `#nose` and `#print1` are outside `#app`, which goes `inert` under a dialog. `sit` keeps the words off what she needs; on
+  phones a dialog gives way to them (`--told`). With less motion everything still runs: timing is timers, never `animationend`.
+- Once per device: `sc-been` in localStorage (`opened`, `done`), `state.opened`, `state.welcomed`, `state.tour` (where to carry on). Tests that aren't
+  about it set `sc-been` to `done` first. More has both again: Your present, How it works.
+- It is the one place that may be playful (pale blue `#cfe0ea`, snow, a photo with a shadow). The rest keeps to The look.
+
+The passcode page is dark with one slot per letter, each filling with fur (dark by request).
 
 **Two cutout paths.**
 - `quickCut()` — flood-fill from the image edges, then a second sweep for
@@ -365,7 +379,7 @@ saved at one isn't at the other, except through Back up / Open a closet file.
 
 ## Browser drive-through
 
-`test/drive.mjs` runs the whole app in headless Chromium: passcode, the welcome, both
+`test/drive.mjs` runs the whole app in headless Chromium: passcode, an empty closet, both
 imports, racks, search, arranging by colour, putting the mirror away, 3D shape change, both mannequins, collage drag,
 photos vs 3D pictures, the moves, the places, the Outfits page, a corrected file and its Undo, review → editor, looks, shuffle, export and backup downloads,
 restore-merge, keyboard, persistence across reload, plus a phone-viewport pass.

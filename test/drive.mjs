@@ -6,6 +6,7 @@ const browser = await chromium.launch(process.platform==='darwin' ? {args:['--us
 // ---- phone pass, at the same time as the desktop one ----
 const phone = (async()=>{
 const ph = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+await ph.addInitScript(()=>localStorage.setItem('sc-been','done'));          // the present and the tour have their own test: welcome.mjs
 const pp = await ph.newPage();
 pp.on('pageerror', e => errs.push('phone pageerror: '+e.message));
 await pp.goto('http://localhost:8070/index.html');
@@ -13,10 +14,8 @@ await pp.fill('#code','lucyrules'); await pp.press('#code','Enter');
 await pp.waitForSelector('#closet .empty'); await pp.waitForTimeout(400); await pp.screenshot({path:D+'/shots/08a-phone-empty.png'});
 if(await pp.locator('#coach.on').count() || await pp.evaluate(()=>state.items.length+state.looks.length)) errs.push('phone: a new closet is not empty');
 await pp.setInputFiles('#restoreFile', D+'/four-pieces.json');
-await pp.waitForSelector('#coach.on'); await pp.waitForTimeout(700);
-await pp.screenshot({path:D+'/shots/08b-phone-welcome.png'});
-await pp.click('#coach .row button'); await pp.waitForTimeout(500);          // Skip
-if(await pp.locator('#coach.on').count()) errs.push('phone: Skip did not end the lesson');
+await pp.waitForSelector('#closet .thumb'); await pp.waitForTimeout(500);
+if(await pp.locator('#coach.on, #gift.on').count()) errs.push('phone: the welcome came back');
 await pp.screenshot({path:D+'/shots/09-phone.png'});
 if(await pp.locator('#mirror').isVisible()) errs.push('phone: the closet should have the page to itself at first');
 if(!await pp.locator('#peek').isVisible()) errs.push('phone: no way to the mirror');
@@ -45,6 +44,7 @@ await ph.close();
 })().catch(e=>errs.push('phone: '+e.message));
 
 const ctx = await browser.newContext({viewport:{width:1440,height:900}});
+await ctx.addInitScript(()=>localStorage.setItem('sc-been','done'));          // the present and the tour have their own test: welcome.mjs
 const page = await ctx.newPage(); page.setDefaultTimeout(12000);
 page.on('console', m => { if(m.type()==='error') errs.push('console: '+m.text()); });
 page.on('pageerror', e => errs.push('pageerror: '+e.message));
@@ -64,19 +64,10 @@ await page.screenshot({path:D+'/shots/01b-empty.png'});
 if(await page.locator('#coach.on').count() || await page.evaluate(()=>state.items.length+state.looks.length)) errs.push('a new closet is not empty');
 const [picker]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.click('#closet .empty .btn.go')]);
 await picker.setFiles(D+'/four-pieces.json');
-// then a new visitor learns by doing: put a piece on, see it on her, then bring in your own
-await page.waitForSelector('#coach.on'); await page.waitForTimeout(600);
-await page.screenshot({path:D+'/shots/02-welcome.png'});
-const first=await page.locator('#closet .thumb.here').getAttribute('data-id');
-await page.click('.thumb.here .wear'); await page.waitForTimeout(500);
-if(!await page.evaluate(id=>state.items.find(i=>i.id===id).worn,first)) errs.push('welcome: the piece it points at did not go on');
-if(!/on you\./.test(await page.textContent('#coach p'))) errs.push('welcome: trying a piece on did not move it along');
-await page.click('#coach .btn');                                            // Next
-await page.screenshot({path:D+'/shots/02b-welcome-last.png'});
-await page.click('#coach .btn');                                            // Add clothes
-if(!await page.locator('#add.on').isVisible() || await page.locator('#coach.on').count()) errs.push('welcome: did not lead to adding clothes');
-await page.click('#addClose');
-await page.waitForTimeout(300);
+await page.waitForSelector('#closet .thumb'); await page.waitForTimeout(500);
+const first=await page.evaluate(()=>{ const c=i=>{ const l=labOf(i.color||'#888888'); return l[1]**2+l[2]**2; }; return state.items.filter(i=>!i.worn).sort((a,b)=>c(b)-c(a))[0].id; });
+await page.click(`.thumb[data-id="${first}"] .wear`); await page.waitForTimeout(500);
+if(!await page.evaluate(id=>state.items.find(i=>i.id===id).worn,first)) errs.push('a tap did not put a piece on');
 await page.screenshot({path:D+'/shots/02c-first-visit.png'});
 await page.waitForFunction(()=>document.querySelectorAll('#closet .thumb').length===4,null,{timeout:15000});   // the four pieces in that file
 const base = await page.locator('#closet .thumb').count();
@@ -419,7 +410,7 @@ await page.waitForTimeout(600);
 const persist = await page.evaluate(()=>({items:document.querySelectorAll('#closet .thumb').length, looks:document.querySelectorAll('#looks .look').length}));
 if(!await page.evaluate(()=>faces.length===3 && who()==='real')) errs.push('her own face was forgotten');
 if(persist.items!==base+2||persist.looks!==1) errs.push('persistence broken: '+JSON.stringify(persist));
-if(await page.locator('#coach.on').count()) errs.push('the welcome came back on the second visit');
+if(await page.locator('#coach.on, #gift.on').count()) errs.push('the welcome came back on the second visit');
 await page.click('#menuBtn'); await page.click('#helloBtn');
 if(!await page.locator('#coach.on').count()) errs.push('How it works did not start the lesson');
 await page.keyboard.press('Escape');

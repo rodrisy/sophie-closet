@@ -35,7 +35,7 @@ const web=http.createServer((q,s)=>{ s.writeHead(200,{'Content-Type':'text/html'
 const br=await chromium.launch({args:['--use-gl=angle','--use-angle=metal','--ignore-gpu-blocklist']});
 const PHONE={viewport:{width:390,height:780},deviceScaleFactor:2,hasTouch:true,isMobile:true};
 const device=async(name,opt={},file='index.html')=>{
-  const cx=await br.newContext(opt); await cx.addInitScript(()=>sessionStorage.setItem('sc-in','1'));
+  const cx=await br.newContext(opt); await cx.addInitScript(()=>{ sessionStorage.setItem('sc-in','1'); localStorage.setItem('sc-been','done'); });
   const open=async()=>{ const pg=await cx.newPage(); pg.setDefaultTimeout(12000); pg.on('pageerror',e=>ok(name+': no page error',false,e.message)); await pg.goto(`http://localhost:${PORT+1}/${file}`); await pg.waitForSelector('#closet .empty,#closet .thumb'); return pg; };
   return {cx,open,pg:await open()};
 };
@@ -64,8 +64,8 @@ try{
   ok('each picture once',Object.keys(cloud().pic).length===new Set(await a.evaluate(()=>[...state.items.flatMap(i=>[i.src,i.orig]),state.looks[0].thumb].filter(v=>v?.startsWith('data:')&&v.length>200))).size);
 
   const P=await device('phone',PHONE); let b=P.pg; log=[]; await b.waitForTimeout(2500);
-  ok('a phone asks for nothing by itself',!log.length && await b.evaluate(()=>state.items.length)===0,log.join()); await b.click('#closet .empty .btn.go');
-  ok('Backup from cloud brings the closet',await until(b,()=>state.items.length===4&&state.looks.length===1&&!busy)); ok('piece for piece the same',await same(a,b)); ok('with nothing on yet',await b.evaluate(()=>state.items.every(i=>!i.worn))); ok('and the welcome says what came',/^4 pieces and 1 outfit are in your closet/.test(await b.textContent('#coach p')),await b.textContent('#coach p')); await b.evaluate(()=>teach(-1)); await sent(b);
+  ok('a phone asks for nothing by itself',!log.length && await b.evaluate(()=>state.items.length)===0,log.join()); await b.evaluate(()=>teach(STOPS.findIndex(x=>x.id==='cloud'))); await b.waitForTimeout(300); ok('the tour points at the button',/Press Backup from cloud/.test(await b.textContent('#coach p'))); await b.click('#closet .empty .btn.go');
+  ok('Backup from cloud brings the closet',await until(b,()=>state.items.length===4&&state.looks.length===1&&!busy)); ok('piece for piece the same',await same(a,b)); ok('with nothing on yet',await b.evaluate(()=>state.items.every(i=>!i.worn))); ok('and the tour says what came',await until(b,()=>/^4 pieces and 1 outfit, all hung up/.test(document.querySelector('#coach p').textContent)),await b.textContent('#coach p')); await b.evaluate(()=>teach(-1)); await sent(b);
 
   log=[]; await edit(a,'mine.0/x',{title:'Favourite hoodie'}); await sent(a); ok('a new name goes up without any picture',log.length===1 && /^PATCH  1 /.test(log[0]) && +log[0].split(' ').pop()<3000,log.join('; '));
   await b.bringToFront(); await b.waitForTimeout(2500); ok('and does not come down by itself',!await has(b,'Favourite hoodie')); await pull(b); ok('until she presses the button',await has(b,'Favourite hoodie') && /1 updated/.test(await toast(b)) && (await b.locator('.tag').allTextContents()).includes('Favourite hoodie'),await toast(b));

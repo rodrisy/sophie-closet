@@ -4,8 +4,8 @@ import { chromium } from 'playwright'; import fs from 'fs';
 const br=await chromium.launch({args:['--use-gl=angle','--use-angle=metal','--ignore-gpu-blocklist']}), F=new URL('./fixtures/four-pieces.json',import.meta.url).pathname;
 const IP={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',viewport:{width:390,height:780},deviceScaleFactor:2,hasTouch:true,isMobile:true};
 let bad=0; const ok=(n,c,x='')=>{ if(!c) bad++; console.log(c?'ok  ':'FAIL',n,x); };
-const open=async(cx,init)=>{ const pg=await cx.newPage(); pg.on('pageerror',e=>ok('no page error',false,e.message)); await pg.addInitScript(()=>sessionStorage.setItem('sc-in','1')); if(init) await pg.addInitScript(init); await pg.goto('http://localhost:8070/index.html'); await pg.waitForSelector('#closet .empty,#closet .thumb'); return pg; };
-const fill=async pg=>{ await pg.setInputFiles('#restoreFile',F); await pg.waitForFunction(()=>state.items.length===4); await pg.evaluate(()=>teach(-1)); await pg.waitForTimeout(400); };
+const open=async(cx,init)=>{ const pg=await cx.newPage(); pg.on('pageerror',e=>ok('no page error',false,e.message)); await pg.addInitScript(()=>{ sessionStorage.setItem('sc-in','1'); localStorage.setItem('sc-been','done'); }); if(init) await pg.addInitScript(init); await pg.goto('http://localhost:8070/index.html'); await pg.waitForSelector('#closet .empty,#closet .thumb'); return pg; };
+const fill=async pg=>{ await pg.setInputFiles('#restoreFile',F); await pg.waitForFunction(()=>state.items.length===4); await pg.waitForTimeout(400); };
 const n=pg=>pg.evaluate(async()=>{ const s=await DB.get('state').catch(()=>null); return s?.items?.length??-1; }), toast=pg=>pg.evaluate(()=>document.querySelector('#toast').classList.contains('on')?document.querySelector('#toast').textContent:'');
 await Promise.all([
  (async()=>{ const cx=await br.newContext(), a=await open(cx); await fill(a); await a.close();
