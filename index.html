@@ -507,7 +507,7 @@
       <button class="word" id="menuBtn" aria-expanded="false">More</button>
       <div class="pop" id="menu">
         <button id="fromCloud" hidden><b>Backup from cloud</b><small id="cloudSay">Brings in what’s on your other device</small></button>
-        <button id="helloBtn"><b>How it works</b><small>Señorita and Nieve show you around</small></button>
+        <button id="helloBtn"><b>How it works</b><small>Señorita and Mrs. Fox show you around</small></button>
         <button id="giftBtn"><b>Your present</b><small>Open it again</small></button>
         <button id="backup"><b>Back up your closet</b><small id="backupWhen">Saves everything to one file</small></button>
         <button id="restore"><b>Open a closet file</b><small>Adds to what’s already here</small></button>
@@ -717,8 +717,8 @@ const CLOUD = 'https://pepi-recipe-book-default-rtdb.firebaseio.com';
 
 const POSES = {stand:'Standing', hip:'Hip', walk:'Step'};        // joints are in POSE3
 const MOVES = {walk:'Walking', dance:'Dancing', minion:'Minion dance'};     // steps are in STEPS; state.move is '' when she stands still
-const FIGURES = {sophie:'You', fox:'Nieve the fox', senorita:'Señorita the reindeer'};                     // heads are in HEADS; `who` says which one is on
-const onWho = () => state.figure==='sophie' ? 'you' : FIGURES[state.figure].split(' ')[0];      // the app talks to her: "see it on you"
+const FIGURES = {sophie:'You', fox:'Mrs. Fox', senorita:'Señorita the reindeer'};                     // heads are in HEADS; `who` says which one is on
+const onWho = () => state.figure==='sophie' ? 'you' : FIGURES[state.figure].replace(/ the .*$/,'');      // the app talks to her: "see it on you"
 
 /* ---------- CATEGORIES ----------
    z    = paint order on the collage
@@ -5665,7 +5665,7 @@ const seen=q=>{ const e=typeof q==='string' ? $$(q).find(e=>e.getClientRects().l
 const bright=i=>{ const l=labOf(i.color||'#888888'); return i.noPhoto || i.pic==='model' ? -1 : Math.sqrt(l[1]**2+l[2]**2); };      // a real photo, in a clear colour
 const adding=()=>$('#add').classList.contains('on'), settings=()=>!!seen('#moves'), elsewhere=()=>!!BACKDROPS[state.backdrop]?.photo;
 const STOPS=[
-  {id:'hello', now:()=>['','senorita','I’m Señorita, and that was Nieve. We’ll show you around. Just follow the red nose!',null,{next:'Let’s go'}]},
+  {id:'hello', now:()=>['','senorita','I’m Señorita, and that was Mrs. Fox. We’ll show you around. Just follow the red nose!',null,{next:'Let’s go'}]},
   {id:'cloud', if:()=>hasCloud && !state.items.length, go:()=>{ tour.bare=false; },
     now:()=>busy ? ['coming','nieve','Here they come. Mind your head!',null,{mood:'cheer'}]
       : ['press','senorita','Your clothes are already here, folded up in the cloud. Press Backup from cloud to hang them up.',['#closet .empty .btn.go']],

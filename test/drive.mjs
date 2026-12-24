@@ -206,7 +206,7 @@ if(Math.abs(y1[0]-y0[0]-1.575)>.1 || Math.abs(y1[1]-y0[1])>.01) errs.push('drag 
 
 // the other mannequin, and back
 await page.click('#figures .btn:nth-child(2)'); await page.waitForTimeout(900);
-if(await page.evaluate(()=>state.figure+Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).sort().join())!=='foxfox,foxwalk') errs.push('Nieve the fox did not come: '+await page.evaluate(()=>Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join()));
+if(await page.evaluate(()=>state.figure+Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).sort().join())!=='foxfox,foxwalk') errs.push('Mrs. Fox did not come: '+await page.evaluate(()=>Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).join()));
 await page.screenshot({path:D+'/shots/06b3-fox.png'});
 await page.click('#figures .btn:nth-child(1)');
 // her own faces come in a closet file, never with the page (plain circles stand in for the masks here)
@@ -226,7 +226,7 @@ const shown=await page.evaluate(async()=>{ const r=[]; for(let i=0;i<34;i++){ co
 if(new Set(shown).size!==3 || shown.length<6 || shown.length>9) errs.push('the faces do not change every half second: '+shown);
 await page.click('#faceOpts .btn:nth-child(2)'); await page.waitForTimeout(300);
 if(await page.evaluate(()=>!v3.bodies.sophie.visible || v3.bodies.real.visible || !state.face)) errs.push('taking the face off did not bring back the drawn one, or lost the photos');
-await page.click('#figures .btn:nth-child(2)'); if(await page.locator('#faceRow').isVisible()) errs.push('Nieve was offered her face');
+await page.click('#figures .btn:nth-child(2)'); if(await page.locator('#faceRow').isVisible()) errs.push('Mrs. Fox was offered her face');
 await page.click('#figures .btn:nth-child(1)'); await page.click('#faceOpts .btn:nth-child(1)'); await page.waitForTimeout(300);
 if(await page.evaluate(()=>!v3.bodies.real.visible)) errs.push('the face did not go back on');
 await page.click('#figures .btn:nth-child(1)');
