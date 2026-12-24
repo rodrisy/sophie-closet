@@ -240,6 +240,27 @@ await page.click('#figures .btn:nth-child(1)'); await page.click('#faceOpts .btn
 if(await page.evaluate(()=>!v3.bodies.real.visible)) errs.push('the face did not go back on');
 await page.click('#figures .btn:nth-child(1)');
 
+// Señorita the reindeer, and everybody moving: walking, dancing, the minion dance
+const upright=()=>page.evaluate(()=>Object.keys(v3.bodies).filter(k=>v3.bodies[k].visible).sort().join()), clock=()=>page.evaluate(()=>v3.clock);
+await page.click('#poses .btn:nth-child(1)'); await page.click('#figures .btn:nth-child(3)'); await page.waitForTimeout(900);
+if(await upright()!=='senorita,senoritastand') errs.push('Señorita did not come: '+await upright());
+await page.screenshot({path:D+'/shots/06b4-senorita.png'});
+const c0=await clock(); await page.waitForTimeout(300); if(await clock()!==c0) errs.push('she moves while standing still');
+const knee=()=>page.evaluate(()=>v3.root.getObjectByProperty('isSkinnedMesh',true)?.skeleton.bones.map(b=>b.matrixWorld.elements.slice(12,15).map(n=>n.toFixed(3))).join());
+for(const n of [1,2,3]){ await page.click(`#moves .btn:nth-child(${n})`); await page.waitForTimeout(700); const a=[await clock(),await knee()]; await page.waitForTimeout(350); const b=[await clock(),await knee()]; if(!(b[0]>a[0])||!a[1]||a[1]===b[1]) errs.push('move '+n+' does not move her'); await page.screenshot({path:D+`/shots/06b5-move${n}.png`}); }
+await page.click('#figures .btn:nth-child(1)'); await page.waitForTimeout(700); if(!(await upright()).includes('move')&&!(await upright()).includes('real')) errs.push('changing the mannequin stopped the dance: '+await upright());
+await page.click('#mirrorX'); await page.waitForTimeout(300); const c1=await clock(); await page.waitForTimeout(400); if(await clock()!==c1) errs.push('she dances on behind a closed mirror');
+await page.click('#peek'); await page.waitForTimeout(600); if(!(await clock()>c1)) errs.push('she did not dance on when the mirror came back');
+// places: the photo loads, is credited, and is in the picture she saves
+await page.click('#backdrops .place:nth-of-type(12)'); await page.waitForTimeout(700);
+const place=await page.evaluate(async()=>{ const bad=[]; for(const b of BACKDROPS.filter(b=>b.photo)){ const r=await fetch(b.photo); if(!r.ok||!b.by||!b.lic||!/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(b.page)) bad.push(b.name); } const c=await exportStage(.5), d=c.getContext('2d').getImageData(0,0,c.width,40).data, s=new Set(); for(let i=0;i<d.length;i+=40) s.add(d[i]>>4|(d[i+2]>>4)<<4); return {bad:bad.join(),name:BACKDROPS[state.backdrop].name,colours:s.size,credit:$('#photoBy').offsetParent?$('#photoBy').textContent:''}; });
+if(place.bad) errs.push('places with no photo or credit: '+place.bad);
+if(place.name!=='Barcelona'||!/^Photo: Magnificus/.test(place.credit)) errs.push('Barcelona was not picked or credited: '+JSON.stringify(place));
+if(place.colours<6) errs.push('the place is not in the saved picture ('+place.colours+' colours)');
+await page.click('#moves .btn.on'); await page.waitForTimeout(600); if(await page.evaluate(()=>state.move||state.pose!=='stand')) errs.push('pressing the move again did not stop it');
+await page.click('#moves .btn:nth-child(2)'); await page.click('#poses .btn:nth-child(3)'); await page.waitForTimeout(500); if(await page.evaluate(()=>state.move||state.pose!=='walk')) errs.push('a pose did not stop the dance');
+await page.click('#backdrops button:nth-of-type(1)'); if(await page.locator('#photoBy').isVisible()) errs.push('a photo credit stayed behind');
+
 // themes
 if(await page.locator('#sceneBtn').isVisible()) await page.click('#sceneBtn');   // wide screens keep the settings open beside her
 await page.click('#themes button:nth-child(2)');

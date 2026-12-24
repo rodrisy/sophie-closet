@@ -7,7 +7,7 @@ comes first; the mannequin stands beside it. Built for one person; not a product
 
 ## Running it
 
-It is one static file. Open `index.html` in a browser — no build, no server, no
+It is one static file, plus the background photos in `places/`. Open `index.html` in a browser — no build, no server, no
 dependencies. The passcode is `lucyrules`.
 
 For link import to work the page needs a real origin (`file://` is fine for
@@ -83,8 +83,8 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 - *Dresses*: `dress` flares, `slimdress` (Fitted dress) follows the body, `slip` has straps, `minidress` is short. Without
   a word to go by, `hemFlare` tells them apart: hem width over waist width, under `SLIM` is close-fitting (real photos: 1.2 and 2.8).
 - *Collars* are cut from the neckline by `upper()` (`g.collar`) and lie on the cloth; `g.facing` binds the
-  edges of an open front. Check any change in all three poses, front and back, on both mannequins: most
-  faults only show in `walk` and `hip`.
+  edges of an open front. Check any change in all three poses, moving, front and back, on all the mannequins: most
+  faults only show in `walk`, `hip` and the dances.
 - With no top or bottom on she wears a plain white base layer, never bare skin. It is trimmed under an untucked top like
   trousers are (`under`, `hemAt`), and hides the skin under it (`cover.legs`).
 - *Heels* tip the foot, so the body is built again for them (`inHeels`, key ending `^`) and she stands `RISE` higher.
@@ -95,8 +95,8 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
 - One item per category in 3D (`swapOthersOff`); a dress also swaps with bottoms.
 - If the CDN or WebGL fails it drops to the collage.
 - `face` items have no 3D shape, so they only show in the collage.
-- *Mannequins* (`FIGURES`, `HEADS`, `state.figure`): Sophie, and Nieve the fox. One body, so every
-  garment fits both; only the head (and Nieve's fur and tail) differ. Both are modelled and painted
+- *Mannequins* (`FIGURES`, `HEADS`, `COAT`, `state.figure`): Sophie, Nieve the fox, and Señorita the reindeer. One body, so every
+  garment fits all three; only the head, the coat and the tail differ. All are modelled and painted
   in code (`sophieHead`/`sophieFace`, `foxHead`/`foxFace`/`foxTail`): faces are drawn in
   millimetres from the eye line and projected on (`painted`, `faceDecal`). No photo of her is
   loaded for these two, so nothing private is needed in the deploy. Nieve is our own character: an orange
@@ -104,7 +104,18 @@ generic garments (`SHAPES`) and dyed the photo's dominant colour. The idea is
   eyes, dark brown gloves and socks, a white tail tip. White runs from her cheeks to her chest (`bibAt`, shared by head
   and body so there's no seam). Her colours are `FOX`. Keep her our own; don't restyle her into a film's fox (no yellow
   apple dress, no amber eyes). Hats sit `lift` higher on her, and her ears stand up behind them.
-  A new figure is a line in `FIGURES` and a function in `HEADS`.
+  A new figure is a line in `FIGURES` and a function in `HEADS`; if it has fur of its own, a line in `COAT` and `skinMaterial`.
+- *Señorita* is a real Christmas decoration and an inside joke: a wicker reindeer with tall branched antlers, a shiny red nose
+  and a big red satin bow. The twigs are `tangle()`: thin sticks laid along the surface, all one mesh; `only` keeps them off skin that clothes
+  cover, or they'd poke through. The photos she was made from show real people, so they are not in the repo.
+- *Moving* (`MOVES`, `state.move`, the MOVING section): walking, dancing, the minion dance. The still poses are solids blended for that one
+  pose, too slow to rebuild every frame, so a moving figure is built once in `POSE3.move` (arms and legs slightly apart) and
+  bent by the graphics card: `rigged()` gives body, head and garments weights by position (`holds`, with a blend per
+  kind of garment in `HOLD`: a coat or skirt hangs from the hips, a bag from the shoulder), all on one skeleton (`makeRig`).
+  `poseAt()` writes the bones for a moment of the dance; feet are placed and the legs worked out from them (`leg`), so they
+  don't slide. A new move is a function in `STEPS`, a line in `MOVES`, and the room it needs in `LOUD`.
+  The loop runs only while there's something to see (`onTheMove`): closed mirror, collage and still poses draw nothing.
+  Saved outfits keep the pose, not the dance. The still pose that used to be called "Walking" is now "Step".
 - *Her own face* (`realHead`, `state.face`, `who`): ten photos of her face, each worn as a paper mask, a new one every half second,
   shuffled (`nextFace`; it holds still if the device asks for less motion). It belongs to "You": the Face setting (`#faceOpts`,
   `state.faceOff`) swaps between Photos of you and Drawn, and the photos stay saved either way. The faces are NOT in the repo or on
@@ -129,6 +140,13 @@ and outfit thumbnails use the same function.
 Real virtual try-on (draping a product photo onto a body) needs a diffusion
 model on a GPU server: out of scope. An earlier version warped photos onto an
 SVG figure; it is gone, so don't look for `wrapToBody`.
+
+**Places** (the end of `BACKDROPS`, `places/`). Photos behind her: Barcelona (two), Pret, Warwick, Coventry, Milan, London, Paris, Rome,
+New York. Each is a file next to the page, fetched only when picked, with a tiny copy inline (`mini`) for its button and for while it
+loads. They are other people's photos from Wikimedia Commons, free to use if credited: keep `by`, `lic` and `page`, which
+the line under the backgrounds shows. A good one has ground in front, a horizon near the middle and few faces, and is
+softened slightly so her clothes stand out. `low` is which part stays when the mirror is wide. Add new ones at the end of the list, as saved
+outfits remember a background by its number. Opened as a file (no server), "Save picture" uses the tiny copy.
 
 **The look.** Plain on purpose, so her clothes are the picture: white page, black words (Archivo), hairlines.
 No cards, shadows, rounded corners, gradients or icons standing in for words; a control is the word for what
@@ -280,7 +298,7 @@ A photo of someone wearing things becomes separate pieces plus a saved outfit
 
 `THEMES`: cheetah (default), deer, classic. A theme is its fur and the plain colour of her room. The furs
 (`FUR`) are seamless tiles grown hair by hair by `test/fur.py` and inlined; `[data-print]` says one is on.
-Backdrop 0 is always "whatever goes with the theme"; the fur backdrops fade out behind her.
+Backdrop 0 is always "whatever goes with the theme"; the fur backdrops fade out behind her. The places are the same in every theme.
 
 ## Tuning knobs
 
@@ -337,8 +355,8 @@ for the page itself.
 - App icon (inline data URIs), iOS home-screen meta, wordmark, empty-state hint.
 
 Her address is https://rodrisy.com/sophie: a copy of `index.html` in the portfolio repo (`../rodrisy2/sophie/index.html`),
-live when that repo's `main` is pushed. `icon.png` (Home Screen icon) and `preview.png` (the picture in a sent link) go next to it. This repo's `main` also publishes itself, at rodrisy.github.io/sophie-closet. So a
-release is: push here, copy `index.html`, `icon.png` and `preview.png` there, commit and push there too. A closet belongs to its address: what she
+live when that repo's `main` is pushed. `icon.png` (Home Screen icon), `preview.png` (the picture in a sent link) and the `places` folder go next to it. This repo's `main` also publishes itself, at rodrisy.github.io/sophie-closet. So a
+release is: push here, copy `index.html`, `icon.png`, `preview.png` and `places/` there, commit and push there too. A closet belongs to its address: what she
 saved at one isn't at the other, except through Back up / Open a closet file.
 
 ## Not done yet
@@ -349,7 +367,7 @@ saved at one isn't at the other, except through Back up / Open a closet file.
 
 `test/drive.mjs` runs the whole app in headless Chromium: passcode, the welcome, both
 imports, racks, search, arranging by colour, putting the mirror away, 3D shape change, both mannequins, collage drag,
-photos vs 3D pictures, the Outfits page, a corrected file and its Undo, review → editor, looks, shuffle, export and backup downloads,
+photos vs 3D pictures, the moves, the places, the Outfits page, a corrected file and its Undo, review → editor, looks, shuffle, export and backup downloads,
 restore-merge, keyboard, persistence across reload, plus a phone-viewport pass.
 It needs a server (`python3 -m http.server 8070`) and Playwright. It caught a
 shipped bug the unit tests couldn't: a stale closure in `ingest()` had broken

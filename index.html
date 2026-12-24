@@ -125,7 +125,7 @@
 
   .over{position:absolute;z-index:5;left:20px;right:20px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px 20px;pointer-events:none}
   .over>*{pointer-events:auto}
-  .over.tl{top:10px}
+  .over.tl{top:10px;z-index:6;flex-wrap:wrap}
   #pics{padding-left:20px;border-left:1px solid currentColor}
   #stageWrap .seg .btn{color:inherit;opacity:.72} #stageWrap .seg .btn.on{opacity:1}
   .tools{display:flex;gap:16px;position:relative;margin-left:auto}
@@ -160,16 +160,20 @@
   #menu small{display:block;font-size:13px;opacity:.65} #menu b{font-weight:500}
   #rackOpts{width:220px} #rackOpts .seg:last-child{margin:0}
 
-  #scene{width:300px}
+  #scene{width:302px;max-height:min(620px,calc(100dvh - 130px));overflow-y:auto}
   #scene .grp{margin-bottom:12px} #scene .grp:last-child{margin:0}
   .themes,.swatches{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}
   .themes button{font-size:13px;color:var(--muted)} .themes i{display:block;width:64px;height:40px;margin-bottom:3px}
   .themes .on{color:var(--ink)} .themes .on i,.sw.on{outline:2px solid var(--ink);outline-offset:2px}
   .sw{width:30px;height:30px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+  .swatches hr{flex:1 0 100%;height:0;margin:0;border:0}
+  .place{font-size:11.5px;line-height:1.2;color:var(--muted);width:84px;margin-bottom:2px;text-align:left;white-space:nowrap} .place i{display:block;height:50px;margin-bottom:3px;background:50% 60%/cover}
+  .place.on{color:var(--ink)} .place.on i{outline:2px solid var(--ink);outline-offset:2px}
+  #photoBy{display:block;font-size:12px;color:var(--muted);margin-top:8px} #photoBy[hidden]{display:none}
   /* room to spare: mannequin, pose, theme and background stay open under the mirror */
   #dock{display:none}
   .docked #dock{display:block;flex:none;padding:12px 20px 16px;border-left:1px solid var(--line)}
-  .docked #scene{display:flex;flex-wrap:wrap;gap:8px 28px;position:static;width:auto;padding:0;border:0;background:none}
+  .docked #scene{max-height:none;overflow:visible;display:flex;flex-wrap:wrap;gap:8px 28px;position:static;width:auto;padding:0;border:0;background:none}
   .docked #scene .grp{margin:0} .docked #scene .seg{margin:0}
   .docked #scene .gBack{flex:1 1 250px}
   .docked .themes i{width:44px;height:26px;margin:0} .docked .themes button{font-size:0} .docked .sw{width:26px;height:26px}
@@ -348,7 +352,7 @@
     #mirror{grid-area:2/1} #app.beside #panel{grid-area:3/1}
     .top .acts{gap:12px} .tabs{gap:14px} .top .btn{min-height:34px;padding:0 11px}
     #app.beside .pane>h1,#app.beside :is(.find,.viewBtn),#app.beside :is(#sample,#keep){display:none}      /* half a screen: leave it to the clothes */
-    .over{left:16px;right:16px} .over.tl{flex-wrap:wrap} #pics{order:3;flex:1 0 100%;padding:0;border:0}
+    .over{left:16px;right:16px;column-gap:8px} #stageWrap.busy .tools{gap:10px} #stageWrap.busy :is(#views,.tools){padding:4px 7px} #pics{order:3;flex:1 0 100%;padding:0;border:0}
     #tray,.looks #fitBar{left:16px;right:16px;bottom:12px}
     #worn{font-size:12.5px;max-width:38%} #worn button{padding:1px 0} #worn button span{display:none}
     #fitName2{font-size:16px}
@@ -356,7 +360,7 @@
     #peek{left:0;right:0;bottom:0;max-width:none;height:calc(48px + env(safe-area-inset-bottom));padding:0 16px env(safe-area-inset-bottom);justify-content:space-between}
     #coach{left:0;right:0;bottom:0;width:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
     #toast{left:0;right:0;bottom:0;max-width:none;justify-content:space-between;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
-    #scene{position:fixed;inset:auto 0 0;z-index:50;width:auto;max-height:calc(100dvh - var(--bar));overflow-y:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));border-width:1px 0 0}   /* below her, not over her */
+    #scene{position:fixed;inset:auto 0 0;z-index:50;width:auto;max-height:max(240px,calc((100dvh - var(--bar))*.465));overflow-y:auto;overscroll-behavior:contain;padding:14px 16px calc(24px + env(safe-area-inset-bottom));border-width:1px 0 0}   /* below her, not over her */
     #scene .sw{width:42px;height:42px}
     .veil{padding:0;align-items:flex-end}
     .box{width:100%;max-width:none !important;max-height:94dvh}
@@ -453,8 +457,9 @@
             <div class="grp only3d"><h3>Mannequin</h3><div class="seg" id="figures" role="group" aria-label="Mannequin"></div></div>
             <div class="grp only3d" id="faceRow" hidden><h3>Face</h3><div class="seg" id="faceOpts" role="group" aria-label="Face"></div></div>
             <div class="grp only3d"><h3>Pose</h3><div class="seg" id="poses" role="group" aria-label="Pose"></div></div>
+            <div class="grp only3d"><h3>Moving</h3><div class="seg" id="moves" role="group" aria-label="Moving"></div></div>
             <div class="grp gTheme"><h3>Theme</h3><div class="themes" id="themes" role="group" aria-label="Theme"></div></div>
-            <div class="grp gBack"><h3>Background</h3><div class="swatches" id="backdrops" role="group" aria-label="Background"></div></div>
+            <div class="grp gBack"><h3>Background</h3><div class="swatches" id="backdrops" role="group" aria-label="Background"></div><a id="photoBy" target="_blank" rel="noopener" hidden></a></div>
           </div>
         </div>
       </div>
@@ -603,9 +608,10 @@ const PASSCODE = 'lucyrules';
 /* The address of the online copy (see THE CLOUD). Left empty, nothing about it shows and nothing is sent. */
 const CLOUD = 'https://pepi-recipe-book-default-rtdb.firebaseio.com';
 
-const POSES = {stand:'Standing', hip:'Hip', walk:'Walking'};     // joints are in POSE3
-const FIGURES = {sophie:'You', fox:'Nieve the fox'};                     // heads are in HEADS; `who` says which one is on
-const onWho = () => state.figure!=='fox' ? 'you' : FIGURES[state.figure].split(' ')[0];      // the app talks to her: "see it on you"
+const POSES = {stand:'Standing', hip:'Hip', walk:'Step'};        // joints are in POSE3
+const MOVES = {walk:'Walking', dance:'Dancing', minion:'Minion dance'};     // steps are in STEPS; state.move is '' when she stands still
+const FIGURES = {sophie:'You', fox:'Nieve the fox', senorita:'Señorita the reindeer'};                     // heads are in HEADS; `who` says which one is on
+const onWho = () => state.figure==='sophie' ? 'you' : FIGURES[state.figure].split(' ')[0];      // the app talks to her: "see it on you"
 
 /* ---------- CATEGORIES ----------
    z    = paint order on the collage
@@ -634,14 +640,38 @@ const BACKDROPS = [
   {name:'Club',   from:'#2e1529', to:'#2e1529'},
   {name:'Cheetah',from:'#e5bb7e', to:'#e5bb7e', print:'cheetah'},
   {name:'White',  from:'#ffffff', to:'#ffffff'},
-  {name:'Fawn',   from:'#a5633a', to:'#a5633a', print:'deer'}
+  {name:'Fawn',   from:'#a5633a', to:'#a5633a', print:'deer'},
+  /* Places: photos in places/, next to this file, fetched when picked. mini is a tiny one that is always here: it is the button,
+     and what shows until the photo has come. low: which part to keep when it is cropped. Free to use as long as `by` is shown. */
+  {name:"Barcelona", from:'#a1978f', to:'#a1978f', photo:'places/barcelona.webp', low:88, by:"Magnificus", lic:'CC BY-SA 3.0 es', page:"https://commons.wikimedia.org/wiki/File:Arc_de_Triomf,_domingo_de_Ramos.jpg",
+   mini:'data:image/webp;base64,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'},
+  {name:"Sagrada Família", from:'#5d7a92', to:'#5d7a92', photo:'places/sagrada-familia.webp', low:80, by:"ProtoplasmaKid", lic:'CC BY 4.0', page:"https://commons.wikimedia.org/wiki/File:Fachada_de_la_Sagrada_Familia_-_2026_-_a.jpg",
+   mini:'data:image/webp;base64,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'},
+  {name:"Pret", from:'#928c93', to:'#928c93', photo:'places/pret.webp', low:2, peek:4, by:"Dirk Ingo Franke", lic:'CC BY 3.0', page:"https://commons.wikimedia.org/wiki/File:London_Barbican_13.04.2013_10-36-20.JPG",
+   mini:'data:image/webp;base64,UklGRlYEAABXRUJQVlA4IEoEAAAwFgCdASpaAHEAPulqrVEpJaQ1qVW6WrAdCWVt9mATgKkZ3tC76YzfHOXf++Skws0S0iJdquWqej0UyaWrOlVF9hcm7oo4dMvL0o/25uJp3+gHK6AoUKL+GbXY7RT3OF1SFmCfX5DDq/4UgeyxCcJ5Sc2b/F/SHglSLGqvsE+/V8LJuKLMFJeG1Szsicdk+0WSEG3cnfUPOrzCPCzzTEiV0AWgdU7a5f/pr6tb24DySsKtOb5z+j997wAA/sOxntX7WnxT9SeVBF1i60BLTMzf16bH/VkH5ni5du9SaGJHrClRMRPtSoAtt7HxQP8whg6D/vmPQoowlGDHkScNRHW0Tthuk4zfVr8sPw8/ez10tT6dP3kz/XjYPXSrKyptEGG0kf7AMCivgUPvPi2Jhz0JRJ8L99p0VUDhhNeZpf9C8GFoALJYw5ske+mcnO8ieBsJAfy1OVNZwd+7ogIMSWM4Eosi4kVgC4EHTwxhZk6zyeSvSKqR9ZqpRGfjTbO1AD2iPzjYSR5mvyn0FGVSvlnHwCuZG1VnxTjLMOmEII0WUeVoEw31uvTJ94ucXx3Y9dkFnbOshnKbueWznsdQdilgApzEREnWP9hSrNdwEHQRPmyJBvETTmU2KtPHbXlgjF3NYPqaGRAKa4ymoE0GkD7Wg47TMIrNyOTLJJnAEcgY4UQLJM+IwhuoN3RY7leQefbPldwff0ZB4E168wWZh9OLeWsVhCTQbgXIWMS+qBvTMj9ZkVR/G3TdIDNItLuhQwGuEz+ydcI0AYTEDjXsQKWZSFS+8xO9s/NNBMvybsIy5+zpGFVFk8beO3UDYtt+ea6j0vVBN5gReJMYkC41bWlrKYu/5bUssU4RK/JDZiDprRaQ7IFDA1lxBQEpuEjR9yRjSw6EDQfS6WdhxZ9uyWPGkt2QcNZCNVD3yPeq9fXdYdDrdT0JjJhVf0ztJbN74jRN3X36w/PE34062Tbt3E1dLBV7j7EFb9VLxn6WwAZbUhLCnX0xlnqcx4ZJEC52PeD+9b7xF6UvcJSmS0IowaUdw2Rkj1ohizi6LeEO7LuF/iQtMkk2Y+ZZt8o3KlHpcq8T5XWoz/TCIx4ur/lSKy10jn1CG9QAHzAvRETz2v/bvWD9A4xI8Ot8Xpf1ttmFOF4KvllG6+c1BBXho9f2v00Ck4kcYGa4RMxTrKLagfQCjerKNyZodkBxrQjdtmUK9n4Tu11GCnZVO4ZHY2wubQIeAnBOc/2iWBmVTp5SALv2kN/QvL5+Pcy4GRpP+ZUvd7A3jwk0bqwZ2mkhum1IKQpzVFuK04/cZ80GRA9OpTuEwqPSEEPBWCk0vUukoojYOdh9u15M6GMbo+gE7WUYOL53jnBzrCSWGmJaH0PbSa1ZO8sYRXjQH3i/ZUxz6jDKDiMqAFzMQxMrAkLmxukHc8AYtFm3yhZtEQ6LNr9z30Gebvd9ZT4UmPoAAAA='},
+  {name:"Warwick", from:'#929b97', to:'#929b97', photo:'places/warwick.webp', low:70, by:"DeFacto", lic:'CC BY-SA 4.0', page:"https://commons.wikimedia.org/wiki/File:Warwick_Castle_south-east_facade.jpg",
+   mini:'data:image/webp;base64,UklGRkIFAABXRUJQVlA4IDYFAABwGQCdASpaAGAAPuVYpU0pJKOiMdmcASAciWNkeVn3A0kFUxOz0ueneyfa405DU64dP/HBbumsXRmrsFgi5G49mBsSclmhwTv/Ug8LIiaYClIP8loNxoloxU4xiF2sNxYH0wsipKooIRv85srMFEu7LAdXqboa9qVdvf8Qq3iAlJZ/399jvzoAHTt5Bwq15G2jIbOhuJshfpS3ujunKdX0Y6btHM7VMe9aMQ7xmqsON6PZJ639z8kr7hFZnxnJKj9QTYzMrPTdz+MndyrSUJ7bZ7LRtgD+9jn5CszPrx7tm+MiY6QZFHMpmQKYQT7rKKOprT8+hJ/FOLcHdZd4zyPk5fjYsxMR+eDHt3z5mSCZLOAQ6SexpSxRKY51F6px3Fre669ouDvSgmP1nOJ/zjpZx92OKlQL7XgI3fZVNByzlMpTAreH1/M6evH8rYN1osjHa4HszXW67/KJ/9CZ2B7dEpl/Iw3JIaGC8mfC99aKF7JgIQAy6UXQ8yMooSM6yBmBCpklZ/4Qu68z0mRYCANNcf6CDcde02Ij3OCO/eU5rasJCUBJeH6CBSNQrqe7S05clrpUujxk9nWEAHPvlt1ZzAWLvSg+TGuKCEQZeIPyJ60y1iW+wH8ynizHILRkv0K70kE8PO9DuEpe7DVX0GD8DJTu2iWLwZY7Ka6PMQKVEgP6YTpIJoXd84YDmvW5PLcG0ewKx9HRP4wscsLd+rOoshKHBsSb03kvjX1bsMPTgr5WImxUUls6ZlSZgIj7tjUfX5KOvxSmTn55ZxYBjBiJhQB0aKaWzrwKYIOYCtoKy2IzAYK6wBwMttLL9nCf0l2PMitXsiF9WVB5RpC6pQOdLWJsd3sFB9a1PF5M8Ou513/LpMLSYjUVp/JjR7E3Rbar9xxiF8sR/ms7iUofpcjtmFGrNefhbnbzNB0N3YYq2vtCUV9OJlEpp5eLuIZBcIY8ldPHEH0goeUr0acWSQbFjXK9Z9JA9FvYz8quTXWU7Stb0OHT5bldttoerc8PS1rKCKKAi/7vCutVnKt2qcnvd9hR9xC9rzCtfGGdI60Gq6MXqouvM6GOk0W4EPfJwL6yR1QhdwqwvXYQ/VW5NU8RJkiHb4tN0NzWo0IKkDdCYadqbDJbZfpCzj1xB8Rg6Xh7Qzk5CRiDI63bd9E8QYSagMo6DdBQyy+8N+3xJHPC8sWQtKoj37ZXS7iI42mBvqnvvqhlAOx7jZh503IAMBYtHMRVDLhakpQxgZ2vIkbrQBaHATZS7tbCDtsRIBo8DwREgORTo1KUDKDqJDYBRsE6ndkwvcY9xcb2/jXSThTHXkkDYBIoxytMpdK6tCLuW3Wixq4MvlVX8G018n9gV92V1XH/9NzDpPDMc8vXdtqpxuB5keS6a8pvKthlLynB0I2tnz+x0W1TTdH+jYSd5Mznc8NlE9zffchnqW8t6+EUAULQeJjwccsGLPXlsWyJMhtZX4jKv0qt2ZNJ5HHhSrRkxj8F9X/8gpEo3bBX6jH8KUAWiwaereJKZ+Ug7MYP1jXTchf+YCXTK9CS2HCgTx2GbDAfzheYMzgSIxDm0JI6QVzfGCMD28cNJze6n11oBvjE8QfC00R6cc1teWa2etwmZPNR6c8cPZmQlFGBwwl2j1POpRee0ycuvdldIS3rzmKIDDU+w+NISrIbN8fnrMEJhhJQISGuBcQCKDuj+twONK8im8tprqfM6P7w6uT+mvlfUwFhnFkTaxLMpaRnmLhFJAWwzNkMoBbuc5mnCZVEQIW03Vq4AA=='},
+  {name:"Coventry", from:'#958e8b', to:'#958e8b', photo:'places/coventry.webp', low:70, by:"Andrew Walker", lic:'CC BY-SA 3.0', page:"https://commons.wikimedia.org/wiki/File:Coventry_Cathedral_Ruins_with_Rainbow_edit.jpg",
+   mini:'data:image/webp;base64,UklGRuQDAABXRUJQVlA4INgDAAAQFgCdASpaAFoAPulwq0+pJyOiKBVccSAdCWMAynDSKAW/9DlcO+PZlThnxT7782VzItMJX01riXDBGaPltATylgpt79LVDXtTJwTeGpDBUD0/Wfchw339bTupqY2t8TQWclFAAQr/cGfgNAWZIVWedockhUesS83ENtWgk1CiXJ5xX2jzWtv1hcqlWwDXmtT9zBSPkiXUwE/hS+ZkBi75FK24jq2gVqW8+5o+j+pN/bgHz9g2kkdiQAD+8c1kC4/bYpRTuzMGu4CiL++zblokv98hIp4hWifjue38YgU2y5TmSk8QIT8G7r5fqvEcZX5/oRPd07sUL72l9vYNRbJUbnziqd6hK4tTfCEfk58zQ8eGwBPT6m661Kcbvhn2rqtQc+4c/5O3ywo/O7uD859J4E4t/zEouFVrZsM3VGYJxh4tohyBEy7rtN1yUpoe8TYAHc1jj/J0Vyt/Q84S3JJBBj363qP7CW3ZvBmmLHPwcizw6sH7PfRXzUJ9fXjph1lYD6aGYZdiMONjnxkiaJ1g9c37hU1zH9NZy1LuFAXN7i8SWafe18VJ5qfUqo3n0p3Kgmi9PpjWM9iSjLWK5XW9aUNgwID/PO8i8JIszXB5AcC4sTb+Csk4RWeILM3Y6DlrtFiB10ZkZt6ovg8swsiRd6wjhwKteWfbtRsFOR/cVsBEPjo/cm83ghk2Tiq1U5HXqV6zY4bRvUD6mdUzCRu5/K2n1Cc+CP3IVIQoj4dqq7IQaC1/4OG03xqh+zz9J9IXW4dYLZlc3iaOcjVmccGm6AE0lVEjgHdzhV8avOVtkDimbrtnpFzOxLlM26g6E1vDndMXXX5kDaI3LYyHyQt+nmtM7jfd2Jc/sqYiTDREeQxW/0e6PxYud2B/GN9mN03Kse3pk8eK+jEvHEgSA52y1CC3b7hw/ClEb3CoNv5Os7S6XBLx1rD77sVZ+uFlII7tLUwmc0oHASpQaq+fIJYeUIOc6XXZRkgMtiCcaqTE/foj2p80kCRqmycENQ1nylhBrevAtGXSHEUe+Sd2wC0ZCxAuHDO0rzeu7ikcZbXh/R1BcJNsOiNeSDXYOoQhxiivhN877JVdA3FSt73Dfr7ZGqhZt0r0M2SWn//1jhTdpUb/NXqeTi6K1GauA5qPrVaasY1L99T7ZIAOr+5o9uFXRdeTqCnqr4uMo+kn4wMGHlUALQvtNNBGcmxMisU018Olc/HYOsFscP1hheZs4KEbJB+vAwGQcdNt0DPXrdCkY1wAbGhNRU7rjX3XQduakN9lHAFrdWVCnpCXKE5NNFirTGuQKUW2AAA='},
+  {name:"Milan", from:'#65798a', to:'#65798a', photo:'places/milan.webp', low:70, by:"kuhnmi", lic:'CC BY 2.0', page:"https://commons.wikimedia.org/wiki/File:Piazza_del_Duomo_-_kuhnmi.jpg",
+   mini:'data:image/webp;base64,UklGRmIFAABXRUJQVlA4IFYFAADwHACdASpaAGQAPulapE2pJK+mMZesofAdCUAaIBRCWPp6b/gibcznmd1Aemtiu1du5l5agRq4nn/7Q1Foqxfxkxg287CRin/F090lTH8tR80RB6j0P+/Z8dIhMUF1Gnu0G2hscYVg5rrWK1sh0ZJzbbZBRKrPD8V0VazhMUzalrdXvJmAhmsp80VLssD8BYdNZR6Q797QfATG5YA9ouacQbwgT/Ts09bS3S+U+bDAA6OFuSdxWHlaXzSv3sjsiWov8HJT0Pd94XdAkXs/Y48BGIL29kn/VYLiJLlr0N1SQlkw7AVVl4+9V2eSzczmMoAA/uiz01D84NvvNFD+TgdmF9u0uOuZZ+W/Pv/wNN3a3o9Dxf0WKkHlKJy7Lsm06thcjdsd0dtxFPtz6a7Ddg4eBSnuyEboSgoElNJymKS0i0nGEob+n2+NlgmcouZz+mBrB220BZrywDjuBC8mGnylZYB3eEDLMjkJhExX3dJ5urkyHjK6wNbSnz5r4jtbm3UwVD5VBASu5YVeyY+atT1BmOu0oq0EuzM8tvB8DsqURfEuxTL++RVViS/XqTAIeMBzwgYIGNAx+lV1qpfs/317Qv0AaH5wRt9hK9oC/QXHTCe4BpaMdNCNGf81FX4OnbmjPDNY8XaedEuhZE9ypU848ldHS+37OVuwdtpgqCaShSWzUqXl0Gc4ul9k4ie3RfTTH/EIbP6psKN+88iLROs+ksJFe+223IUr1OgCKfnFEHyG4jnHCGMQleW3UqDSEzoEHJhhuom99xqj6cb4S+EgTN8NxYad/3WEkKJvGWaKK3ONn7WqQ9Nc1ll1PT2YsetKjHW6AwgrA/xngE8Vq9E8jbJp5bbHnRDnvMJoOCijztVu6GEerTHuOcFfQwPc/RkRDyPuul5pOedxkbg5/g1lg+tnRCL9y0/6DLZNhun+1KtV10SNcfVitZC5zUwpTTFpbQt4G4Gd+8tKwhAhcTqGXxjtemI1B6wI9+G9huQHeFa0lGPKUxtwucZIpqmyHf1QM7rO+cT9cpcIJIDrngWiTRAJOxmgdaHIUO8Pv/aPFU2Y+225bbVLdQMeET3T3NBOvGRzcXeeqIFJMJjO2/7wfMU46+FD6i1LQ1gRcjiC45e28eIimXxL/j342iv0zevXqKp7HlgtkHspQ1S/X36sXlJh61U2gbXwY7DLHzEfVY6gdIvO3lSsSVP1asqYNBQenD5hs1wffba/gY5SQrJM8qhffU3Rd7FLsDmu1kknioWKVoffrfF+qkmnTN7Lmzmj4fpxq98VaeDApDuPI24AeEe+4r5F4nJCqYGMTtvMQpV0z4YktQreOJeCO7orclUkTQCNaP3JRgAQYTcfqG3TYjH5LXfsBRbOYY4NH/cAXQRaR+879ykt+knI+ncX14jgQ/P4vLiB4NSrobCFlYl6CoEDIwxjw4i+JyVvkB+LzhAXUohZfy6yfAHZDv+re+4O84LPtlgR1NIHdfyThHw+CqLSB5RKES9sXseHGyLIomGCWuG8OzytWZciZdNuQPLWcXjAIhcWsOmPndye2iKJNn/NJyIK3g0RfD6JCc4nazj9emPml1RBGkLi8A5j86rBrTWWuPVd+l0sD3I5BXc5koDrYXZ1HjGIuo8iPug70olEOJs6Bh5aOnv7yu2CxAUiYLXxXCHM4XBzcW5bzF66T8ZopWuhrgAU1cNUGBsin31o5ZFAH1OlTgqDr3G0KfX/7/5ko7/nlq+ZjN5tcAYqv51UUi4oTUjUBRo/0QkwiUPzrxFRuUgviqPxnA26GJLpePYi8rUUn2gWGIhhcnvvbwW8VAAA'},
+  {name:"London", from:'#6c7a8a', to:'#6c7a8a', photo:'places/london.webp', low:70, by:"Doyle of London", lic:'CC BY-SA 4.0', page:"https://commons.wikimedia.org/wiki/File:South_Arch_of_Tower_Bridge_(South_Face_-_01).jpg",
+   mini:'data:image/webp;base64,UklGRhQFAABXRUJQVlA4IAgFAADwGACdASpaAFgAPuVepk0pJSOirxh9cSAciUAZqB0AzJUrszgYHW+aTeLuTT410Gr8cHcMvXnrr9W6MxecFd7x0GNCfryjuOZWdxys+BgXpo1PxIe+FhrGd8XyxJwzJyMXcV+His9gHkpBbX6Lt7KMi+LpPqcBRXKCJGN3L9Ul0/3t8Cohl6PONHpTXrtC9EvXfrRGh42E1mX3K2s2EXDv8HupppbIe9gHSd7PXhhN7W5ZIFKI97wbYRt6IhR3tmwDl58JYv/DVtEu/wJYT0OAAP7mH0aP/2p9SfUlRH84cocTi00JEN3UAPQVw8r8eJumcC5m2gkOuXZ62xD6pTxuQ3UP/11NM8Sgl+cw5KNUy7rNjXW6Y44Na93dQy4O1mzfqamA6jllEJMg6FVllV0brNRxXlw07ekKsSTY+rxY+SexUSikjbGFTZ1Cvdn06Eg65WG4ogoU9iHC+QoY7vC0XQ5NadCvP6C45eQpT72gQnDEc+2DlbEsC7qKehbrJpwT2rzJYcHvsDZbz33YAZ2y3lkIxx0y1UH+oKyWO4jO7LyqSNqqsNjAgEoFDQmvF9h2jcL/eUvV9h5PqLAYi2RukrDDJfrCNSYhMmPx3L7WPhboXcID6jhk9n4tLR/7n97QtPsfhW858j+NlxzDHgWBl04TdrlEvk8memhvqF3ozbx4pw73OpFuQXZyoGCoh4qS8vnEFDoO/TjnRK8RVLjfmD/gmzqHSKGMtLYgoX79KqYVN2pWCnS97eRm3loZEpArwKm9WwVic1MsnlBdon+BEwPph3Enewuq3t5LEMLfN0Jx9DWkH/DPyNL2lYkOWZQswtoWsaojKuIFgBlxgrKKZXftPRlxm0kH0Vy7AsnG+PtPVj9ApSS1jELtyt8XsmxtEk+yF351GO8JrvixHFN9J87llSIjj997om+dBh2gk9w1kUxEI4QY8rCC+WsGbrlXWN5zErP5d7HNRIvHthEqxl27dNJYsNxpvv3OdowwDK+Y7ARgVMX5pnVasU7ALcwHHDIG2hONHcuhnEOy7aFEFLNtCPlIMaSkjQvgipg2I8NM3FzQS8kjZKQWU1EbgnJNVIYvgDOO5Wizk3IemlUtZV/+slD2THVu5dkvM31IeuCE2NkY98ih23AcRAhal7GLxgCzImb7gYbRkyQOHnqeyCDf6atPSbNuihtuUZ3MpCSKH1ZZ99KJwi2t4uv1NkDfplF2EnrxzdqH1233ogu7M4xQfaCwmIuImeaXZwl6V06WggGBqgGbTwk8lvRX8U3S2LF/23JStvVq7BrVgMscos7LaC1f4K4cKNKyolm56wsWxAKbR61eOcXSJ3lf8fx6LX5NpoJ7eBIYjubKJR1gomgS4x3WRAw6v9xv/oKJS41YXGKVGv4+lC4qALs4ie6EEDXO8flvR7t4vIckJHhcK5lgLIW6/ydgQ9wkN8rgLKW2gdFlYoHiUXec97k7P+WcIk1VYywYR67WtEkbAnndTaU4jCz8xO928mVDXE2+lbmpwsga+E6zA2PDNEAZnnMH4QJ9qLrhQbE+DwFugfr+IuJKVyC1hYwbOQcA2q3ekL1OmuN3DkoGfCuful5uXrBQZ6YkpHQrSACQMIvpDNBRLvdMUAUaEQMNRIHkcpBsndZAUdJc0jweOKJ9ravbEyQbe2n5JKs4Xh/LY6y10gwKoFnxR9eagbpxWvttkiVq/pE5jaTAAAAA'},
+  {name:"Paris", from:'#4e6576', to:'#4e6576', photo:'places/paris.webp', low:92, by:"Benh Lieu Song", lic:'public domain', page:"https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons_(cropped).jpg",
+   mini:'data:image/webp;base64,UklGRrYDAABXRUJQVlA4IKoDAADQFACdASpaAJMAPulwr1IpJqQ3J5W5kuAdCWMRTwQ24mjoCYiv2DLe67uy1NqW/MJG6o6+Gk+mfYgZYmRFJW/ChOw5aS4vysO9InM44dLSLx5tACk+seFzzFIbmd8UKcftkfj1e6UJAU6gLItX6YEbfacwJv17AfwYcPjyERWBeE/xU/gUK8Ro+NGV5O1PKRzHmyh8sVHkqGaYqEsrBPXH88hoNM4bSFkmkEtbN3RAAP7uCmYMttofXJ+sbw6sTywQ5zEJHnVgF7AivvqDqcSyzORRz3rG5Q+TOP9hb7Mszkww14l93XmpYiApvB3r4P5gBiY0lUIrfuyaAzatCvVVuG3IF3WAK1nSBt/qPnUjhpKPPTG2wcYCqECaQsxM6LJ27AveXgWzfYZdx+yn7v7LXCuLBprebzFatLW1hJaaxa48SkuhtYXrrrl9A/0haBFbZy30yax5QS9ZAMH4ErPftOcwSvINGB2p7CY1DtVhtHw5jvZ5WKMOd8/qDlODY8KLC9bsW/b/6n+zGYMXBraHxXfwjjDmFoTOcjEFC7jQOsO53bEc1hmyZQaMet92h0/ppOhFZD1HKqhN1xDRWIXuvI96WBkm5LVmVFWccHOVJPNk7VGuKKV2lhm3Kedi2/TdhZ47HMH2qTN9YQC+do3koQY1KD+RtcbeLbSNNUlZvmp9wfzC8hdYGj2MvY01F03IIAPc5dWGtFdfTACBYYBRapKdPEI1TO45k/PNyud8atrw0mEz89bZ2rZ61nRYPfSDLCVLv4eZLBCoM4pDX5o1pbDpgt3pMICcsgFuRGzSDFrsPa6uD5/NajtSVAxMqPBPIfdCpsRZ7pmckLA8OF2D9PllcoPNLR81sxq0jKeYPPbV8tz54FPKsEK5FhnM7ywl0EOgI4RaSkGb/ddWJTueynovepjqhMC/EWABrJiuEGJhAWHSM9A2Sl83eyRQtZmP8Pah0pT1LMPU77ZYz6nBQM0uUZvZD08Rw+kMET0iuwWJZ0hccTnCLkG31eWu7vtwZXRUOrqb2tVii/cR9GhlMDlcBtdInjWzOZfdoJdVYowAUlfvKgDBlGzYDtGFw2W9VtmSSgtUtrhDO5SlEwgeVpa2thhmxqgRxAaJ4SdhgJYFgzFXMah6jbodQzFA4zLIZHwL7bOHlLFwNhgN9bEqfNXkJ9yKPASPwNNqz38JLiJtEdusdpEtc77vdlhvvLMgi9wFtlkfJsgZD0fGUzVsgYktM0O0AB8AAA=='},
+  {name:"Rome", from:'#a99b91', to:'#a99b91', photo:'places/rome.webp', low:70, by:"FeaturedPics", lic:'CC BY-SA 4.0', page:"https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg",
+   mini:'data:image/webp;base64,UklGRsgEAABXRUJQVlA4ILwEAADQFQCdASpaAFEAPuleqE2pJSOiLxpa8SAdCWMAxnSrrrhL3X0WnfGmM9tV6Xzc01TURwiJPEt1QruT8mfZFqd05YurB39TxzPlFY3RQdYqsBOEoOs1+FShpYgb7EI+tNvP/OLQfnluCAblRIolMfeoT4PQMf1dzhivgUp6/sVqTcf2Taww+2zj78UJktcd8OxxNQb6aBXcx5r2raSpaYq7VdYGVYc/+50vzEpJkmylCZg0MjRnwAAA/visn4CfUxgROkSUvZtoWFhQclRpEU3oupJIo7LpN3SYEzi8Z+l2/hyRpWcZeWccIg+RvBqJy0ju0DB9yJypBGRRe7AusuvUfF6S3+G3XSDKJDGe4sybSnfGRdo3tdgYICb6tMAtWvdgWA8hViDenxf2uoimIrdcPTVT/4HjFGB+wCx0qJMjYdIBcKgwpR+5hm1fO3SqKeA+jVqZWyziziYPc2RmKGswBXb8dwRwbkFVCZxgOVcVygFc8lzjJ4FRBWE0GZHfIaK9iKn7ALFaqQWCGG7gOIG3Cz8qPtWFyFfdzTILcOEgI400MQZAl2sRhPeruiZrPqUJd+ab1c88FwGJzpPi4I6ecjzqCv7SX2+YcLngPJg6imbESA0WlQU37tql17PrYpwmVSl9p1MBE+PAGnHuv4pFdsEkcfsNNF4ahcjkHTv27vmYdO0pYm5MOiKAhzK4CJfljVP/r43q/0pm33M/8K9tBFyZAhPClLZG881R0nfi3rzDH5WOeF9op3+mPKeD3r2vcoT0rY9RduJkLAiWZ37DcuEBga0Ea89DUGfif9ZajGyGOnYocRR8Bzai9grpvLiioEmNdDgLNHWX6mlhdlk8M0IIttUwMV3kIpz5IV3v/yBuPJAGYmsft7ofefn9/Byx4Mjz1EUSj9JRFZNW5m5LGhwKtpEmsECxPICxuICHh0415GWC4bAfUxD/wPd3McKAat/6v/tR8Aw/+bLvXlgB8xPvgcUt6iqGSS6RA8uw5pQiA2yvzmRMG3bF+rVKBGq2nnhn6900FiPayr3I+T8WT8PSCoz+iSUQG8LPcGM3YPZOaglixyWuJeeqwd84yPT/EiTpX1p7ABhckXm0u/kSPJdwEkhbqL5lQhDfLkTlDR95SG1haKSqEUvWHbIHWgCjs2gxFVYi7Lh/R+EmXY1eHSNPvkchSZGmoSRZSsNCJbycCuXTZiGi270Z+rDYl30nQOXmhJg5RSPUwnWJ3oY45ruz9tSkuOa+i5RpE9+70CJBNtc+hHaSm3c4b1yao3hBRz0rmInU/5f3+nPPz/r34sJ+8vp3CFjWGxHeaLOFPSSyMtg8f16WJvAqwBSOtjOOOWCOhEYL9jgHqhqINMBcu+7Fq5de0JPtosiWnrsetZNfWgpsq2PRMCRN602Z/zS4VTfmVsLWgBZqv7s92nXVPAQRIkh4IEv/RzPN8Fduz6DrkgvxsNFd/LP8r9AYmod4Crmj6GDRF/t0ikA1V5waRQxEpm+EO3M/BoZiExZmStOp0a5r+6qOZaAqf6bsQfp6WZ9W9yA2FeLgq3DmMwXm+tDTY6sICAUG619nMReEfTpDrjjRf3m2C4tHDahp/57GP0wXPs3JbJTAAAA='},
+  {name:"New York", from:'#807a75', to:'#807a75', photo:'places/new-york.webp', low:86, by:"Jabari2000", lic:'CC0', page:"https://commons.wikimedia.org/wiki/File:The_ManhattanBridgeviaWashingtonStreet(Red_Bricks).jpg",
+   mini:'data:image/webp;base64,UklGRsIFAABXRUJQVlA4ILYFAABwHwCdASpaAHIAPulmqk8pJaOjKhd82SAdCWcAycu3izE4Y7v9uszNhlx1eO/2qLJdpiE0NEuCUT3bfHpais9777f8gf+HvjUmWE/EOYdJKz4SW6JVkfaYz8tYgBVvy/RTPKMIhTzvPkJy+EhE9lyqZuxM2CVC/FCUTFKq5bbEkH7648fqcHP5NFlNnMfK2urwv1g75lFbe6vcIzUcwAMFB0Qj5kNndDp5WdLZ2UbzhddkNv4m2V6MUwIFld2lBgf/6nKWNbsS8G4SdYtp+G2DFh3E62Jb57xytBkPpShx7bjWba9MW2UtHDC7lgopVH3O94n3hqyXNAT6eoUa0gL8V243AAD+43nVaox9bvKcs/8toosiNHmVtGKGuDrnB89/Mne5mJ/7M6gDtFBZSZp80PY7XEvvpvdb2pFOUGqPPz6AhS0bKJADUj3b3seW+ZrRPVa051PfiAwDBftaZBcCxgChBzJXAx/XFShxz1wQtMP/Fmw6U7jTIjW4sRVx4JTQFDeJk0YUEiH/ichV3+4vg5CSNIsQe6YCiCgMKWCOYTl+0EZBKXbkEUHqmNURxcDyRt1R5JJGE0hl/ZTM2hQoqT+VIYIAVduHWlxeb4IXemvdeDK0dDJAXivB4HF9GuQ094NdM17jFO5EUXhqbkv4LB+7AKjTFlAxA+Zlodhxj9WY8WsU/IeC6SkMuqVsDwFjupLfG7LDY92n8bxqSyXihTZWoabtczHKtcurfutlDrw9cKogBDgmzbnzR3jzIgbzpNbXVhIr5UJg0OwOviy4r1RVUwznhn8u0++88Wzes7vptMqpYCgVfE7rzO1vrP/44Gpc+18pKwxns8O6tX5dFxeCsgOEtyNH4ZzHMhS0Y+paZiglchb44Lrk78Ygb6Jer+zSJTWhjUYdyJXkq1Sp/jTfTGijbVpMa7xISGUVcqGcMHM15XpKuRiiP/9kBmT1mSUVXS3NQHzK0F8uApFKv3zx5wwV23iFJmfowERJgkrSjT3GGZ7m0tQLTqBfXjeXLSIl9uqUYeaYkeoPZI5mXk20xy0WgPZ7gD0eVP2QmkX3JzmUHSwt/8dkJtrRLsOCMQCHihr/zgB/JQYh3P5ZiQ+Jo3MIG46CoELzDtzozORFgASsx0dnJPjzARXvPXF8bYtdaI+5KbIsCPEX+bSVnKWt7wkTh6+0Gkf/dhWkHzm2AUtwriCbKH4KCU8R0ysVaadHdS9Hecio9yOcKH9Ih8BlofuSo83b0XRJaJ9VgCH1xJkwsQvxRiuig0VlTMpB6SWx5qyVeXzUSrYmfzRvU9DNZkixP7KW/vkXc5UiI8rwU/xvOWQopgIdf3ybXkLl9e6IIMCya1FZFbFcCJHu0+mherBJ0WDk2VjA1u3pWJSKRwGXrw0grlNO/BiQ0neRz9cLWOudWNoI+Zwn8sIuS2KcqF8+ccZiq0Hf53kqSdRyCIidKJXRueygCXLEr4Mxptp3XSanh2AM6zLxwtwMfdhwEPKL/fJg0k3RmquWv4ioLkcpy4ugi0n4t6DFh1axzwlh9pn43GGcWuw4EZcEtHuUt6o7se2ucjS8ozkeADTD+l1qtHCw3NpHMVJkeDMpS92mdj7uTS+mv34c+12IdLMGgLN70jyT69Xhd53ryDiUtVv7vXJHTt/wrbFzknBBAO5kF6wR23iqlVlx5xJcAcB/OPinQqB5AslCeqD+uHiHJMq3/GXgVRLTBQMvqTwBXPlFtC7Grwz7PNYeTNIhCHvEvjhOnyjEDHTDLS1BOwhRuOtCE5wZ1sEsnPODLopTj/bIUPgf3cqvI/mttGMwhf0XVk4FBQ1/aFc/VRHsZkOIbZwo+Y16vbTnyTWFxiY1qxTi2TECUqHb3LqI9/H3/xfdd4fA9GJyAfYWPwE5aooINXd5Vg6UAmwFzW38dNgKg83Vtf3qj4BHZY+IPKDtz0Z4AAAA'}
 ];
 /* A print fades out behind her (glow), so clothes never fight with it. */
 const backdrop = i => {
   const b=BACKDROPS[i] || BACKDROPS[0];
   return b.theme ? THEMES[state.theme].room : b;
 };
-const bdCSS = b => b.print
+const bdCSS = b => b.photo
+  ? `url("${b.photo}") 50% ${b.low||60}%/cover, url("${b.mini}") 50% ${b.low||60}%/cover, ${b.from}`
+  : b.print
   ? `radial-gradient(ellipse 48% 60% at 50% 52%,${b.glow||b.from} 45%,${b.glow||b.from}00 100%), url("${printURL(b.print)}") 50% 50%/300px`
   : `linear-gradient(170deg,${b.from} 0%,${b.to} 100%)`;
 
@@ -668,7 +698,7 @@ function applyTheme(){
 }
 
 /* ---------- STATE ---------- */
-let state = { theme:'cheetah', pose:'stand', backdrop:0, view:'3d', figure:'sophie', pics:'photo', rack:{by:'type',size:'m',pics:'photo'}, items:[], looks:[] };
+let state = { theme:'cheetah', pose:'stand', move:'', backdrop:0, view:'3d', figure:'sophie', pics:'photo', rack:{by:'type',size:'m',pics:'photo'}, items:[], looks:[] };
 
 const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -1414,7 +1444,8 @@ function renderAll(){
   const bd = bdCSS(backdrop(state.backdrop));
   $('#stageWrap').style.background = $('#mbox').style.background = bd;
   const room=backdrop(state.backdrop);                         // words on it: paper under them over fur, white on dark
-  $('#stageWrap').classList.toggle('busy',!!room.print); $('#stageWrap').classList.toggle('dim',!room.print && labOf(room.to)[0]<45);
+  const loud=!!(room.print||room.photo);
+  $('#stageWrap').classList.toggle('busy',loud); $('#stageWrap').classList.toggle('dim',!loud && labOf(room.to)[0]<45);
   render3D();
   if(!is3D()){
     renderItemsInto(stage.querySelector('.its'), null);
@@ -3263,11 +3294,18 @@ function buildUI(){
   pr.innerHTML = '';
   Object.entries(POSES).forEach(([k,label])=>{
     const b = document.createElement('button');
-    b.className = 'btn' + (state.pose===k ? ' on':'');
-    b.textContent = label;
-    b.onclick = () => { state.pose=k; buildUI(); renderAll(); save(); };
+    const on = state.pose===k && !state.move;
+    b.className = 'btn' + (on ? ' on':'');
+    b.textContent = label; b.setAttribute('aria-pressed',on);
+    b.onclick = () => { state.pose=k; state.move=''; buildUI(); renderAll(); save(); };
     pr.append(b);
   });
+  $('#moves').replaceChildren(...Object.entries(MOVES).map(([k,label])=>{        // pressed again, she stands still
+    const b=document.createElement('button'), on=state.move===k;
+    b.className='btn'+(on ? ' on':''); b.textContent=label; b.setAttribute('aria-pressed',on);
+    b.onclick=()=>{ state.move=on ? '' : k; if(v3) v3.clock=0; buildUI(); renderAll(); save(); };
+    return b;
+  }));
 
   const fg = $('#figures');
   fg.innerHTML = '';
@@ -3290,14 +3328,19 @@ function buildUI(){
   const bd = $('#backdrops');
   bd.innerHTML = '';
   BACKDROPS.forEach((b,i)=>{
+    if(b.photo && !BACKDROPS[i-1].photo) bd.append(document.createElement('hr'));       // places start on a row of their own
     const s = document.createElement('button');
-    s.className = 'sw' + (state.backdrop===i ? ' on':'');
+    s.className = (b.photo ? 'place' : 'sw') + (state.backdrop===i ? ' on':'');
+    s.setAttribute('aria-pressed',state.backdrop===i);
     const look = backdrop(i);
-    s.style.background = look.print ? `url("${printURL(look.print)}") 50% 50%/110px` : bdCSS(look);
+    if(b.photo){ s.innerHTML='<i></i>'; s.append(b.name); s.firstChild.style.background=`url("${b.mini}") 50% ${b.peek||60}%/cover`; }
+    else s.style.background = look.print ? `url("${printURL(look.print)}") 50% 50%/110px` : bdCSS(look);
     s.title = b.name; s.setAttribute('aria-label',b.name);
     s.onclick = () => { state.backdrop=i; buildUI(); renderAll(); save(); };
     bd.append(s);
   });
+  const by=$('#photoBy'), shot=BACKDROPS[state.backdrop]; by.hidden=!shot?.photo;
+  if(shot?.photo){ by.textContent=`Photo: ${shot.by}, ${shot.lic}, edited`; by.href=shot.page; }
 
   const sel = $('#shape');
   if(!sel.children.length){
@@ -3326,6 +3369,10 @@ async function exportStage(k=2){
   const g=ctx.createLinearGradient(W/2 - 0.17*H/2, 0, W/2 + 0.17*H/2, H);
   g.addColorStop(0,b.from); g.addColorStop(1,b.to);
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  if(b.photo){                                               // cropped like the page crops it. Opened as a file, only the small one may be drawn
+    const im=await loadImg(location.protocol==='file:' ? b.mini : b.photo).catch(()=>loadImg(b.mini)), z=Math.max(W/im.naturalWidth,H/im.naturalHeight), w=im.naturalWidth*z, h=im.naturalHeight*z;
+    ctx.drawImage(im,(W-w)/2,(H-h)*(b.low||60)/100,w,h);
+  }
   if(b.print){
     const tile=await loadImg(printURL(b.print)), t=document.createElement('canvas');
     t.width=t.height=Math.round(220*k);
@@ -3692,8 +3739,14 @@ const POSE3 = {
           armL:[[ .152,1.388,0],[ .235,1.15,-.075],[ .27,.92,-.11]],
           legR:[[-.086,.86,0],[-.09,.485,-.04],[-.088,.145,-.22]],
           legL:[[ .086,.86,0],[ .09,.485,.105],[ .088,.098,.16]],
-          foot:[.55,-.08] }
+          foot:[.55,-.08] },
+  move: { armR:[[-.152,1.388,0],[-.326,1.195,0],[-.482,1.007,.012]],              // what the moving figure is built in: arms and legs apart (see MOVING)
+          armL:[[ .152,1.388,0],[ .326,1.195,0],[ .482,1.007,.012]],
+          legR:[[-.086,.86,0],[-.098,.48,.008],[-.112,.095,-.016]],
+          legL:[[ .086,.86,0],[ .098,.48,.008],[ .112,.095,-.016]],
+          foot:[0,0] }
 };
+const reach = (P,x) => Math.max(x, P.armL[2][0]+.14);         // how wide a box has to be to hold her arms
 
 /* Torso rings: [y, half width, half depth, centre z] */
 const TORSO = [
@@ -4004,8 +4057,10 @@ function addFoot(b,P,s){
   return b.seg(ft(0,-.01,.012),ft(0,-.05,.075),.026,.018,.03);
 }
 
-function buildBody(P, fox){
-  const b=blob([-.46,-.03,-.4],[.46,1.8,.4],.0078);
+const COAT = {fox:'fox', senorita:'twig'};                    // what they have instead of skin
+function buildBody(P, coat){
+  const fox=coat==='fox';
+  const X=reach(P,.46), b=blob([-X,-.03,-.4],[X,1.8,.4],.0078);
   b.add([-.19,.8,-.14],[.19,1.56,.14],torsoD());
   for(const s of ['L','R']){
     const m=s==='L'?1:-1, arm=P['arm'+s], leg=P['leg'+s];
@@ -4025,7 +4080,7 @@ function buildBody(P, fox){
 
     addFoot(b,P,s);
   }
-  const body=b.cut((x,y)=>y-1.54).mesh(skinMaterial(fox));
+  const body=b.cut((x,y)=>y-1.54).mesh(skinMaterial(coat));
   // where each bit of skin is: how far from an arm, and how far down a leg
   const p=body.geometry.attributes.position, where=new Float32Array(p.count*2);
   const arms=['armL','armR'].map(k=>limbD([...P[k],P[k][2].map((v,i)=>v+(v-P[k][1][i])*.7)],()=>.03));
@@ -4037,6 +4092,7 @@ function buildBody(P, fox){
     where[i*2+1]=ds[0][1];
   }
   body.geometry.setAttribute('where',new T.BufferAttribute(where,2));
+  if(coat==='twig'){ tangle(body,1700,{long:[.045,.10],thick:.0017,out:.0032,stray:0, mess:.9, only:(p,i)=>p.y<.80 || p.y>1.47 || where[i*2]<.024}); return [body, twigTail()]; }
   if(!fox) return [body];
   // fur: a white bib, dark gloves and socks
   const col=new Float32Array(p.count*3), mix=mixer();
@@ -4053,11 +4109,11 @@ function buildBody(P, fox){
 /* Skin that isn't drawn where clothes cover it, so it can never poke through.
    legs: hidden from hip to this far down a leg; feet: hidden from here on. */
 const cover={legs:{value:-1}, feet:{value:2}, hat:{value:9}, over:{value:.024}};      // hat: hair above this isn't drawn, so it can't come through
-function skinMaterial(fox){
-  const m=fox ? furry() : new T.MeshStandardMaterial({color:SKIN, roughness:.58});
-  m.customProgramCacheKey=()=>fox?'foxskin':'skin';
+function skinMaterial(coat){
+  const m=coat==='fox' ? furry() : coat==='twig' ? twiggy() : new T.MeshStandardMaterial({color:SKIN, roughness:.58});
+  m.customProgramCacheKey=()=>(coat||'')+'skin';
   m.onBeforeCompile=s=>{
-    if(fox) m.userData.fur(s);
+    m.userData.fur?.(s);
     Object.assign(s.uniforms,{uLegs:cover.legs,uFeet:cover.feet});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 where; varying vec3 vWhere;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvWhere=vec3(where,position.y);');
@@ -4269,7 +4325,8 @@ function foxTail(){                                          // enormous
   const pts=[[0,.945,-.085],[.03,.86,-.20],[.10,.80,-.32],[.20,.83,-.40],[.27,.94,-.42],[.28,1.07,-.39]], mix=mixer();
   const b=blob([-.14,.64,-.58],[.44,1.22,-.02],.0085), L=limbD(pts,()=>.01);
   b.limb(pts,t=>ramp(t,[[0,.024],[.15,.056],[.42,.100],[.66,.106],[.86,.074],[1,.026]]),.02,18);
-  return [b.mesh(furry(),(x,y,z)=>{ const t=L.t(x,y,z)+Math.sin(x*90+y*60)*.012; return mix('fur','pale',step01(.70,.84,t)); })];
+  const tail=b.mesh(furry(),(x,y,z)=>{ const t=L.t(x,y,z)+Math.sin(x*90+y*60)*.012; return mix('fur','pale',step01(.70,.84,t)); });
+  tail.userData.on='tail'; return [tail];
 }
 /* Her own face, from her photos, worn as a paper mask: cut out of the photo and otherwise left exactly as it is, on a
    sheet bent round the front of a plain head. It is never in this file or on the site: a closet file brings the masks
@@ -4282,7 +4339,7 @@ async function readFace(){
   try{ faces=await Promise.all(state.face.tex.map(async src=>{ const im=new Image(); im.src=src; await im.decode(); return im; })); }catch(e){ console.warn(e); }
 }
 function newHead(){                                          // the face has changed: the head is made again
-  if(v3?.bodies.real){ v3.root.remove(v3.bodies.real); delete v3.bodies.real; }
+  for(const k of ['real','real~']) if(v3?.bodies[k]){ v3.root.remove(v3.bodies[k]); delete v3.bodies[k]; }
   if(v3) v3.sig=''; wallPics.clear();
 }
 function nextFace(){                                         // all of them once before any comes back, and never the same twice running
@@ -4313,7 +4370,99 @@ function realHead(){
   const mask=new T.Mesh(g,m); mask.castShadow=true;
   return [head, mask, sophieHair(.0670), ...sophieHoops()];
 }
-const HEADS = {sophie:sophieHead, real:realHead, fox:foxHead};
+/* Señorita: a Christmas reindeer made of twigs. Dark brown, two tall antlers, ears out to the sides, a long
+   snout with a shiny red nose, amber glass eyes, and a red satin bow. The shader lays strands over the solid, and `tangle`
+   adds real ones, some of them sticking out, so her outline is as untidy as the real one's. */
+const TWIG=['#2a1a11','#4b3020','#6d4a31','#8b6847'];
+const twiggy = () => {
+  const m=new T.MeshStandardMaterial({vertexColors:true, roughness:.86});
+  m.customProgramCacheKey=()=>'twig';
+  m.userData.fur=s=>{
+    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTP=position;').replace('#include <common>','#include <common>\nvarying vec3 vTP;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vTP;
+float h4(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+float n4(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h4(i),h4(i+vec3(1,0,0)),f.x),mix(h4(i+vec3(0,1,0)),h4(i+vec3(1,1,0)),f.x),f.y),mix(mix(h4(i+vec3(0,0,1)),h4(i+vec3(1,0,1)),f.x),mix(h4(i+vec3(0,1,1)),h4(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float lay(vec3 p,float a,float b,float o){                     // one layer of twigs, all lying roughly one way
+  p.xy=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xy; p.yz=mat2(cos(b),-sin(b),sin(b),cos(b))*p.yz;
+  return 1.-abs(n4(p*vec3(230.,17.,230.)+o)*2.-1.); }
+float twigs(vec3 p){ return max(max(lay(p,.45,.2,0.),lay(p,-.55,-.3,31.)*.94),max(lay(p,1.25,.5,57.)*.80,lay(p,.05,.9,83.)*.86)); }`)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+  float tw=twigs(vTP), tone=n4(vTP*vec3(60.,14.,60.));
+  diffuseColor.rgb*=mix(.26,1.42,smoothstep(.55,1.,tw))*(.72+.56*tone);`)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  { vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition), a=cross(dy,normal), b=cross(normal,dx); float d=dot(dx,a), hx=dFdx(tw), hy=dFdy(tw);
+    normal=normalize(abs(d)*normal-.0032*sign(d)*(hx*a+hy*b)); }`);
+  };
+  m.onBeforeCompile=m.userData.fur;
+  return m;
+};
+/* Lays n loose twigs over a solid, as part of the same mesh. grain(p): which way they mostly run. */
+function tangle(mesh, n, {long, thick, out, stray, mess=1.1, grain=()=>[0,1,0], only=()=>true}){
+  let seed=7; const rnd=()=>{ seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  const g=mesh.geometry, P=g.attributes.position, N=g.attributes.normal, W=g.attributes.where, base=TWIG.map(c=>new T.Color(c)), M=P.count;
+  const pos=[...P.array], nor=[...N.array], idx=[...g.index.array], where=W && [...W.array], col=new Array(M*3);
+  for(let i=0;i<M;i++){ col[i*3]=base[1].r; col[i*3+1]=base[1].g; col[i*3+2]=base[1].b; }
+  const p=new T.Vector3(), u=new T.Vector3(), d=new T.Vector3(), c=new T.Vector3(), f=new T.Vector3(), q=new T.Vector3();
+  for(let k=0;k<n;k++){
+    const i=rnd()*M|0; p.fromBufferAttribute(P,i); u.fromBufferAttribute(N,i); if(!only(p,i)) continue;
+    d.set(...grain(p)).add(c.set(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(p.y>1.77 ? mess*.75 : mess)); d.addScaledVector(u,-d.dot(u)).normalize(); f.copy(u).cross(d);
+    const L=lerp(long[0],long[1],rnd()), wild=rnd()<stray, R=wild ? .5 : lerp(.05,.11,rnd()), w=thick*lerp(.65,1.2,rnd()), hue=base[1].clone().lerp(base[rnd()<.25 ? 3 : 2],rnd()), S=5, first=pos.length/3, kink=(rnd()-.5)*.35, tip=wild ? lerp(.15,.55,rnd()) : 0;
+    for(let a=0;a<=S;a++){
+      const t=(a/S-.5)*L, far=(a/S)*L; c.copy(p).addScaledVector(d,t).addScaledVector(f,kink*t*t/L*2).addScaledVector(u,out-t*t/(2*R)+tip*far*far/L);
+      const wt=w*(a===0||a===S ? .55 : 1);
+      for(let e=0;e<3;e++){ const an=e*2.0944; q.copy(u).multiplyScalar(Math.cos(an)).addScaledVector(f,Math.sin(an)); pos.push(c.x+q.x*wt,c.y+q.y*wt,c.z+q.z*wt); nor.push(q.x,q.y,q.z); col.push(hue.r,hue.g,hue.b); if(where) where.push(W.getX(i),W.getY(i)); }
+      if(a) for(let e=0;e<3;e++){ const A=first+(a-1)*3+e, B=first+(a-1)*3+(e+1)%3; idx.push(A,A+3,B, B,A+3,B+3); }
+    }
+  }
+  const o=new T.BufferGeometry();
+  for(const [k,v,z] of [['position',pos,3],['normal',nor,3],['color',col,3],['where',where,2]]) if(v) o.setAttribute(k,new T.Float32BufferAttribute(v,z));
+  o.setIndex(idx); mesh.geometry=o;
+  return mesh;
+}
+function twigTail(){
+  const b=blob([-.07,.86,-.24],[.07,1.09,-.04],.006).seg([0,.945,-.095],[0,1.000,-.150],.024,.021,.02).seg([0,1.000,-.150],[0,1.045,-.178],.021,.008,.02);
+  const m=tangle(b.mesh(twiggy()),70,{long:[.02,.05],thick:.0014,out:.002,stray:.3}); m.userData.on='tail';
+  return m;
+}
+function reindeerHead(){
+  const b=neckTo(blob([-.20,1.45,-.13],[.20,2.17,.235],.0044));
+  b.ell([0,1.700,-.006],[.074,.072,.076],.02).ell([0,1.660,.012],[.062,.050,.058],.03);
+  b.seg([0,1.678,.040],[0,1.634,.172],.047,.0255,.03).seg([0,1.640,.040],[0,1.612,.150],.034,.0180,.02);          // a long snout, blunt at the end
+  for(const s of [-1,1]){
+    b.ell([s*.040,1.722,.046],[.020,.013,.018],.02);                                                               // brow, over the eye
+    b.add([s>0?.05:-.18,1.70,-.05],[s>0?.18:-.05,1.80,.03],(x,y,z)=>{                                               // ears: a leaf each, straight out
+      const t=Math.max(0,Math.min(1,(x*s-.064)/.098)), w=.0045+.0185*Math.sin(Math.PI*Math.min(1,.16+t*.84))**.8;
+      return (len((y-1.722-t*.040),(z+.012+t*.010)*2.1,Math.max(0,.064-x*s,x*s-.162))-w)*.6;
+    },.016);
+    const beam=[[s*.032,1.750,-.006],[s*.058,1.840,-.020],[s*.090,1.950,-.036],[s*.103,2.045,-.030],[s*.094,2.128,-.012]];
+    b.limb(beam,t=>ramp(t,[[0,.0240],[.5,.0205],[.85,.0165],[1,.0120]]),.022)
+     .limb([[s*.056,1.835,-.018],[s*.066,1.866,.030],[s*.070,1.915,.058]],t=>ramp(t,[[0,.0165],[.7,.0130],[1,.0090]]),.016)            // one branch to the front
+     .limb([[s*.092,1.955,-.034],[s*.128,1.995,-.030],[s*.148,2.062,-.018]],t=>ramp(t,[[0,.0160],[.7,.0125],[1,.0088]]),.016);         // and one out
+  }
+  const head=tangle(b.mesh(twiggy()),1350,{long:[.03,.070],thick:.00135,out:.0018,stray:.10, mess:1.15,
+    grain:p=>p.y>1.77 ? [Math.sign(p.x)*.25,1,0] : p.z>.05 ? [0,-.3,1] : Math.abs(p.x)>.075 ? [1,.3,0] : [0,1,.2], only:p=>p.y>1.50});
+  const glossy=(c,o)=>new T.MeshStandardMaterial({color:c, roughness:.16, ...o}), at=(m,x,y,z,r)=>ball(m,[x,y,z],r);
+  const nose=at(glossy('#d6131d',{emissive:'#4a0206'}),0,1.6505,.1985,[.0190,.0172,.0165]);
+  const amber=glossy('#a5601c',{emissive:'#241002'}), ink=glossy('#0d0807'), glint=new T.MeshBasicMaterial({color:'#ffffff'});
+  const eyes=[-1,1].flatMap(s=>[at(amber,s*.0475,1.7000,.0660,[.0118,.0118,.0100]), at(ink,s*.0505,1.7004,.0722,[.0066,.0070,.0052]), at(glint,s*.0500-.0024,1.7038,.0768,[.0017,.0017,.0010])]);
+  return [head, nose, ...eyes, ...satinBow()];
+}
+/* A ribbon round her neck, tied at the front. It is drawn a little nearer than it is, like hair, so a collar can't cover it. */
+function satinBow(){
+  const m=new T.MeshStandardMaterial({color:'#cf1220', roughness:.34, side:T.DoubleSide});
+  m.customProgramCacheKey=()=>'satin';
+  m.onBeforeCompile=s=>{ s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+  { vec4 nearer=projectionMatrix*vec4(mvPosition.xy,mvPosition.z+.030*smoothstep(.02,.07,position.z),1.); gl_Position.z=nearer.z/nearer.w*gl_Position.w; }`); };
+  const y0=1.512, z0=.066;
+  const band=sheet(48,6,true,(u,v)=>{ const a=u*Math.PI*2, y=y0+(v-.5)*.030, [rx,rz,cz]=torsoAt(y); return [(rx+.0095)*Math.sin(a), y-.006*Math.cos(a), cz+(rz+.0095)*Math.cos(a)]; },m);
+  const loops=[-1,1].map(s=>sheet(36,8,true,(u,v)=>{ const x=.098*Math.sin(Math.PI*u)**.85, w=.012+.052*Math.sin(Math.PI*u)**1.4; return [s*x, y0+.002+x*.28+(v-.5)*w, z0+.005+.0165*Math.sin(u*Math.PI*2)-x*.12+.003*Math.sin(v*9)*Math.sin(Math.PI*u)]; },m));
+  const tails=[-1,1].map(s=>sheet(8,26,false,(u,v)=>{ const n=v*(1+.10*Math.abs(u-.5)); return [s*(.006+.034*n+.007*Math.sin(n*5))+(u-.5)*(.012+.024*Math.min(1,n*2.5)), y0-.004-(s>0?.172:.205)*n, z0+.004+.034*Math.sin(Math.min(1,n*1.25)*Math.PI/2)+.006*Math.sin(n*8+s)]; },m));
+  const knot=ball(m,[0,y0,z0+.010],[.0125,.0145,.0105]);
+  return [band,...loops,...tails,knot];
+}
+const HEADS = {sophie:sophieHead, real:realHead, fox:foxHead, senorita:reindeerHead};
 
 /* ---------- THE GARMENTS ----------
    Each takes c = {P pose, m cloth, d darker trim, up extra ease when
@@ -4389,7 +4538,7 @@ const hemAt = c => c.under>=.6 ? .85 : .88;                  // what goes under 
    numbers are higher necklines. open(y): half the gap down the front.     */
 function upper(c,{hem, ease, loose=0, fold=0, t1=.95, sleeve=ease, wrist=sleeve, neck=[.083,.95,1.8], open}){
   const e=ease+c.up, ring=y=>{ const [a,b,z]=hang(y,loose,0); return [a+e,b+e,z]; };
-  const b=blob([-.5,Math.min(hem,.84)-.03,-.3],[.5,1.56,.34],.0082);
+  const X=reach(c.P,.5), b=blob([-X,Math.min(hem,.84)-.03,-.3],[X,1.56,.34],.0082);
   b.add([-.24,hem,-.2],[.24,1.5,.2],ringD(ring,hem,1.5,loose,fold));
   const r=t=>armR(t)+c.up+lerp(sleeve,wrist,t/t1), half=Math.min(t1,.4);
   for(const s of ['L','R']){
@@ -4682,7 +4831,7 @@ async function load3D(){
   cv.setAttribute('role','img');
   cv.setAttribute('aria-label','The outfit on a figure. Drag, or use the left and right arrow keys, to turn it.');
   v3={renderer, scene, root, camera:new T.PerspectiveCamera(26,1,.1,30), bodies:{}, made:new Map(),
-      contact, sig:'', size:'', yaw:-.3, toYaw:-.3, pitch:.05, toPitch:.05, vel:0, eye:{y:.87,d:4.25}};
+      contact, sig:'', size:'', yaw:-.3, toYaw:-.3, pitch:.05, toPitch:.05, vel:0, clock:0, eye:{y:.87,d:4.25}};
   wireSpin(cv);
 }
 
@@ -4691,6 +4840,12 @@ async function load3D(){
 /* Everything is modelled on a compact figure, then drawn out to athletic
    proportions in one go: longer legs, smaller head. Doing it to the finished
    vertices keeps body, hair and clothes in step.                        */
+function stretch(v){
+  const k=1+.03*Math.max(0,Math.min(1,(v.y-1.44)/.1));
+  v.x*=k; v.z*=k; if(v.y>1.46) v.y=1.46+Math.min(v.y-1.46,.09)*.64+Math.max(0,v.y-1.55)*1.02;      // a shorter neck
+  v.y+=.115*Math.max(0,Math.min(1,(v.y-.13)/.72));
+  return v;
+}
 function lengthen(group){
   const done=new Set(), v=new T.Vector3(), inv=new T.Matrix4();
   group.updateMatrixWorld(true);
@@ -4700,15 +4855,208 @@ function lengthen(group){
     done.add(p); inv.copy(o.matrixWorld).invert();
     for(let i=0;i<p.count;i++){
       v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
-      const k=1+.03*Math.max(0,Math.min(1,(v.y-1.44)/.1));
-      v.x*=k; v.z*=k; if(v.y>1.46) v.y=1.46+Math.min(v.y-1.46,.09)*.64+Math.max(0,v.y-1.55)*1.02;      // a shorter neck
-      v.y+=.115*Math.max(0,Math.min(1,(v.y-.13)/.72));
-      v.applyMatrix4(inv); p.setXYZ(i,v.x,v.y,v.z);
+      stretch(v).applyMatrix4(inv); p.setXYZ(i,v.x,v.y,v.z);
     }
     o.geometry.boundingSphere=o.geometry.boundingBox=null;           // measured before the stretch
   });
   return group;
 }
+
+/* ---------- MOVING ----------
+   While she walks or dances, body and clothes are the POSE3.move build, bent by one set of bones on the graphics card.
+   `holds` says which bones a point follows, from where it is and nothing else, so cloth and the skin under it always go
+   together. A move is a function of time in STEPS: where her hips, chest, head, hands and feet are. Feet are put down
+   where the step says and the knees work out how to get there (`leg`), so they stay on the floor.                     */
+const BONES=['hips','chest','head','armL','foreL','armR','foreR','thighL','shinL','footL','thighR','shinR','footR','tail','bag'];
+const BONE=Object.fromEntries(BONES.map((b,i)=>[b,i]));
+const HOLD={bag:'bag', shoulderbag:'bag', cap:'head', beanie:'head', ...Object.fromEntries(['dress','slimdress','slip','minidress','short','mini','midi'].map(k=>[k,'skirt'])), coat:'coat', ...Object.fromEntries(['tee','long','shirt','hoodie','blouse','jacket'].map(k=>[k,'top']))};
+let rig=null;
+function makeRig(){
+  const V=p=>stretch(new T.Vector3(...p)), P=POSE3.move, j={};
+  for(const s of ['L','R']){
+    const [S,E,W]=P['arm'+s].map(V), [H,K,A]=P['leg'+s].map(V), d1=E.clone().sub(S).normalize(), d2=W.clone().sub(E).normalize();
+    j[s]={S,E,W,H,K,A,d1,d2, mid:d1.clone().add(d2).normalize(), flex:d2.clone().cross(new T.Vector3(0,0,1)).normalize(), hand:W.clone().addScaledVector(d2,.07), len:W.distanceTo(E)+.15, up:E.distanceTo(S)};
+  }
+  const bones=BONES.map(()=>new T.Bone());
+  return {j, bones, m:Object.fromEntries(BONES.map((b,i)=>[b,bones[i].matrixWorld])), skeleton:new T.Skeleton(bones,bones.map(()=>new T.Matrix4())), rest:Math.atan2(j.L.d1.x,-j.L.d1.y)};
+}
+function holds(q, on, out){                                  // out: up to five [bone, share]
+  const {x,y,z}=q; out.length=0;
+  const put=(b,w)=>{ if(w>.001) out.push([BONE[b],w]); };
+  if(on==='bag' || on==='tail') return put(on,1);
+  const head=on==='head' ? 1 : step01(1.585,1.635,y);
+  if(head===1) return put('head',1);
+  const s=x<0 ? 'R' : 'L', J=rig.j[s];
+  let arm=0, fore=0;
+  if(on!=='hair' && y>.95 && Math.abs(x)>.07){                // nearer to her arm, or to her side?
+    const near=(o,d,l)=>{ const a=x-o.x, b=y-o.y, c=z-o.z, t=Math.max(0,Math.min(l,a*d.x+b*d.y+c*d.z)); return len(a-d.x*t,b-d.y*t,c-d.z*t); };
+    const toArm=Math.min(near(J.S,J.d1,J.up),near(J.E,J.d2,J.len))-.036, [rx,rz,cz]=torsoAt(y-.115), u=x/rx, w=(z-cz)/rz, l=len(u,w,0)||1e-6;
+    arm=step01(-.036,.036,len(x,z-cz,0)*(1-1/l)-toArm);
+    fore=step01(-.045,.045,(x-J.E.x)*J.mid.x+(y-J.E.y)*J.mid.y+(z-J.E.z)*J.mid.z);
+  }
+  const body=(1-arm)*(1-head), low=on==='hair' ? 0 : step01(1.05,.90,y)*(on==='top' ? .55 : 1), chest=on==='hair' ? 1 : step01(1.06,1.30,y);
+  put('head',head); put('arm'+s,arm*(1-fore)*(1-head)); put('fore'+s,arm*fore*(1-head));
+  put('chest',body*chest); put('hips',body*(1-chest)*(1-low));
+  if(low<=0) return;
+  const skirt=on==='skirt' || on==='coat', wide=on==='coat' ? lerp(.022,.07,Math.max(0,Math.min(1,(.90-y)/.30))) : skirt ? lerp(.05,.15,Math.max(0,Math.min(1,(.97-y)/.30))) : on==='top' ? .13 : .022, left=step01(-wide,wide,x);
+  const shin=step01(J.K.y+.055,J.K.y-.055,y)*(skirt ? .55 : 1), foot=skirt ? 0 : step01(.128,.088,y);
+  for(const [k,w] of [['L',left],['R',1-left]]){ const v=body*(1-chest)*low*w; put('thigh'+k,v*(1-shin)); put('shin'+k,v*shin*(1-foot)); put('foot'+k,v*shin*foot); }
+}
+/* The same pieces, holding on to the bones. */
+function rigged(group, on){
+  rig??=makeRig();
+  const out=new T.Group(), home=new T.Matrix4(), v=new T.Vector3(), list=[];
+  group.updateMatrixWorld(true); home.copy(group.matrixWorld).invert();
+  const all=[]; group.traverse(o=>o.isMesh && all.push(o));
+  for(const o of all){
+    const M=home.clone().multiply(o.matrixWorld), g=o.geometry, p=g.attributes.position;
+    p.held??={};
+    const how=o.userData.on||on, [bi,bw]=p.held[how]??=(()=>{
+      const I=new Uint16Array(p.count*4), W=new Float32Array(p.count*4);
+      for(let i=0;i<p.count;i++){
+        holds(v.fromBufferAttribute(p,i).applyMatrix4(M),how,list);
+        if(list.length>4) list.sort((a,b)=>b[1]-a[1]).length=4;
+        const sum=list.reduce((a,b)=>a+b[1],0);
+        list.forEach(([b,w],n)=>{ I[i*4+n]=b; W[i*4+n]=w/sum; });
+      }
+      return [new T.BufferAttribute(I,4),new T.BufferAttribute(W,4)];
+    })();
+    g.setAttribute('skinIndex',bi); g.setAttribute('skinWeight',bw);
+    const m=new T.SkinnedMesh(g,o.material);
+    m.bindMode='detached'; m.matrixAutoUpdate=false; m.matrix.copy(M); m.frustumCulled=false;
+    m.castShadow=o.castShadow; m.receiveShadow=o.receiveShadow; m.renderOrder=o.renderOrder;
+    m.bind(rig.skeleton,M); out.add(m);
+  }
+  return out;
+}
+
+/* Where everything is at one moment. Angles in degrees. Hips: x, z, down (how far they drop), yaw, roll, tip. c* chest, h* head.
+   Arms (L and R): lift out from the side, swing forward, twist (up is +), bend at the elbow. Feet: x, z, up, tip (toes down is +), out. */
+const STILL={x:0,z:0,down:.012,yaw:0,roll:0,tip:0, cyaw:0,croll:0,ctip:0, hyaw:0,hroll:0,htip:0, turn:0, hop:0,
+  Llift:12,Lswing:0,Ltwist:0,Lbend:14, Rlift:12,Rswing:0,Rtwist:0,Rbend:14,
+  Lfx:.105,Lfz:0,Lup:0,Ltip:0,Lout:7, Rfx:-.105,Rfz:0,Rup:0,Rtip:0,Rout:7};
+const at=(o)=>({...STILL,...o}), blendTo=(a,b,k)=>{ const o={}; for(const n in a) o[n]=a[n]+(b[n]-a[n])*k; return o; };
+const wave=(b,per=1,off=0)=>Math.sin((b/per+off)*Math.PI*2), round=(p,keys)=>{      // keys round a cycle, smoothly
+  p-=Math.floor(p); const n=keys.length; let i=n-1; while(i>0 && p<keys[i][0]) i--;
+  const K=j=>{ const k=keys[(j+n)%n]; return [k[0]+Math.floor(j/n),k[1]]; }, [a,b,c,d]=[K(i-1),K(i),K(i+1),K(i+2)], h=c[0]-b[0], u=(p-b[0])/h;
+  const m0=(c[1]-a[1])/(c[0]-a[0])*h, m1=(d[1]-b[1])/(d[0]-b[0])*h;
+  return (2*u**3-3*u*u+1)*b[1]+(u**3-2*u*u+u)*m0+(3*u*u-2*u**3)*c[1]+(u**3-u*u)*m1;
+};
+/* A dance is a list of [beats, moves]: each part runs its beats, and the last half beat runs into the next. */
+function routine(b, parts){
+  const all=parts.reduce((n,p)=>n+p[0],0); b%=all;
+  let i=0, from=0; while(b>=from+parts[i][0]){ from+=parts[i][0]; i++; }
+  const [n,fn]=parts[i], next=parts[(i+1)%parts.length][1], t=b-from, k=step01(n-.6,n,t), q=fn(t,b);
+  if(!k) return q;
+  const w=next(t-n,b), o=blendTo(q,w,k); o.turn=q.turn+((((w.turn-q.turn)%360)+540)%360-180)*k; return o;             // the short way round
+}
+const STEPS={
+  walk:t=>{                                                  // a catwalk stride, on the spot
+    const p=t/1.08, c=Math.cos(p*Math.PI*2), n=Math.sin(p*Math.PI*2), o=at({});
+    for(const [s,m,q] of [['L',1,p],['R',-1,p+.5]]){
+      o[s+'fz']=round(q,[[0,.235],[.15,.150],[.3,.03],[.45,-.11],[.56,-.205],[.68,-.19],[.80,.03],[.92,.235]]);
+      o[s+'up']=Math.max(0,round(q,[[0,0],[.15,0],[.35,0],[.5,0],[.6,.012],[.70,.075],[.82,.050],[.93,.028]]));
+      o[s+'tip']=round(q,[[0,-17],[.10,0],[.25,0],[.40,3],[.53,34],[.63,50],[.76,14],[.90,-16]]);
+      o[s+'fx']=m*.048; o[s+'out']=4;
+    }
+    return Object.assign(o,{x:n*.020, down:.036+.017*Math.cos(p*Math.PI*4), yaw:-8*c, roll:4.5*n, cyaw:15*c, croll:-6*n, ctip:1, hyaw:-7*c, hroll:1.5*n, htip:-1,
+      Lswing:-24*c+3, Rswing:24*c+3, Llift:12+n*2, Rlift:12-n*2, Lbend:20-10*c, Rbend:20+10*c});
+  },
+  dance:t=>routine(t*114/60,[
+    [8,b=>{                                                  // side to side, hips first
+      const s=wave(b,2), d=.050+.026*Math.cos(b*Math.PI*2), o=at({x:.085*s, down:d, yaw:-9*s, roll:-8*s, cyaw:15*s, croll:9*s, hroll:-5*s, hyaw:-8*s, htip:4*Math.cos(b*Math.PI*2)});
+      const g=wave(b,2,.02), l=Math.max(0,-g), r=Math.max(0,g);
+      return Object.assign(o,{Lfx:.155,Rfx:-.155, Lup:.055*l*l,Rup:.055*r*r, Ltip:26*l,Rtip:26*r, Lfz:.02*l,Rfz:.02*r, Lout:14,Rout:14,
+        Lswing:34+30*s,Rswing:34-30*s, Llift:20,Rlift:20, Lbend:92+10*s,Rbend:92-10*s, Ltwist:-18,Rtwist:-18});
+    }],
+    [8,b=>{                                                  // arms up, swaying, hips drawing circles
+      const s=wave(b,2), c=Math.cos(b*Math.PI);
+      return at({x:.070*s, z:.030*c, down:.058+.020*Math.cos(b*Math.PI*2), yaw:10*c, roll:-10*s, tip:3*c, croll:13*s, cyaw:-8*c, hroll:9*s, hyaw:8*s, htip:-5, Lfx:.165,Rfx:-.165, Lout:16,Rout:16, Ltip:7*Math.max(0,-s),Rtip:7*Math.max(0,s),
+        Llift:148+12*s,Rlift:148-12*s, Lbend:42-20*s,Rbend:42+20*s, Ltwist:62,Rtwist:62, Lswing:8,Rswing:8});
+    }],
+    [8,b=>{                                                  // point it up, point it down, the other arm on her hip
+      const k=step01(-.35,.35,Math.sin(b*Math.PI)*1.1), flip=step01(3.7,4.3,b), a=blendTo(at({}),at({}),0), q=.045+.024*Math.cos(b*Math.PI*2);
+      const P=flip>.5 ? 'L' : 'R', Q=flip>.5 ? 'R' : 'L', m=P==='L' ? 1 : -1, mid=1-Math.abs(flip*2-1);
+      a[P+'lift']=lerp(24,138,k); a[P+'swing']=lerp(52,14,k); a[P+'twist']=lerp(-62,20,k); a[P+'bend']=lerp(34,8,k);
+      a[Q+'lift']=46; a[Q+'swing']=-22; a[Q+'twist']=-58; a[Q+'bend']=92;
+      Object.assign(a,{x:m*lerp(.05,-.05,k), down:q, yaw:m*lerp(-16,10,k), roll:m*lerp(-7,8,k), croll:m*lerp(8,-9,k), cyaw:m*lerp(-16,14,k), hyaw:m*lerp(-10,16,k), htip:lerp(10,-9,k), Lfx:.150,Rfx:-.150, Lout:15,Rout:15});
+      a[P+'tip']=24*k; a[P+'up']=0;
+      return mid>0 ? blendTo(a,at({down:q,Lfx:.150,Rfx:-.150,Lout:15,Rout:15,Lbend:60,Rbend:60,Llift:30,Rlift:30}),mid*.8) : a;
+    }],
+    [4,b=>{                                                  // two quick bounces, shoulders shaking
+      const f=wave(b,.5), s=wave(b,2);
+      return at({x:.03*s, down:.085+.030*Math.cos(b*Math.PI*2), tip:9, ctip:4, cyaw:13*f, croll:3*f, yaw:-5*f, hyaw:-7*f, htip:-8, Lfx:.17,Rfx:-.17, Lout:20,Rout:20, Llift:44,Rlift:44, Lbend:98,Rbend:98, Ltwist:4,Rtwist:4, Lswing:16+12*f,Rswing:16-12*f});
+    }],
+    [4,b=>{                                                  // and once round
+      const k=step01(.1,3.3,b), w=Math.sin(Math.PI*step01(.1,3.4,b)), g=k*4;
+      const l=Math.max(0,Math.sin(g*Math.PI)), r=Math.max(0,-Math.sin(g*Math.PI));
+      return at({turn:360*k, down:.040-.012*w, roll:3*wave(b,1), Lup:.055*l,Rup:.055*r, Ltip:18*l+16*w,Rtip:18*r+16*w, Lfx:lerp(.14,.085,w),Rfx:-lerp(.14,.085,w), Llift:lerp(30,64,w),Rlift:lerp(30,64,w), Lbend:lerp(60,30,w),Rbend:lerp(60,30,w), Lswing:12,Rswing:12, Ltwist:10,Rtwist:10, hyaw:18*Math.sin(k*Math.PI*2)});
+    }]
+  ]),
+  minion:t=>routine(t*138/60,[
+    [8,b=>{                                                  // a stiff little waddle, hands out like flippers
+      const s=wave(b,2), l=Math.max(0,-s), r=Math.max(0,s), f=wave(b,1);
+      return at({x:.055*s, down:.030, roll:-11*s, croll:-7*s, hroll:12*s, cyaw:7*s, yaw:9*s, Lup:.085*l,Rup:.085*r, Lfx:.120,Rfx:-.120, Lout:24,Rout:24, Ltip:-10*l,Rtip:-10*r,
+        Llift:40+16*f,Rlift:40+16*f, Lbend:6,Rbend:6, Ltwist:30,Rtwist:30, hyaw:14*wave(b,4)});
+    }],
+    [8,b=>{                                                  // hop, hop, both arms in the air
+      const u=b%1, j=u<.62 ? Math.sin(u/.62*Math.PI) : 0, land=u>.62 ? Math.sin((u-.62)/.38*Math.PI) : 0, w=wave(b,1), side=wave(b,4);
+      return at({hop:.100*j, down:.030+.060*land, x:.05*side, yaw:16*side, tip:3*land, htip:-10+16*land, hroll:7*w, croll:3*w, Ltip:30*j,Rtip:30*j, Lfx:.085,Rfx:-.085, Lup:.018*j,Rup:.018*j,
+        Llift:156+14*w,Rlift:156-14*w, Lbend:14,Rbend:14, Ltwist:40,Rtwist:40});
+    }],
+    [8,b=>{                                                  // turns round to wiggle, looking back over a shoulder
+      const go=step01(0,.9,b), back=step01(6.9,7.9,b), f=wave(b,.5), k=go-back;
+      return at({turn:155*go+205*back, down:lerp(.03,.100,k), x:.045*f*k, yaw:10*f, roll:-15*f*k, tip:lerp(0,15,k), ctip:lerp(0,-8,k), croll:12*f*k, hyaw:lerp(0,48,k), hroll:5*f, htip:-4, Lfx:.145,Rfx:-.145, Lout:22,Rout:22,
+        Lup:.05*Math.sin(Math.PI*Math.min(1,b/.9))+.0,Rup:.05*Math.sin(Math.PI*Math.max(0,Math.min(1,(b-6.9)))), Llift:50,Rlift:50, Lswing:-14,Rswing:-14, Ltwist:-60,Rtwist:-60, Lbend:88,Rbend:88});
+    }],
+    [8,b=>{                                                  // elbows out, flapping, knees knocking
+      const f=wave(b,1), h=wave(b,2), kn=.5+.5*Math.cos(b*Math.PI*2);
+      return at({down:.050+.045*kn, x:.03*h, roll:-6*h, croll:9*h, cyaw:10*h, hroll:-10*h, htip:7*Math.cos(b*Math.PI*2), Lfx:.135,Rfx:-.135, Lout:lerp(26,-6,kn),Rout:lerp(26,-6,kn),
+        Llift:66+22*f,Rlift:66+22*f, Lbend:112,Rbend:112, Ltwist:-34,Rtwist:-34, Lswing:10,Rswing:10});
+    }]
+  ])
+};
+const LOUD={walk:[2.0,1.02], dance:[2.26,1.36], minion:[2.30,1.42]};                        // the room each needs: height, width
+let bend=null;
+function poseAt(q, bag){
+  const {j,m}=rig; bend??={R:new T.Matrix4(),X:new T.Matrix4(),e:new T.Euler(),v:new T.Vector3(),w:new T.Vector3(),G:new T.Matrix4()};
+  const {R,X,e,v,w,G}=bend, D=Math.PI/180;
+  const spin=(M,o,fn)=>{ fn(); M.multiply(X.makeTranslation(o.x,o.y,o.z)).multiply(R).multiply(X.makeTranslation(-o.x,-o.y,-o.z)); return M; };
+  const by=(x,y,z,o='YZX')=>()=>R.makeRotationFromEuler(e.set(x*D,y*D,z*D,o));
+  G.makeRotationY(q.turn*D);
+  m.hips.copy(G).multiply(X.makeTranslation(q.x,q.hop-q.down,q.z)); spin(m.hips,v.set(0,1.0,0),by(q.tip,q.yaw,q.roll));
+  spin(m.chest.copy(m.hips),v.set(0,1.20,0),by(q.ctip,q.cyaw,q.croll));
+  spin(m.head.copy(m.chest),v.set(0,1.605,-.006),by(q.htip,q.hyaw,q.hroll));
+  for(const s of ['L','R']){
+    const J=j[s], n=s==='L' ? 1 : -1, A=m['arm'+s], F=m['fore'+s]; let lift=q[s+'lift'], sw=q[s+'swing'], tw=q[s+'twist'], bd=q[s+'bend'];
+    if(bag && s==='L'){ lift=Math.min(lift,26); sw=Math.max(-20,Math.min(24,sw)); tw=Math.max(-20,Math.min(10,tw)); bd=Math.min(bd,30); }       // a bag keeps that arm down
+    A.copy(m.chest); spin(A,J.S,by(-sw,0,0)); spin(A,J.S,by(0,0,n*(lift-rig.rest/D))); spin(A,J.S,()=>R.makeRotationAxis(J.d1,-n*tw*D));
+    F.copy(A); spin(F,J.E,()=>R.makeRotationAxis(J.flex,bd*D));
+    leg(q,s,n);
+  }
+  spin(m.tail.copy(m.hips),v.set(0,1.05,-.09),by(-5-q.down*60,-q.yaw*1.5-q.x*160,-q.roll*.8));
+  w.copy(j.L.hand).applyMatrix4(m.foreL); const h=v.copy(j.L.W); h.x+=.030; h.y-=.052;                                      // hangs straight down from her hand
+  m.bag.makeTranslation(w.x,w.y,w.z).multiply(R.makeRotationFromEuler(e.set(-q.Lswing*.25*D,(q.turn+q.cyaw*.4)*D,q.croll*.4*D))).multiply(X.makeTranslation(-h.x,-h.y,-h.z));
+}
+/* Ankle goes where the step says; hip and knee follow. */
+let limbs=null;
+function leg(q,s,n){
+  const {j,m}=rig, J=j[s], D=Math.PI/180;
+  limbs??={B:new T.Matrix4(),C:new T.Matrix4(),h:new T.Vector3(),a:new T.Vector3(),k:new T.Vector3(),d:new T.Vector3(),f:new T.Vector3(),x:new T.Vector3(),y:new T.Vector3(),z:new T.Vector3(),R:new T.Matrix4(),e:new T.Euler()};
+  const {B,C,h,a,k,d,f,x,y,z,R,e}=limbs, out=(n*q[s+'out']+q.turn)*D, tip=q[s+'tip']*D;
+  const low=Math.min(-J.A.y*Math.cos(tip)+.050*Math.sin(tip), -J.A.y*Math.cos(tip)-.092*Math.sin(tip));                    // heel or ball, whichever is lower
+  a.set(q[s+'fx'],0,q[s+'fz']+J.A.z).applyAxisAngle(y.set(0,1,0),q.turn*D); a.y=q[s+'up']+q.hop-low;
+  h.copy(J.H).applyMatrix4(m.hips); d.copy(a).sub(h);
+  const l1=J.K.distanceTo(J.H), l2=J.A.distanceTo(J.K); let L=d.length(); const most=(l1+l2)*.9985; if(L>most){ d.multiplyScalar(most/L); L=most; a.copy(h).add(d); }
+  f.set(Math.sin(out*.8),0,Math.cos(out*.8)); d.normalize(); f.addScaledVector(d,-f.dot(d)).normalize();
+  const c=(l1*l1+L*L-l2*l2)/(2*L); k.copy(h).addScaledVector(d,c).addScaledVector(f,Math.sqrt(Math.max(0,l1*l1-c*c)));
+  const frame=(M,o,to,fw)=>{ y.copy(to).sub(o).normalize(); x.copy(y).cross(fw).normalize(); z.copy(x).cross(y); return M.makeBasis(x,y,z).setPosition(o); };
+  const ahead=limbs.w??=new T.Vector3(0,0,1);
+  m['thigh'+s].copy(frame(B,h,k,f)).multiply(frame(C,J.H,J.K,ahead).invert());
+  m['shin'+s].copy(frame(B,k,a,f)).multiply(frame(C,J.K,J.A,ahead).invert());
+  m['foot'+s].makeRotationFromEuler(e.set(tip,out-n*7*D,0,'YXZ')).setPosition(a).multiply(R.makeTranslation(-J.A.x,-J.A.y,-J.A.z));
+}
+const onTheMove = () => state.move && is3D() && v3.size && v3.renderer.domElement.clientWidth>0;
 
 /* Accents: an item can carry a second colour (it.accent) used as stripes across the
    cloth, as trim at the hem and neck, or, on shoes, as the sole and laces. */
@@ -4765,7 +5113,7 @@ float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   };
 }
 
-function garment(shape, color, n, under, it=null, pose=state.pose){
+function garment(shape, color, n, under, it=null, pose=state.move ? 'move' : state.pose){
   const A=accentOf(it);
   const key=[shape,pose,n,under,A.shoe].join(), kept=v3.made;
   let g=kept.get(key);
@@ -4779,6 +5127,7 @@ function garment(shape, color, n, under, it=null, pose=state.pose){
     const raw=new T.Group().add(...G[shape]({P:POSE3[pose], up:n<0 ? -.003 : n*.012, under, m, d, acc:A.shoe}));
     g=lengthen(raw);
     const box=new T.Box3().setFromObject(g); acc.uLo.value=box.min.y; acc.uHi.value=box.max.y;
+    if(pose==='move') g=rigged(g,HOLD[shape]);
     g.userData={m,d,acc};
     kept.set(key,g); v3.root.add(g);
   }
@@ -4821,8 +5170,8 @@ function snug(cv){                                            // without the emp
   const o=document.createElement('canvas'); o.width=r-l+1; o.height=b-t+1; o.getContext('2d').drawImage(cv,-l,-t);
   return o;
 }
-function bodyPart(key,make){
-  const g=v3.bodies[key]??=lengthen(new T.Group().add(...make()));
+function bodyPart(key,make,on){                              // on: for the moving figure
+  const g=v3.bodies[key]??=on ? rigged(make(),on) : lengthen(new T.Group().add(...make()));
   if(!g.parent){ g.visible=false; v3.root.add(g); }
   return g;
 }
@@ -4831,7 +5180,7 @@ function bodyPart(key,make){
 let warming=0;
 function warmUp(){
   clearTimeout(warming);
-  const jobs=[()=>bodyPart(who()+state.pose,()=>buildBody(POSE3[state.pose],who()==='fox')), ()=>bodyPart(who(),HEADS[who()]),
+  const jobs=[()=>bodyOf(who(),state.move ? 'move' : state.pose), ()=>bodyPart(who(),HEADS[who()]),
     ...[['tank',-1,0],['base',0,UNTUCKED.tee]].map(([k,n,under])=>()=>{ garment(k,'#f1eeec',n,under,null).visible=false; v3.sig=''; }), ()=>v3.renderer.compile(v3.scene,v3.camera)];
   const next=()=>{ warming=setTimeout(()=>{
     if(!v3 || !state.items.length || v3.size) return;          // nothing to wear yet, or she is already on screen
@@ -4840,7 +5189,12 @@ function warmUp(){
   },260); };
   next();
 }
-function dress3D(on=wornItems(), pose=state.pose){
+function bodyOf(me,pose,tall){                               // her body, and the head that goes with it
+  const key=me+pose+(tall ? '^' : ''), make=()=>buildBody(inHeels(pose,tall),COAT[me]);
+  return pose==='move' ? bodyPart(key,()=>lengthen(new T.Group().add(...make())),'body') : bodyPart(key,make);
+}
+const headOf=(me,pose)=>{ const g=bodyPart(me,HEADS[me]); return pose==='move' ? bodyPart(me+'~',()=>g,'hair') : g; };
+function dress3D(on=wornItems(), pose=state.move ? 'move' : state.pose){
   const worn=on.filter(i=>G[i.shape]);
   const sig=JSON.stringify([pose, who(), worn.map(i=>[i.shape,i.color,i.accent,i.accent2,i.pattern])]);
   if(sig===v3.sig) return;
@@ -4848,8 +5202,8 @@ function dress3D(on=wornItems(), pose=state.pose){
   Object.values(v3.bodies).forEach(b=>b.visible=false);
   v3.made.forEach(g=>g.visible=false);
   const me=who(), tall=worn.some(i=>i.shape==='heels'); v3.root.position.y=tall ? RISE : 0;
-  bodyPart(me+pose+(tall?'^':''), ()=>buildBody(inHeels(pose,tall),me==='fox')).visible=true;
-  bodyPart(me, HEADS[me]).visible=true;
+  bodyOf(me,pose,tall).visible=true;
+  headOf(me,pose).visible=true;
 
   const wears=(...k)=>worn.some(i=>k.includes(i.shape)), oneBit=worn.some(isDress), has=c=>worn.some(i=>i.cat===c);
   cover.legs.value = worn.reduce((m,i)=>Math.max(m,PANTS[i.shape]||SKIRTS[i.shape]||-1),!oneBit && !has('bottom') ? .27 : -1)-.03;
@@ -4861,7 +5215,7 @@ function dress3D(on=wornItems(), pose=state.pose){
   const layer={}, under=Math.max(0,...worn.map(i=>UNTUCKED[i.shape]||0));
   if(!oneBit && !has('bottom')) garment('base','#f1eeec',0,under,null,pose);          // stays inside an untucked top, as trousers do
 
-  const lift=me==='fox' ? .014 : 0;                         // hats sit higher on her, clear of her eyes
+  const lift=COAT[me] ? .014 : 0;                         // hats sit higher on her, clear of her eyes
   for(const it of worn){
     const n=layer[it.cat]=(layer[it.cat] ?? -1)+1;    // a second top goes over the first
     const g=garment(it.shape, it.color, n, it.cat==='bottom' ? under : it.shape==='belt' ? (has('outerwear')?1:0)+(under>0?2:0)+(oneBit?4:0) : 0, it, pose);
@@ -4872,7 +5226,7 @@ function dress3D(on=wornItems(), pose=state.pose){
 function figurePicture(worn, pose, W, H){
   const {renderer,scene,camera,root}=v3, pr=renderer.getPixelRatio();
   renderer.setPixelRatio(1); renderer.setSize(W,H,false);
-  frame3D(W,H,.03*H,.05*H); dress3D(worn,pose);
+  frame3D(W,H,.03*H,.05*H,''); dress3D(worn,pose); v3.contact.position.x=0;
   root.rotation.y=-.3; camera.position.set(0,v3.eye.y+.05*v3.eye.d,v3.eye.d); camera.lookAt(0,v3.eye.y,0);
   renderer.render(scene,camera);
   const cv=document.createElement('canvas'); cv.width=W; cv.height=H; cv.getContext('2d').drawImage(renderer.domElement,0,0);
@@ -4882,15 +5236,18 @@ function figurePicture(worn, pose, W, H){
 }
 
 /* Aim so she fills the space left between top and bottom px of controls. */
-function frame3D(w,h,top,bottom){
-  const c=v3.camera, span=Math.max((state.figure==='fox'?2.06:1.96)*h/(h-top-bottom), 1.02*h/w);
+const TALLER={fox:.10, senorita:.36};                                      // what stands up above her head
+function frame3D(w,h,top,bottom,moving=state.move){
+  const c=v3.camera, [up,wide]=moving ? LOUD[moving] : [1.96,1.02], span=Math.max((up+(TALLER[state.figure]||0))*h/(h-top-bottom), wide*h/w);
   c.aspect=w/h; c.updateProjectionMatrix();
   v3.eye={y:-.03+span*(.5-bottom/h), d:span/2/Math.tan(13*Math.PI/180)};
 }
 
 function draw3D(){
-  const {renderer,scene,camera,root,pitch,eye}=v3;
+  const {renderer,scene,camera,root,pitch,eye,contact}=v3;
   dress3D();
+  if(state.move){ const q=STEPS[state.move](v3.clock); poseAt(q,wornItems().some(i=>HOLD[i.shape]==='bag')); contact.position.x=q.x*Math.cos(q.turn*Math.PI/180); contact.material.opacity=1-q.hop*4; }
+  else{ contact.position.x=0; contact.material.opacity=1; }
   root.rotation.y=v3.yaw;
   camera.position.set(0,eye.y+Math.sin(pitch)*eye.d,Math.cos(pitch)*eye.d);
   camera.lookAt(0,eye.y,0);
@@ -4914,6 +5271,7 @@ function render3D(){
   if(editing) frame3D(w,h,h*.05,h*.06);
   else{ const snug=h<520; frame3D(w,h,snug?48:56,snug?(tab==='looks'?100:70):112); }
   draw3D();
+  if(onTheMove()) v3.wake();
 }
 
 /* Turning her. Moves only set a target; one loop per frame eases towards it, so
@@ -4932,8 +5290,9 @@ function wireSpin(cv){
     v3.yaw+=(v3.toYaw-v3.yaw)*k; v3.pitch+=(v3.toPitch-v3.pitch)*k;
     const rest=!v3.vel && Math.abs(v3.toYaw-v3.yaw)+Math.abs(v3.toPitch-v3.pitch)<.0006;
     if(rest){ v3.yaw=v3.toYaw; v3.pitch=v3.toPitch; }
+    const on=onTheMove(); if(on) v3.clock+=dt;
     if(is3D()) draw3D();
-    raf = rest ? 0 : requestAnimationFrame(frame);
+    raf = rest && !on ? 0 : requestAnimationFrame(frame);
   };
   v3.wake=()=>{ if(!raf){ then=performance.now(); raf=requestAnimationFrame(frame); } };
   v3.turn=d=>{ v3.vel=0; v3.toYaw+=d; v3.wake(); };
@@ -5131,6 +5490,7 @@ async function enter(shut=true){                             // shut: the passco
   had=keysHere(); $('#fromCloud').hidden=!hasCloud;
   state.rack = {by:'type',size:'m',pics:'photo',...state.rack};
   if(!POSES[state.pose]) state.pose='stand';
+  if(!MOVES[state.move]) state.move='';
   await readFace();
   if(!FIGURES[state.figure]) state.figure='sophie';
   state.looks = state.looks || [];
